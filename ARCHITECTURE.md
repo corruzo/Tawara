@@ -66,3 +66,4 @@ Variables de entorno: prefijo TAWAR_*.
 
 ## 9. Hoja de ruta (informativa, no implementar por adelantado)
 1. Cimientos, usuarios, login, roles y auditoría. 2. Dispositivos y turnos. 3. Catálogo de productos. 4. Clientes y cuentas. 5. Libro de movimientos (recargas y despachos). 6. Anulaciones, autorización puntual de supervisor, cierre de turno y reportes. 7. Respaldo, verificación y arranque automático. Fase 2: identificación por QR con lector, ticket térmico con QR y respaldo por código + cédula.
+

@@ -1,18 +1,25 @@
 # Progreso
 
 ## Estado actual
-Etapa en curso: ninguna. Siguiente: 1A.
+Etapa en curso: ninguna. Siguiente: 1B.
 
 ## Etapas
 | ID | Nombre | Estado | Fecha | Pruebas |
 |----|--------|--------|-------|---------|
-| 1A | Cimientos: proyecto, base de datos, migraciones, web base | pendiente | - | - |
+| 1A | Cimientos: proyecto, base de datos, migraciones, web base | completada | 2026-11-23 | 17 pasadas |
 | 1B | Acceso: primer uso, usuarios, login, roles | pendiente | - | - |
 | 1C | Auditoría encadenada | pendiente | - | - |
 | 1R | Revisión de seguridad de la Etapa 1 | pendiente | - | - |
 
 ## Pendientes abiertos
-(ninguno)
+- Descargar archivo `htmx.min.js` y registrar SHA-256 en `VERSIONS.md` cuando haya conexión disponible (D-005).
 
 ## Cómo arrancar el sistema
-(se completa en 1A)
+```bash
+# 1. Ejecutar tests
+.venv/Scripts/python -m pytest
+
+# 2. Levantar el servidor
+.venv/Scripts/python -m tawar
+# (o con uv si está sincronizado: uv run python -m tawar)
+```

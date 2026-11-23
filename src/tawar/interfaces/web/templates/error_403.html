@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Acceso Denegado - TAWAR{% endblock %}
+
+{% block content %}
+<div class="card error-container">
+    <div class="error-code" style="color: var(--color-warning);">403</div>
+    <h1>Acceso Denegado</h1>
+    <p>{{ message|default("No tienes los permisos necesarios para realizar esta acción.") }}</p>
+    <a href="/health" class="btn btn-primary">Volver al Inicio</a>
+</div>
+{% endblock %}

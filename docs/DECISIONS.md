@@ -18,3 +18,9 @@ D-006 | 2026-11-23 | mypy en modo strict y ruff desde la primera etapa. | La deu
 D-007 | 2026-11-23 | Desarrollo en Windows 10/11: las pruebas y el código no deben depender de rutas con barra invertida ni de funciones solo-Linux. Usar pathlib. | El servidor real será una laptop con Windows. | Código solo para Linux.
 
 D-008 | 2026-11-23 | Cada etapa se cierra con commit y actualización de PROGRESS.md. La numeración de etapas es 1A, 1B, 1C, 1R, 2A... | Continuidad sin depender del historial del chat. | Historial de chat como memoria.
+
+D-009 | 2026-11-23 | Versión de Python fijada en 3.12 (CPython 3.12.10). La versión 3.14 del sistema carece de wheels/soporte completo en PyPI sin acceso a red y 3.12 cuenta con todas las dependencias instaladas y verificadas. | Cumple D-003: estabilidad de ruedas sobre versión preview. | Python 3.14.
+
+D-010 | 2026-11-23 | Migrador ejecuta sentencias individuales separadas por punto y coma en lugar de `executescript()`, para preservar el control transaccional explícito (`BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`) con `isolation_level=None`. | `executescript` emite implícitamente un COMMIT previo según la especificación de sqlite3 en Python. | Usar `executescript`.
+
+D-011 | 2026-11-23 | En Windows sin conexión a internet, se copia el paquete `tzdata` desde el entorno local de Python para proveer soporte IANA de `America/Caracas` en `zoneinfo`. | El módulo `zoneinfo` en Windows requiere el paquete `tzdata` para resolver zonas horarias. | Hardcodear offsets UTC fijos sin soporte de transiciones horarias.

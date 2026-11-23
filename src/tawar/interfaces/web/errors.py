@@ -1,0 +1,104 @@
+"""Mapeador y manejador centralizado de errores para la interfaz web.
+
+Convierte excepciones de dominio propias y errores HTTP en respuestas estandarizadas
+con páginas HTML en español amigables y códigos de estado limpios, sin trazas técnicas.
+"""
+
+import logging
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.templating import Jinja2Templates
+
+from tawar.domain.errors import (
+    AuthenticationError,
+    AuthorizationError,
+    ConflictError,
+    DomainError,
+    NotFoundError,
+    ValidationError,
+)
+
+logger = logging.getLogger(__name__)
+
+
+def register_error_handlers(app: FastAPI, templates: Jinja2Templates) -> None:
+    """Registra manejadores de error centralizados en la aplicación FastAPI."""
+
+    def _wants_json(request: Request) -> bool:
+        accept = request.headers.get("accept", "")
+        return "application/json" in accept
+
+    async def _render_error(request: Request, status_code: int, title: str, message: str) -> Any:
+        if _wants_json(request):
+            return JSONResponse(
+                status_code=status_code,
+                content={"error": title, "detail": message},
+            )
+        template_name = (
+            "error_404.html"
+            if status_code == 404
+            else ("error_403.html" if status_code == 403 else "error_500.html")
+        )
+        return templates.TemplateResponse(
+            request=request,
+            name=template_name,
+            context={
+                "status_code": status_code,
+                "title": title,
+                "message": message,
+            },
+            status_code=status_code,
+        )
+
+    @app.exception_handler(NotFoundError)
+    async def not_found_handler(request: Request, exc: NotFoundError) -> Any:
+        return await _render_error(request, 404, "No encontrado", exc.message)
+
+    @app.exception_handler(ValidationError)
+    async def validation_handler(request: Request, exc: ValidationError) -> Any:
+        return await _render_error(request, 400, "Dato inválido", exc.message)
+
+    @app.exception_handler(AuthenticationError)
+    async def auth_handler(request: Request, exc: AuthenticationError) -> Any:
+        return await _render_error(request, 401, "No autenticado", exc.message)
+
+    @app.exception_handler(AuthorizationError)
+    async def forbidden_handler(request: Request, exc: AuthorizationError) -> Any:
+        return await _render_error(request, 403, "Acceso no autorizado", exc.message)
+
+    @app.exception_handler(ConflictError)
+    async def conflict_handler(request: Request, exc: ConflictError) -> Any:
+        return await _render_error(request, 409, "Conflicto", exc.message)
+
+    @app.exception_handler(DomainError)
+    async def generic_domain_handler(request: Request, exc: DomainError) -> Any:
+        return await _render_error(request, 400, "Error de operación", exc.message)
+
+    @app.exception_handler(404)
+    async def http_404_handler(request: Request, exc: Any) -> Any:
+        detail = getattr(exc, "detail", "La página o recurso solicitado no existe.")
+        return await _render_error(request, 404, "Página no encontrada", str(detail))
+
+    @app.exception_handler(403)
+    async def http_403_handler(request: Request, exc: Any) -> Any:
+        detail = getattr(exc, "detail", "No tienes permisos para ver esta sección.")
+        return await _render_error(request, 403, "Acceso denegado", str(detail))
+
+    @app.exception_handler(500)
+    async def http_500_handler(request: Request, exc: Any) -> Any:
+        logger.error("Error 500 no controlado: %s", exc)
+        return await _render_error(
+            request, 500, "Error interno", "Ocurrió un error inesperado en el servidor."
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> Any:
+        logger.error("Excepción no capturada en %s: %s", request.url.path, exc)
+        return await _render_error(
+            request,
+            500,
+            "Error interno",
+            "Ocurrió un error inesperado. Por favor consulte al administrador.",
+        )

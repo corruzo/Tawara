@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Página no encontrada - TAWAR{% endblock %}
+
+{% block content %}
+<div class="card error-container">
+    <div class="error-code">404</div>
+    <h1>Página no encontrada</h1>
+    <p>{{ message|default("La página o recurso que buscas no existe o ha sido movido.") }}</p>
+    <a href="/health" class="btn btn-primary">Volver al Inicio</a>
+</div>
+{% endblock %}
