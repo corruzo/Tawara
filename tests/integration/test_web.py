@@ -30,6 +30,7 @@ def test_custom_404_page(client: TestClient, db_connection: sqlite3.Connection) 
     assert "Página no encontrada" in response.text
     assert "404" in response.text
     assert "TAWAR" in response.text
+    assert '<a href="/" class="btn btn-primary">Volver al Inicio</a>' in response.text
 
 
 def test_custom_404_json_when_requested(

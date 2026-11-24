@@ -3,30 +3,25 @@
 {% block title %}Sesión Bloqueada - TAWAR{% endblock %}
 
 {% block content %}
-<div class="card" style="max-width: 450px; margin: 40px auto; text-align: center;">
-    <div class="error-code" style="color: var(--color-warning); font-size: 2.5rem;">🔒</div>
-    <h2>Sesión Bloqueada</h2>
+<section class="card form-page form-page--narrow">
+    <span class="eyebrow"><span class="eyebrow-mark"></span>Seguridad de la cuenta</span>
+    <h1>Sesión bloqueada</h1>
     <p class="text-muted">Por inactividad, ingrese su PIN o contraseña para reanudar.</p>
 
     {% if error %}
-    <div style="background-color: #451a1a; color: #f87171; padding: 12px; border-radius: 6px; margin-bottom: 16px;">
-        {{ error }}
-    </div>
+    <div class="alert alert-error" role="alert">{{ error }}</div>
     {% endif %}
 
-    <form method="POST" action="/unlock" style="margin-bottom: 24px;">
-        <div style="margin-bottom: 16px;">
-            <input type="password" name="secret" placeholder="PIN o Contraseña" required autofocus
-                   style="width: 100%; min-height: 52px; font-size: 1.3rem; text-align: center; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: #161618; color: white;">
+    <form method="POST" action="/unlock" class="form-stack">
+        <div class="form-field">
+            <label for="secret">PIN o contraseña</label>
+            <input id="secret" type="password" name="secret" required autofocus autocomplete="current-password">
         </div>
-
-        <button type="submit" class="btn btn-primary" style="width: 100%; min-height: 48px;">Desbloquear</button>
+        <button type="submit" class="btn btn-primary btn-block">Desbloquear</button>
     </form>
 
-    <form method="POST" action="/logout">
-        <button type="submit" class="btn" style="background: transparent; color: #f87171; text-decoration: underline; border: none; font-size: 1rem; cursor: pointer;">
-            Cambiar de usuario (Cerrar sesión)
-        </button>
+    <form method="POST" action="/logout" class="auth-divider">
+        <button type="submit" class="btn btn-danger btn-block">Cambiar de usuario (cerrar sesión)</button>
     </form>
-</div>
+</section>
 {% endblock %}

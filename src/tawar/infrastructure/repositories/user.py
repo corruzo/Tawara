@@ -57,7 +57,7 @@ class SqliteUserRepository(UserRepositoryPort):
 
     def list_all(self) -> list[User]:
         cursor = self._conn.cursor()
-        cursor.execute("SELECT * FROM user ORDER BY username ASC COLLATE NOCASE")
+        cursor.execute("SELECT * FROM user ORDER BY username COLLATE NOCASE ASC")
         rows = cursor.fetchall()
         cursor.close()
         return [self._row_to_user(r) for r in rows]
@@ -68,7 +68,7 @@ class SqliteUserRepository(UserRepositoryPort):
             """
             SELECT * FROM user
             WHERE active = 1 AND role IN (?, ?)
-            ORDER BY username ASC COLLATE NOCASE
+            ORDER BY username COLLATE NOCASE ASC
             """,
             (Role.CASHIER.value, Role.SUPERVISOR.value),
         )

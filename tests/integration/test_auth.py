@@ -18,6 +18,25 @@ def setup_users(conn: sqlite3.Connection) -> None:
     user_repo.create("supervisor1", Role.SUPERVISOR, hash_secret("849201"))
 
 
+def test_login_and_owner_admin_pages_load(
+    client: TestClient, db_connection: sqlite3.Connection
+) -> None:
+    setup_users(db_connection)
+
+    assert client.get("/login").status_code == 200
+
+    login_response = client.post(
+        "/login/owner",
+        data={"username": "el_dueno", "password": "claveDueño12345"},
+        follow_redirects=False,
+    )
+    assert login_response.status_code == 303
+    client.cookies.set("tawar_session", login_response.cookies["tawar_session"])
+
+    assert client.get("/admin/users").status_code == 200
+    assert client.get("/admin/audit").status_code == 200
+
+
 def test_pin_login_staff(client: TestClient, db_connection: sqlite3.Connection) -> None:
     setup_users(db_connection)
     user_repo = SqliteUserRepository(db_connection)

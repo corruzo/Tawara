@@ -2,18 +2,22 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}TAWAR - Sistema Offline{% endblock %}</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/style.css?v=2">
     <script src="/static/vendor/htmx.min.js" defer></script>
     {% block head %}{% endblock %}
 </head>
 <body>
     <header class="app-header">
-        <div class="brand-title">TAWAR</div>
-        <div class="header-status">
-            <span>{{ current_time_local|default("") }}</span>
-            <span class="status-badge">ONLINE LAN</span>
+        <a class="brand-lockup" href="/" aria-label="TAWAR, inicio">
+            <span class="brand-mark" aria-hidden="true">t.</span>
+            <span class="brand-name">TAWAR<span class="brand-caption">Gestión local</span></span>
+        </a>
+        <div class="header-meta">
+            <span class="header-time">{{ current_time_local|default("") }}</span>
+            <span class="header-label">Servidor local</span>
+            <span class="status-badge"><span class="status-dot"></span>En línea</span>
         </div>
     </header>
 
@@ -22,7 +26,7 @@
     </main>
 
     <footer class="app-footer">
-        TAWAR &bull; Servidor Local Desconectado &bull; Modo Autónomo
+        TAWAR &bull; Sistema local &bull; Modo autónomo
     </footer>
 </body>
 </html>

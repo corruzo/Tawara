@@ -3,82 +3,96 @@
 {% block title %}Gestión de Usuarios - TAWAR{% endblock %}
 
 {% block content %}
-<div class="card">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-        <h2>Gestión de Personal y Usuarios</h2>
-        <a href="/" class="btn" style="background: #27272a; color: white;">&larr; Volver al Panel</a>
+<section class="card">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow"><span class="eyebrow-mark"></span>Administración</span>
+            <h1>Gestión de personal</h1>
+            <p class="text-muted">Administre los accesos del equipo.</p>
+        </div>
+        <a href="/" class="btn">← Volver al panel</a>
     </div>
 
-    <!-- Formulario Crear Usuario -->
-    <div class="card" style="background: #18181b; border: 1px solid #27272a; margin-bottom: 24px;">
-        <h3>Registrar Nuevo Usuario</h3>
-        <form method="POST" action="/admin/users/create" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 16px;">
-            <div style="flex: 1; min-width: 180px;">
-                <label style="display: block; font-size: 0.9rem; margin-bottom: 4px;">Nombre de usuario:</label>
-                <input type="text" name="username" required style="width: 100%; min-height: 48px; padding: 8px; border-radius: 6px; background: #121214; color: white; border: 1px solid #3f3f46;">
+    <section class="card card--soft">
+        <span class="eyebrow">Nuevo acceso</span>
+        <h2>Registrar usuario</h2>
+        <form method="POST" action="/admin/users/create" class="form-row">
+            <div class="form-field">
+                <label for="username">Nombre de usuario</label>
+                <input id="username" type="text" name="username" required>
             </div>
-            <div style="min-width: 140px;">
-                <label style="display: block; font-size: 0.9rem; margin-bottom: 4px;">Rol:</label>
-                <select name="role" style="width: 100%; min-height: 48px; padding: 8px; border-radius: 6px; background: #121214; color: white; border: 1px solid #3f3f46;">
+            <div class="form-field">
+                <label for="role">Rol</label>
+                <select id="role" name="role">
                     {% for r in roles %}
                     <option value="{{ r.value }}">{{ r.value }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div style="flex: 1; min-width: 180px;">
-                <label style="display: block; font-size: 0.9rem; margin-bottom: 4px;">PIN o Contraseña inicial:</label>
-                <input type="password" name="secret" required style="width: 100%; min-height: 48px; padding: 8px; border-radius: 6px; background: #121214; color: white; border: 1px solid #3f3f46;">
+            <div class="form-field">
+                <label for="secret">PIN o contraseña inicial</label>
+                <input id="secret" type="password" name="secret" required>
             </div>
-            <button type="submit" class="btn btn-primary">Crear Usuario</button>
+            <button type="submit" class="btn btn-primary">Crear usuario</button>
         </form>
+    </section>
+
+    <div class="section-heading">
+        <div>
+            <h2>Usuarios</h2>
+            <p class="text-muted">Estado y controles de acceso.</p>
+        </div>
     </div>
-
-    <!-- Lista de Usuarios -->
-    <table style="width: 100%; border-collapse: collapse; text-align: left;">
-        <thead>
-            <tr style="border-bottom: 2px solid #3f3f46; color: #a1a1aa;">
-                <th style="padding: 12px;">Usuario</th>
-                <th style="padding: 12px;">Rol</th>
-                <th style="padding: 12px;">Estado</th>
-                <th style="padding: 12px;">Intentos</th>
-                <th style="padding: 12px; text-align: right;">Acciones</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for u in users %}
-            <tr style="border-bottom: 1px solid #27272a;">
-                <td style="padding: 12px; font-weight: bold;">{{ u.username }}</td>
-                <td style="padding: 12px; text-transform: uppercase; font-size: 0.9rem;">{{ u.role }}</td>
-                <td style="padding: 12px;">
-                    {% if u.active %}
-                    <span style="color: #4ade80;">Activo</span>
-                    {% else %}
-                    <span style="color: #f87171;">Inactivo</span>
-                    {% endif %}
-                </td>
-                <td style="padding: 12px;">
-                    {{ u.failed_count }}
-                    {% if u.locked_until_utc %}
-                    <span style="color: #fbbf24; font-size: 0.85rem;">(Bloqueado)</span>
-                    {% endif %}
-                </td>
-                <td style="padding: 12px; text-align: right; display: flex; gap: 8px; justify-content: flex-end;">
-                    {% if u.locked_until_utc %}
-                    <form method="POST" action="/admin/users/{{ u.id }}/unlock">
-                        <button type="submit" class="btn" style="background: #f59e0b; color: black; padding: 6px 12px; font-size: 0.9rem;">Desbloquear</button>
-                    </form>
-                    {% endif %}
-
-                    <form method="POST" action="/admin/users/{{ u.id }}/toggle-active">
-                        <input type="hidden" name="active" value="{{ 'false' if u.active else 'true' }}">
-                        <button type="submit" class="btn" style="background: #27272a; color: white; padding: 6px 12px; font-size: 0.9rem;">
-                            {{ "Desactivar" if u.active else "Activar" }}
-                        </button>
-                    </form>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Usuario</th>
+                    <th>Rol</th>
+                    <th>Estado</th>
+                    <th>Intentos</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td><strong>{{ u.username }}</strong></td>
+                    <td><span class="role-chip">{{ u.role }}</span></td>
+                    <td>
+                        {% if u.active %}
+                        <span class="state-pill state-pill--active">Activo</span>
+                        {% else %}
+                        <span class="state-pill state-pill--inactive">Inactivo</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {{ u.failed_count }}
+                        {% if u.locked_until_utc %}
+                        <span class="state-pill state-pill--locked">Bloqueado</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="table-actions">
+                            {% if u.locked_until_utc %}
+                            <form method="POST" action="/admin/users/{{ u.id }}/unlock">
+                                <button type="submit" class="btn btn-blue">Desbloquear</button>
+                            </form>
+                            {% endif %}
+                            <form method="POST" action="/admin/users/{{ u.id }}/toggle-active">
+                                <input type="hidden" name="active" value="{{ 'false' if u.active else 'true' }}">
+                                <button type="submit" class="btn">
+                                    {{ "Desactivar" if u.active else "Activar" }}
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty-state">No hay usuarios registrados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
 {% endblock %}

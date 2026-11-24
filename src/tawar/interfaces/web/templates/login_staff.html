@@ -3,52 +3,64 @@
 {% block title %}Iniciar Sesión - TAWAR{% endblock %}
 
 {% block content %}
-<div class="card" style="max-width: 500px; margin: 20px auto; text-align: center;">
-    <h2>Seleccione su Usuario</h2>
-    <p class="text-muted">Toque su nombre para ingresar el PIN en la tablet.</p>
+<section class="auth-layout">
+    <div class="card auth-card">
+        <span class="eyebrow"><span class="eyebrow-mark"></span>Acceso del equipo</span>
+        <h1>Seleccione su usuario</h1>
+        <p>Toque su nombre para ingresar el PIN en la tablet.</p>
 
-    {% if error %}
-    <div style="background-color: #451a1a; color: #f87171; padding: 12px; border-radius: 6px; margin-bottom: 16px;">
-        {{ error }}
+        {% if error %}
+        <div class="alert alert-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <div class="staff-grid">
+            {% for u in staff_users %}
+            <button type="button" class="btn staff-card"
+                    onclick="selectStaff({{ u.id }}, '{{ u.username }}')">
+                <span class="staff-avatar" aria-hidden="true">{{ u.username[0]|upper }}</span>
+                <span>
+                    <span class="staff-name">{{ u.username }}</span>
+                    <span class="staff-role">{{ u.role }}</span>
+                </span>
+            </button>
+            {% endfor %}
+        </div>
+
+        <div id="pin-pad-container" class="pin-panel" hidden>
+            <h2 id="selected-user-name"></h2>
+            <div id="pin-display" class="pin-display" aria-live="polite"></div>
+
+            <form id="pin-form" method="POST" action="/login/staff">
+                <input type="hidden" name="user_id" id="form-user-id">
+                <input type="hidden" name="pin" id="form-pin">
+
+                <div class="pin-pad">
+                    {% for n in range(1, 10) %}
+                    <button type="button" class="btn pin-key" onclick="addPinDigit('{{ n }}')">{{ n }}</button>
+                    {% endfor %}
+                    <button type="button" class="btn pin-key" onclick="clearPin()">Borrar</button>
+                    <button type="button" class="btn pin-key" onclick="addPinDigit('0')">0</button>
+                    <button type="button" class="btn pin-key" onclick="backspacePin()" aria-label="Borrar último dígito">⌫</button>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+            </form>
+        </div>
+
+        <div class="auth-divider">
+            <a href="/login/owner" class="text-link">Acceso administrativo de dueño <span aria-hidden="true">→</span></a>
+        </div>
     </div>
-    {% endif %}
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-bottom: 24px;">
-        {% for u in staff_users %}
-        <button type="button" class="btn" style="background-color: #27272a; color: white; border: 1px solid #3f3f46; flex-direction: column; padding: 16px 8px;"
-                onclick="selectStaff({{ u.id }}, '{{ u.username }}')">
-            <span style="font-size: 1.2rem; font-weight: bold;">{{ u.username }}</span>
-            <span style="font-size: 0.85rem; color: #a1a1aa; text-transform: uppercase;">{{ u.role }}</span>
-        </button>
-        {% endfor %}
-    </div>
-
-    <!-- Teclado Numérico en Pantalla -->
-    <div id="pin-pad-container" style="display: none; background: #18181b; padding: 20px; border-radius: 8px; border: 1px solid #3f3f46;">
-        <h3 id="selected-user-name" style="margin-bottom: 8px;"></h3>
-        <div id="pin-display" style="font-size: 2rem; letter-spacing: 8px; margin-bottom: 16px; min-height: 40px; color: #60a5fa;"></div>
-
-        <form id="pin-form" method="POST" action="/login/staff">
-            <input type="hidden" name="user_id" id="form-user-id">
-            <input type="hidden" name="pin" id="form-pin">
-
-            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 280px; margin: 0 auto 16px auto;">
-                {% for n in range(1, 10) %}
-                <button type="button" class="btn" style="background: #27272a; color: white; font-size: 1.5rem; height: 56px;" onclick="addPinDigit('{{ n }}')">{{ n }}</button>
-                {% endfor %}
-                <button type="button" class="btn" style="background: #3f3f46; color: white; font-size: 1.2rem; height: 56px;" onclick="clearPin()">C</button>
-                <button type="button" class="btn" style="background: #27272a; color: white; font-size: 1.5rem; height: 56px;" onclick="addPinDigit('0')">0</button>
-                <button type="button" class="btn" style="background: #ef4444; color: white; font-size: 1.2rem; height: 56px;" onclick="backspacePin()">⌫</button>
-            </div>
-
-            <button type="submit" class="btn btn-primary" style="width: 100%; height: 52px;">Entrar</button>
-        </form>
-    </div>
-
-    <div style="margin-top: 24px; border-top: 1px solid #27272a; padding-top: 16px;">
-        <a href="/login/owner" style="color: #93c5fd; text-decoration: none; font-size: 0.95rem;">Acceso administrativo de Dueño &rarr;</a>
-    </div>
-</div>
+    <aside class="auth-aside">
+        <span class="brand-mark" aria-hidden="true">t.</span>
+        <div>
+            <span class="eyebrow">TAWAR · MODO AUTÓNOMO</span>
+            <h2>Control simple, cada día.</h2>
+            <p>Sistema local para la operación de tu licorería.</p>
+        </div>
+    </aside>
+</section>
 
 <script>
 let currentPin = "";
@@ -56,7 +68,7 @@ let currentPin = "";
 function selectStaff(id, name) {
     document.getElementById("form-user-id").value = id;
     document.getElementById("selected-user-name").innerText = "PIN de " + name;
-    document.getElementById("pin-pad-container").style.display = "block";
+    document.getElementById("pin-pad-container").hidden = false;
     clearPin();
 }
 

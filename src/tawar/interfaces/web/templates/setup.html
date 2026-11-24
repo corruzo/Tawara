@@ -3,42 +3,48 @@
 {% block title %}Configuración Inicial - TAWAR{% endblock %}
 
 {% block content %}
-<div class="card" style="max-width: 500px; margin: 40px auto;">
-    <h2>Configuración Inicial de TAWAR</h2>
-    <p class="text-muted">Cree la cuenta del dueño y asigne el nombre de su establecimiento.</p>
+<section class="auth-layout">
+    <div class="card auth-card">
+        <span class="eyebrow"><span class="eyebrow-mark"></span>Primeros pasos</span>
+        <h1>Configuración Inicial de TAWAR</h1>
+        <p>Cree la cuenta del dueño y asigne el nombre de su establecimiento.</p>
 
-    {% if error %}
-    <div style="background-color: #451a1a; color: #f87171; padding: 12px; border-radius: 6px; margin-bottom: 16px;">
-        {{ error }}
+        {% if error %}
+        <div class="alert alert-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form method="POST" action="/setup" class="form-stack">
+            <div class="form-field">
+                <label for="venue-name">Nombre del local</label>
+                <input id="venue-name" type="text" name="venue_name" value="{{ venue_name|default('') }}" required autocomplete="organization">
+            </div>
+
+            <div class="form-field">
+                <label for="owner-username">Usuario dueño (Owner)</label>
+                <input id="owner-username" type="text" name="owner_username" value="{{ owner_username|default('') }}" required autocomplete="username">
+            </div>
+
+            <div class="form-field">
+                <label for="password">Contraseña (mínimo 10 caracteres)</label>
+                <input id="password" type="password" name="password" required autocomplete="new-password">
+            </div>
+
+            <div class="form-field">
+                <label for="password-confirm">Confirmar contraseña</label>
+                <input id="password-confirm" type="password" name="password_confirm" required autocomplete="new-password">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Comenzar a usar TAWAR</button>
+        </form>
     </div>
-    {% endif %}
 
-    <form method="POST" action="/setup">
-        <div style="margin-bottom: 16px;">
-            <label style="display: block; margin-bottom: 6px; font-weight: 600;">Nombre del local:</label>
-            <input type="text" name="venue_name" value="{{ venue_name|default('') }}" required
-                   style="width: 100%; min-height: 48px; font-size: 1.1rem; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: #161618; color: white;">
+    <aside class="auth-aside">
+        <span class="brand-mark" aria-hidden="true">t.</span>
+        <div>
+            <span class="eyebrow">BIENVENIDO A TAWAR</span>
+            <h2>Empecemos por lo esencial.</h2>
+            <p>Configure el acceso principal para poner en marcha su sistema local.</p>
         </div>
-
-        <div style="margin-bottom: 16px;">
-            <label style="display: block; margin-bottom: 6px; font-weight: 600;">Usuario Dueño (Owner):</label>
-            <input type="text" name="owner_username" value="{{ owner_username|default('') }}" required
-                   style="width: 100%; min-height: 48px; font-size: 1.1rem; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: #161618; color: white;">
-        </div>
-
-        <div style="margin-bottom: 16px;">
-            <label style="display: block; margin-bottom: 6px; font-weight: 600;">Contraseña (mínimo 10 caracteres):</label>
-            <input type="password" name="password" required
-                   style="width: 100%; min-height: 48px; font-size: 1.1rem; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: #161618; color: white;">
-        </div>
-
-        <div style="margin-bottom: 24px;">
-            <label style="display: block; margin-bottom: 6px; font-weight: 600;">Confirmar contraseña:</label>
-            <input type="password" name="password_confirm" required
-                   style="width: 100%; min-height: 48px; font-size: 1.1rem; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: #161618; color: white;">
-        </div>
-
-        <button type="submit" class="btn btn-primary" style="width: 100%;">Comenzar a usar TAWAR</button>
-    </form>
-</div>
+    </aside>
+</section>
 {% endblock %}
