@@ -21,6 +21,7 @@ from tawar.infrastructure.db.migrator import Migrator
 from tawar.infrastructure.repositories.user import SqliteUserRepository
 from tawar.interfaces.web.errors import register_error_handlers
 from tawar.interfaces.web.routes.account import router as account_router
+from tawar.interfaces.web.routes.admin_audit import router as admin_audit_router
 from tawar.interfaces.web.routes.admin_users import router as admin_users_router
 from tawar.interfaces.web.routes.auth import router as auth_router
 from tawar.interfaces.web.routes.health import router as health_router
@@ -128,6 +129,7 @@ def create_app(
     app.include_router(setup_router)
     app.include_router(auth_router)
     app.include_router(admin_users_router)
+    app.include_router(admin_audit_router)
     app.include_router(account_router)
 
     return app

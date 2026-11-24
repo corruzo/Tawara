@@ -142,6 +142,7 @@ class AuthService:
                         ip,
                     )
                 self._user_repo.increment_failed_count(user.id, lock_until)
+                self._audit.record("user_login_failed", user.id, None, device_id, ip)
 
             raise AuthenticationError("Credenciales inválidas.")
 
@@ -194,7 +195,14 @@ class AuthService:
 
         is_locked = session.locked_at_utc is not None
         if not is_locked and (now_utc - session.last_seen_at_utc).total_seconds() > idle_limit:
-            self._session_repo.lock_session(token_h, now_utc)
+            with self._uow.transaction(immediate=True):
+                self._session_repo.lock_session(token_h, now_utc)
+                self._audit.record(
+                    "session_locked_inactivity",
+                    user.id,
+                    None,
+                    session.device_id,
+                )
             is_locked = True
 
         if not is_locked:
@@ -223,8 +231,12 @@ class AuthService:
     def logout_session(self, raw_token: str) -> None:
         """Revoca la sesión activa."""
         token_h = hash_token(raw_token)
+        session = self._session_repo.get_by_token_hash(token_h)
         now_utc = self._clock.now_utc()
-        self._session_repo.revoke_session(token_h, now_utc)
+        with self._uow.transaction(immediate=True):
+            self._session_repo.revoke_session(token_h, now_utc)
+            if session:
+                self._audit.record("user_logout", session.user_id, None, session.device_id)
 
     def change_own_secret(self, user_id: int, current_secret: str, new_secret: str) -> None:
         """Permite a un usuario cambiar su propio PIN/contraseña."""

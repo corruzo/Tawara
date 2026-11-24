@@ -121,10 +121,35 @@ class Migrator:
             self._conn.execute("BEGIN IMMEDIATE")
             try:
                 sql_script = file_path.read_text(encoding="utf-8")
-                # Ejecutar cada sentencia individualmente para no romper la transacción
-                statements = [stmt.strip() for stmt in sql_script.split(";") if stmt.strip()]
+                # Parsear sentencias SQL respetando bloques BEGIN ... END de triggers
+                statements = []
+                current_stmt: list[str] = []
+                in_trigger = False
+
+                for line in sql_script.splitlines():
+                    clean_line = line.strip()
+                    if not clean_line or clean_line.startswith("--"):
+                        continue
+                    current_stmt.append(line)
+                    if "CREATE TRIGGER" in clean_line.upper():
+                        in_trigger = True
+                    if in_trigger:
+                        if clean_line.upper() == "END;":
+                            in_trigger = False
+                            statements.append("\n".join(current_stmt))
+                            current_stmt = []
+                    else:
+                        if clean_line.endswith(";"):
+                            statements.append("\n".join(current_stmt))
+                            current_stmt = []
+
+                if current_stmt:
+                    statements.append("\n".join(current_stmt))
+
                 for stmt in statements:
-                    self._conn.execute(stmt)
+                    cleaned = stmt.strip()
+                    if cleaned:
+                        self._conn.execute(cleaned)
 
                 applied_at = datetime.now(UTC).isoformat()
                 self._conn.execute(

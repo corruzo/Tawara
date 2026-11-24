@@ -46,7 +46,8 @@ class AuditLogPort(Protocol):
         details: dict[str, object] | None = None,
         device_id: str | None = None,
         ip: str | None = None,
-    ) -> None:
+        target_user_id: int | None = None,
+    ) -> object:
         """Registra un evento de auditoría."""
         ...
 

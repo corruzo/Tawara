@@ -22,7 +22,7 @@ from tawar.domain.auth import Permission, User
 from tawar.domain.errors import AuthenticationError, AuthorizationError
 from tawar.infrastructure.db.uow import SqliteUnitOfWork
 from tawar.infrastructure.repositories.app_meta import SqliteAppMetaRepository
-from tawar.infrastructure.repositories.audit_log import NullAuditLog
+from tawar.infrastructure.repositories.audit_log import SqliteAuditLog
 from tawar.infrastructure.repositories.session import (
     SqliteLoginAttemptRepository,
     SqliteSessionRepository,
@@ -63,7 +63,7 @@ def get_attempt_repo(request: Request) -> LoginAttemptRepositoryPort:
 
 
 def get_audit_log(request: Request) -> AuditLogPort:
-    return NullAuditLog()
+    return SqliteAuditLog(get_db_connection(request))
 
 
 def get_setup_service(request: Request) -> SetupService:

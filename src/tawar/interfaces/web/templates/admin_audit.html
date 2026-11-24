@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Libro de Auditoría - TAWAR{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h2>Libro de Auditoría Encadenado</h2>
+            <p class="text-muted">Registro criptográfico inmutable solo-agregar (SHA-256).</p>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button class="btn btn-primary" hx-get="/admin/audit/verify" hx-target="#verify-result">
+                Verificar Integridad
+            </button>
+            <a href="/" class="btn" style="background: #27272a; color: white;">&larr; Volver</a>
+        </div>
+    </div>
+
+    <!-- Contenedor resultado de verificación -->
+    <div id="verify-result" style="margin-bottom: 20px;"></div>
+
+    <!-- Filtros -->
+    <form method="GET" action="/admin/audit" style="display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; background: #18181b; padding: 16px; border-radius: 8px;">
+        <div style="flex: 1; min-width: 180px;">
+            <label style="display: block; font-size: 0.85rem; margin-bottom: 4px;">Tipo de Evento:</label>
+            <input type="text" name="event_type" value="{{ selected_event }}" placeholder="Ej. user_login_success"
+                   style="width: 100%; min-height: 40px; padding: 6px 10px; border-radius: 4px; background: #121214; color: white; border: 1px solid #3f3f46;">
+        </div>
+        <div style="flex: 1; min-width: 180px;">
+            <label style="display: block; font-size: 0.85rem; margin-bottom: 4px;">Usuario (Actor/Destino):</label>
+            <select name="user_id" style="width: 100%; min-height: 40px; padding: 6px 10px; border-radius: 4px; background: #121214; color: white; border: 1px solid #3f3f46;">
+                <option value="">Todos los usuarios</option>
+                {% for u in all_users %}
+                <option value="{{ u.id }}" {% if selected_user == u.id %}selected{% endif %}>{{ u.username }} ({{ u.role }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="display: flex; align-items: flex-end;">
+            <button type="submit" class="btn btn-primary" style="min-height: 40px; padding: 8px 16px;">Filtrar</button>
+        </div>
+    </form>
+
+    <!-- Tabla de Registros -->
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
+            <thead>
+                <tr style="border-bottom: 2px solid #3f3f46; color: #a1a1aa;">
+                    <th style="padding: 10px;">Seq</th>
+                    <th style="padding: 10px;">Fecha (UTC)</th>
+                    <th style="padding: 10px;">Evento</th>
+                    <th style="padding: 10px;">Actor</th>
+                    <th style="padding: 10px;">Detalles</th>
+                    <th style="padding: 10px;">Hash</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr style="border-bottom: 1px solid #27272a; font-family: monospace;">
+                    <td style="padding: 10px; font-weight: bold; color: #60a5fa;">#{{ r.seq }}</td>
+                    <td style="padding: 10px; white-space: nowrap;">{{ r.created_at_utc[:19] }}</td>
+                    <td style="padding: 10px; font-weight: bold; color: #f3f4f6;">{{ r.event_type }}</td>
+                    <td style="padding: 10px;">{{ r.actor_user_id or '-' }}</td>
+                    <td style="padding: 10px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ r.detail_json }}">{{ r.detail_json }}</td>
+                    <td style="padding: 10px; font-size: 0.8rem; color: #9ca3af;" title="Prev: {{ r.prev_hash }}&#10;Hash: {{ r.hash }}">{{ r.hash[:12] }}...</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" style="padding: 24px; text-align: center; color: #71717a;">No se encontraron registros de auditoría.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
