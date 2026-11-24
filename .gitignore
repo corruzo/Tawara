@@ -10,3 +10,9 @@
 *.db
 *.db-wal
 *.db-shm
+
+# Local configuration and environment secrets
+.env
+.env.*
+!.env.example
+/config.toml
