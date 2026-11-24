@@ -48,11 +48,12 @@ def test_migration_checksum_altered_detected(tmp_path: Path, temp_db_path: Path)
     conn.close()
 
 
-def test_migration_failure_rolls_back(tmp_path: Path, db_connection: sqlite3.Connection) -> None:
+def test_migration_failure_rolls_back(tmp_path: Path) -> None:
+    conn = create_connection(tmp_path / "rollback_test.db")
     mig_dir = tmp_path / "failing_migs"
     mig_dir.mkdir()
 
-    m1 = mig_dir / "0002_broken.sql"
+    m1 = mig_dir / "0001_broken.sql"
     m1.write_text(
         """
         CREATE TABLE should_not_exist (id INT);
@@ -61,13 +62,14 @@ def test_migration_failure_rolls_back(tmp_path: Path, db_connection: sqlite3.Con
         encoding="utf-8",
     )
 
-    migrator = Migrator(db_connection, migrations_dir=mig_dir)
+    migrator = Migrator(conn, migrations_dir=mig_dir)
     with pytest.raises(MigrationExecutionError):
         migrator.run_migrations()
 
-    cursor = db_connection.cursor()
+    cursor = conn.cursor()
     cursor.execute(
         "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type='table' AND name='should_not_exist';"
     )
     assert cursor.fetchone()["cnt"] == 0
     cursor.close()
+    conn.close()

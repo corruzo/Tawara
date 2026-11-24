@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Acceso de Dueño - TAWAR{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 450px; margin: 40px auto;">
+    <h2>Ingreso de Dueño</h2>
+    <p class="text-muted">Acceso administrativo con usuario y contraseña.</p>
+
+    {% if error %}
+    <div style="background-color: #451a1a; color: #f87171; padding: 12px; border-radius: 6px; margin-bottom: 16px;">
+        {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="POST" action="/login/owner">
+        <div style="margin-bottom: 16px;">
+            <label style="display: block; margin-bottom: 6px; font-weight: 600;">Usuario:</label>
+            <input type="text" name="username" value="{{ username|default('') }}" required
+                   style="width: 100%; min-height: 48px; font-size: 1.1rem; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: #161618; color: white;">
+        </div>
+
+        <div style="margin-bottom: 24px;">
+            <label style="display: block; margin-bottom: 6px; font-weight: 600;">Contraseña:</label>
+            <input type="password" name="password" required
+                   style="width: 100%; min-height: 48px; font-size: 1.1rem; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: #161618; color: white;">
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; min-height: 48px;">Ingresar al Panel</button>
+    </form>
+
+    <div style="margin-top: 24px; text-align: center;">
+        <a href="/login" style="color: #93c5fd; text-decoration: none;">&larr; Volver al acceso del personal</a>
+    </div>
+</div>
+{% endblock %}

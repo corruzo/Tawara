@@ -1,0 +1,153 @@
+"""Pruebas de integración de autenticación, lockout, inactividad y seguridad."""
+
+import sqlite3
+from datetime import timedelta
+
+from fastapi.testclient import TestClient
+
+from tawar.domain.auth import Role
+from tawar.infrastructure.clock import FakeClock
+from tawar.infrastructure.repositories.user import SqliteUserRepository
+from tawar.infrastructure.security.hasher import hash_secret
+
+
+def setup_users(conn: sqlite3.Connection) -> None:
+    user_repo = SqliteUserRepository(conn)
+    user_repo.create("el_dueno", Role.OWNER, hash_secret("claveDueño12345"))
+    user_repo.create("cajero1", Role.CASHIER, hash_secret("8492"))
+    user_repo.create("supervisor1", Role.SUPERVISOR, hash_secret("849201"))
+
+
+def test_pin_login_staff(client: TestClient, db_connection: sqlite3.Connection) -> None:
+    setup_users(db_connection)
+    user_repo = SqliteUserRepository(db_connection)
+    cajero = user_repo.get_by_username("cajero1")
+    assert cajero is not None
+
+    # Login correcto
+    response = client.post(
+        "/login/staff",
+        data={"user_id": cajero.id, "pin": "8492"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert "tawar_session" in response.cookies
+
+
+def test_lockout_after_five_failed_attempts(
+    client: TestClient, db_connection: sqlite3.Connection, fake_clock: FakeClock
+) -> None:
+    setup_users(db_connection)
+    user_repo = SqliteUserRepository(db_connection)
+    cajero = user_repo.get_by_username("cajero1")
+    assert cajero is not None
+
+    # 5 intentos fallidos
+    for _ in range(5):
+        resp = client.post(
+            "/login/staff",
+            data={"user_id": cajero.id, "pin": "0001"},
+            follow_redirects=False,
+        )
+        assert resp.status_code == 400
+
+    # Sexto intento bloqueado temporalmente
+    resp_blocked = client.post(
+        "/login/staff",
+        data={"user_id": cajero.id, "pin": "8492"},
+        follow_redirects=False,
+    )
+    assert resp_blocked.status_code == 400
+    assert "bloqueado temporalmente" in resp_blocked.text
+
+    # Avanzar el reloj 6 minutos con FakeClock
+    fake_clock.set_time(fake_clock.now_utc() + timedelta(minutes=6))
+
+    # Ahora debe permitir iniciar sesión
+    resp_unlocked = client.post(
+        "/login/staff",
+        data={"user_id": cajero.id, "pin": "8492"},
+        follow_redirects=False,
+    )
+    assert resp_unlocked.status_code == 303
+
+
+def test_session_idle_timeout(
+    client: TestClient, db_connection: sqlite3.Connection, fake_clock: FakeClock
+) -> None:
+    setup_users(db_connection)
+    user_repo = SqliteUserRepository(db_connection)
+    cajero = user_repo.get_by_username("cajero1")
+    assert cajero is not None
+
+    # Login cajero
+    resp_login = client.post(
+        "/login/staff",
+        data={"user_id": cajero.id, "pin": "8492"},
+        follow_redirects=False,
+    )
+    token = resp_login.cookies["tawar_session"]
+
+    # Acceso normal dentro del tiempo
+    client.cookies.set("tawar_session", token)
+    resp_home = client.get("/")
+    assert resp_home.status_code == 200
+
+    # Avanzar reloj 181 segundos (inactividad superada para staff)
+    fake_clock.set_time(fake_clock.now_utc() + timedelta(seconds=185))
+
+    # Intento de acceso redirige a /locked
+    resp_locked = client.get("/", follow_redirects=False)
+    assert resp_locked.status_code == 303
+    assert resp_locked.headers["location"] == "/locked"
+
+    # Desbloquear con PIN
+    resp_unlock = client.post("/unlock", data={"secret": "8492"}, follow_redirects=False)
+    assert resp_unlock.status_code == 303
+
+    # Sesión reanudada
+    assert client.get("/").status_code == 200
+
+
+def test_permissions_access_control(client: TestClient, db_connection: sqlite3.Connection) -> None:
+    setup_users(db_connection)
+    user_repo = SqliteUserRepository(db_connection)
+    cajero = user_repo.get_by_username("cajero1")
+    assert cajero is not None
+
+    resp_login = client.post(
+        "/login/staff",
+        data={"user_id": cajero.id, "pin": "8492"},
+        follow_redirects=False,
+    )
+    client.cookies.set("tawar_session", resp_login.cookies["tawar_session"])
+
+    # Cajero intentando acceder a /admin/users da 403
+    resp_admin = client.get("/admin/users")
+    assert resp_admin.status_code == 403
+    assert "Acceso Denegado" in resp_admin.text
+
+
+def test_last_owner_cannot_be_deactivated(
+    client: TestClient, db_connection: sqlite3.Connection
+) -> None:
+    setup_users(db_connection)
+    user_repo = SqliteUserRepository(db_connection)
+    owner = user_repo.get_by_username("el_dueno")
+    assert owner is not None
+
+    # Login como owner
+    resp_login = client.post(
+        "/login/owner",
+        data={"username": "el_dueno", "password": "claveDueño12345"},
+        follow_redirects=False,
+    )
+    client.cookies.set("tawar_session", resp_login.cookies["tawar_session"])
+
+    # Intentar desactivar al único owner
+    resp_deactivate = client.post(
+        f"/admin/users/{owner.id}/toggle-active",
+        data={"active": "false"},
+    )
+    assert resp_deactivate.status_code == 409
+    assert "No se puede desactivar al único dueño" in resp_deactivate.text

@@ -3,22 +3,128 @@
 import sqlite3
 from typing import cast
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 
-from tawar.application.ports import ClockPort
+from tawar.application.ports import (
+    AppMetaRepositoryPort,
+    AuditLogPort,
+    ClockPort,
+    LoginAttemptRepositoryPort,
+    SessionRepositoryPort,
+    UnitOfWorkPort,
+    UserRepositoryPort,
+)
+from tawar.application.services.auth import AuthService
+from tawar.application.services.setup import SetupService
+from tawar.application.services.user_admin import UserService
 from tawar.config import Config
+from tawar.domain.auth import Permission, User
+from tawar.domain.errors import AuthenticationError, AuthorizationError
+from tawar.infrastructure.db.uow import SqliteUnitOfWork
+from tawar.infrastructure.repositories.app_meta import SqliteAppMetaRepository
+from tawar.infrastructure.repositories.audit_log import NullAuditLog
+from tawar.infrastructure.repositories.session import (
+    SqliteLoginAttemptRepository,
+    SqliteSessionRepository,
+)
+from tawar.infrastructure.repositories.user import SqliteUserRepository
 
 
 def get_config(request: Request) -> Config:
-    """Obtiene la configuración inmutable de la aplicación."""
     return cast(Config, request.app.state.config)
 
 
 def get_clock(request: Request) -> ClockPort:
-    """Obtiene la instancia de Clock."""
     return cast(ClockPort, request.app.state.clock)
 
 
 def get_db_connection(request: Request) -> sqlite3.Connection:
-    """Obtiene la conexión a la base de datos SQLite."""
     return cast(sqlite3.Connection, request.app.state.db_connection)
+
+
+def get_uow(request: Request) -> UnitOfWorkPort:
+    return SqliteUnitOfWork(get_db_connection(request))
+
+
+def get_meta_repo(request: Request) -> AppMetaRepositoryPort:
+    return SqliteAppMetaRepository(get_db_connection(request))
+
+
+def get_user_repo(request: Request) -> UserRepositoryPort:
+    return SqliteUserRepository(get_db_connection(request))
+
+
+def get_session_repo(request: Request) -> SessionRepositoryPort:
+    return SqliteSessionRepository(get_db_connection(request))
+
+
+def get_attempt_repo(request: Request) -> LoginAttemptRepositoryPort:
+    return SqliteLoginAttemptRepository(get_db_connection(request))
+
+
+def get_audit_log(request: Request) -> AuditLogPort:
+    return NullAuditLog()
+
+
+def get_setup_service(request: Request) -> SetupService:
+    return SetupService(
+        uow=get_uow(request),
+        user_repo=get_user_repo(request),
+        meta_repo=get_meta_repo(request),
+        clock=get_clock(request),
+        audit=get_audit_log(request),
+    )
+
+
+def get_auth_service(request: Request) -> AuthService:
+    cfg = get_config(request)
+    return AuthService(
+        uow=get_uow(request),
+        user_repo=get_user_repo(request),
+        session_repo=get_session_repo(request),
+        attempt_repo=get_attempt_repo(request),
+        clock=get_clock(request),
+        audit=get_audit_log(request),
+        idle_timeout_staff_seconds=cfg.idle_timeout_staff_seconds,
+        idle_timeout_owner_seconds=cfg.idle_timeout_owner_seconds,
+    )
+
+
+def get_user_service(request: Request) -> UserService:
+    return UserService(
+        uow=get_uow(request),
+        user_repo=get_user_repo(request),
+        session_repo=get_session_repo(request),
+        clock=get_clock(request),
+        audit=get_audit_log(request),
+    )
+
+
+def get_current_user(request: Request) -> User:
+    """Extrae y valida el usuario activo a partir de la cookie de sesión."""
+    token = request.cookies.get("tawar_session")
+    if not token:
+        raise AuthenticationError("Sesión no iniciada.")
+
+    auth_svc = get_auth_service(request)
+    user, session, is_locked = auth_svc.validate_session(token)
+
+    if is_locked:
+        # Si la sesión está bloqueada, lanzar error para manejo o redirección a /locked
+        raise HTTPException(status_code=307, detail="Sesión bloqueada por inactividad")
+
+    request.state.current_user = user
+    request.state.current_session = session
+    return user
+
+
+def require_permission(perm: Permission):
+    """Fábrica de dependencias para verificar permisos en endpoints."""
+
+    def _dependency(request: Request) -> User:
+        user = get_current_user(request)
+        if not user.has_permission(perm):
+            raise AuthorizationError(f"No cuenta con el permiso requerido: '{perm.value}'.")
+        return user
+
+    return _dependency

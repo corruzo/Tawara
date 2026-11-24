@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Panel Principal - TAWAR{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <div>
+            <h2>Bienvenido, {{ user.username }}</h2>
+            <span class="status-badge" style="text-transform: uppercase;">Rol: {{ user.role }}</span>
+        </div>
+        <form method="POST" action="/logout">
+            <button type="submit" class="btn" style="background: #3f3f46; color: white; padding: 8px 16px;">Cerrar Sesión</button>
+        </form>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-top: 24px;">
+        {% if user.role == "cashier" %}
+        <div class="card" style="border: 1px solid #3f3f46; background: #18181b;">
+            <h3>Barra y Cuentas</h3>
+            <p class="text-muted">Despachos y consumos activos.</p>
+            <span class="btn btn-primary" style="opacity: 0.6; width: 100%;">Próximamente</span>
+        </div>
+        {% elif user.role == "supervisor" %}
+        <div class="card" style="border: 1px solid #3f3f46; background: #18181b;">
+            <h3>Turno y Cajas</h3>
+            <p class="text-muted">Control de consumos y autorizaciones.</p>
+            <span class="btn btn-primary" style="opacity: 0.6; width: 100%;">Próximamente</span>
+        </div>
+        {% elif user.role == "owner" %}
+        <div class="card" style="border: 1px solid #3f3f46; background: #18181b;">
+            <h3>Administración</h3>
+            <p class="text-muted">Gestión de usuarios y personal.</p>
+            <a href="/admin/users" class="btn btn-primary" style="width: 100%;">Gestionar Personal</a>
+        </div>
+        {% endif %}
+
+        <div class="card" style="border: 1px solid #3f3f46; background: #18181b;">
+            <h3>Mi Cuenta</h3>
+            <p class="text-muted">Cambio de PIN o contraseña.</p>
+            <a href="/account/secret" class="btn" style="background: #27272a; color: white; width: 100%;">Modificar Secreto</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

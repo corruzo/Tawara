@@ -1,0 +1,182 @@
+"""Rutas de autenticación, login de personal, login de dueño, bloqueo y desbloqueo."""
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, Form, Request, Response, status
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from tawar.application.services.auth import AuthService
+from tawar.domain.errors import AuthenticationError
+from tawar.interfaces.web.deps import get_auth_service, get_user_repo
+
+router = APIRouter()
+
+
+@router.get("/login", response_class=HTMLResponse)
+def login_staff_page(
+    request: Request,
+    user_repo=Depends(get_user_repo),
+) -> Any:
+    """Pantalla con botones de usuarios cajero y supervisor para tablet compartida."""
+    active_staff = user_repo.list_active_staff()
+    templates = request.app.state.templates
+    return templates.TemplateResponse(
+        request=request,
+        name="login_staff.html",
+        context={"staff_users": active_staff},
+    )
+
+
+@router.post("/login/staff")
+def login_staff_submit(
+    request: Request,
+    user_id: int = Form(...),
+    pin: str = Form(...),
+    auth_svc: AuthService = Depends(get_auth_service),
+) -> Any:
+    device_id = getattr(request.state, "device_id", "unknown-device")
+    ip = request.client.host if request.client else "127.0.0.1"
+
+    try:
+        result = auth_svc.authenticate_staff_by_pin(
+            user_id=user_id,
+            pin=pin,
+            device_id=device_id,
+            ip=ip,
+        )
+    except AuthenticationError as exc:
+        if "HX-Request" in request.headers:
+            return HTMLResponse(
+                f'<div class="alert alert-danger">{exc.message}</div>',
+                status_code=400,
+            )
+        templates = request.app.state.templates
+        return templates.TemplateResponse(
+            request=request,
+            name="login_staff.html",
+            context={"error": exc.message, "staff_users": []},
+            status_code=400,
+        )
+
+    redirect_url = "/"
+    if "HX-Request" in request.headers:
+        response = Response(status_code=200, headers={"HX-Redirect": redirect_url})
+    else:
+        response = RedirectResponse(url=redirect_url, status_code=status.HTTP_303_SEE_OTHER)
+
+    response.set_cookie(
+        key="tawar_session",
+        value=result.raw_token,
+        httponly=True,
+        samesite="strict",
+        path="/",
+        secure=False,
+    )
+    return response
+
+
+@router.get("/login/owner", response_class=HTMLResponse)
+def login_owner_page(request: Request) -> Any:
+    templates = request.app.state.templates
+    return templates.TemplateResponse(
+        request=request,
+        name="login_owner.html",
+        context={},
+    )
+
+
+@router.post("/login/owner")
+def login_owner_submit(
+    request: Request,
+    username: str = Form(...),
+    password: str = Form(...),
+    auth_svc: AuthService = Depends(get_auth_service),
+) -> Any:
+    device_id = getattr(request.state, "device_id", "unknown-device")
+    ip = request.client.host if request.client else "127.0.0.1"
+
+    try:
+        result = auth_svc.authenticate_owner(
+            username=username,
+            password=password,
+            device_id=device_id,
+            ip=ip,
+        )
+    except AuthenticationError as exc:
+        templates = request.app.state.templates
+        return templates.TemplateResponse(
+            request=request,
+            name="login_owner.html",
+            context={"error": exc.message, "username": username},
+            status_code=400,
+        )
+
+    response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+    response.set_cookie(
+        key="tawar_session",
+        value=result.raw_token,
+        httponly=True,
+        samesite="strict",
+        path="/",
+        secure=False,
+    )
+    return response
+
+
+@router.get("/locked", response_class=HTMLResponse)
+def locked_page(request: Request) -> Any:
+    """Pantalla de sesión bloqueada por inactividad."""
+    token = request.cookies.get("tawar_session")
+    if not token:
+        return RedirectResponse(url="/login")
+
+    auth_svc = get_auth_service(request)
+    try:
+        user, session, _ = auth_svc.validate_session(token)
+    except AuthenticationError:
+        return RedirectResponse(url="/login")
+
+    templates = request.app.state.templates
+    return templates.TemplateResponse(
+        request=request,
+        name="locked.html",
+        context={"user": user},
+    )
+
+
+@router.post("/unlock")
+def unlock_submit(
+    request: Request,
+    secret: str = Form(...),
+    auth_svc: AuthService = Depends(get_auth_service),
+) -> Any:
+    token = request.cookies.get("tawar_session")
+    if not token:
+        return RedirectResponse(url="/login")
+
+    try:
+        auth_svc.unlock_session(token, secret)
+    except AuthenticationError as exc:
+        templates = request.app.state.templates
+        return templates.TemplateResponse(
+            request=request,
+            name="locked.html",
+            context={"error": exc.message},
+            status_code=400,
+        )
+
+    return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/logout")
+def logout_submit(
+    request: Request,
+    auth_svc: AuthService = Depends(get_auth_service),
+) -> Any:
+    token = request.cookies.get("tawar_session")
+    if token:
+        auth_svc.logout_session(token)
+
+    response = RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    response.delete_cookie("tawar_session")
+    return response

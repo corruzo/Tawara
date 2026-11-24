@@ -1,13 +1,13 @@
 # Progreso
 
 ## Estado actual
-Etapa en curso: ninguna. Siguiente: 1B.
+Etapa en curso: ninguna. Siguiente: 1C.
 
 ## Etapas
 | ID | Nombre | Estado | Fecha | Pruebas |
 |----|--------|--------|-------|---------|
 | 1A | Cimientos: proyecto, base de datos, migraciones, web base | completada | 2026-11-23 | 17 pasadas |
-| 1B | Acceso: primer uso, usuarios, login, roles | pendiente | - | - |
+| 1B | Acceso: primer uso, usuarios, login, roles | completada | 2026-11-23 | 27 pasadas |
 | 1C | Auditoría encadenada | pendiente | - | - |
 | 1R | Revisión de seguridad de la Etapa 1 | pendiente | - | - |
 
