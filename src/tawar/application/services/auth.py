@@ -127,12 +127,20 @@ class AuthService:
         matches = verify_secret(secret, user.secret_hash)
         if not matches:
             with self._uow.transaction(immediate=True):
+                current_user = self._user_repo.get_by_id(user.id)
+                if current_user is None:
+                    raise AuthenticationError("Credenciales inválidas.")
+
                 self._attempt_repo.record_attempt(
                     device_id, ip, user.id, success=False, at_utc=now_utc
                 )
-                new_fail_count = user.failed_count + 1
+                new_fail_count = current_user.failed_count + 1
                 lock_until = None
-                if new_fail_count >= MAX_USER_FAILED_ATTEMPTS:
+                already_locked = (
+                    current_user.locked_until_utc is not None
+                    and current_user.locked_until_utc > now_utc
+                )
+                if new_fail_count >= MAX_USER_FAILED_ATTEMPTS and not already_locked:
                     lock_until = now_utc + timedelta(minutes=USER_LOCKOUT_MINUTES)
                     self._audit.record(
                         "user_temporarily_locked",
@@ -225,8 +233,9 @@ class AuthService:
             raise AuthenticationError("PIN o contraseña incorrecta.")
 
         now_utc = self._clock.now_utc()
-        self._session_repo.unlock_session(token_h, now_utc)
-        self._audit.record("session_unlocked", user.id, None, session.device_id)
+        with self._uow.transaction(immediate=True):
+            self._session_repo.unlock_session(token_h, now_utc)
+            self._audit.record("session_unlocked", user.id, None, session.device_id)
 
     def logout_session(self, raw_token: str) -> None:
         """Revoca la sesión activa."""

@@ -27,6 +27,19 @@ def test_migrations_applied_and_idempotent(db_connection: sqlite3.Connection) ->
     cursor.close()
 
 
+def test_current_schema_version_is_read_only(tmp_path: Path) -> None:
+    conn = create_connection(tmp_path / "read_only_version.db")
+    migrator = Migrator(conn)
+
+    assert migrator.get_current_schema_version() == 0
+    assert not conn.in_transaction
+
+    migrator.run_migrations()
+    assert migrator.get_current_schema_version() == 3
+    assert not conn.in_transaction
+    conn.close()
+
+
 def test_migration_checksum_altered_detected(tmp_path: Path, temp_db_path: Path) -> None:
     # Usar una base limpia separada para esta prueba
     conn = create_connection(tmp_path / "altered_test.db")

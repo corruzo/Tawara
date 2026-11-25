@@ -4,10 +4,10 @@
 
 El objetivo de producto es una instalación independiente por comercio: una computadora local mantiene la verdad de los datos y sirve la interfaz a los dispositivos de la LAN. Las operaciones comerciales normales no deben requerir Internet.
 
-- **Implementado:** FastAPI sirve páginas y API desde el equipo local; SQLite usa un archivo local, WAL, `synchronous=FULL`, claves foráneas y `busy_timeout`; hay autenticación, migraciones y auditoría.
+- **Implementado:** FastAPI sirve páginas y API desde el equipo local; SQLite usa un archivo local, WAL, `synchronous=FULL`, claves foráneas y `busy_timeout`; cada request no estático posee una conexión exclusiva con cierre contextual; hay autenticación, migraciones y auditoría.
 - **Parcial:** configuración del host/puerto y cookie de dispositivo existen, pero no hay descubrimiento de servidor ni administración de direcciones.
 - **No implementado:** las funciones comerciales, reconexión/sincronización de UI, SSE, copia/restauración y despliegue como servicio.
-- **Riesgos pendientes:** una conexión SQLite se comparte entre requests; no hay CSRF explícito, TLS, backups ni manejo de caída/reconexión de la interfaz.
+- **Riesgos pendientes:** no hay CSRF explícito, TLS, backups ni manejo de caída/reconexión de la interfaz; no se ha hecho una prueba de carga LAN.
 
 ## Red local: modo operativo
 
@@ -33,19 +33,27 @@ El descubrimiento por mDNS puede evaluarse posteriormente, siempre con URL/IP ma
 ### Real hoy
 
 - Una única base `data/tawar.db` por instancia; `data/` y los ficheros `.db` están ignorados por Git.
-- Cada conexión creada por `create_connection` aplica WAL, FULL, foreign keys y busy timeout.
+- Cada conexión creada por `create_connection` aplica WAL, FULL, foreign keys y busy timeout. `connection_scope` asegura el cierre al salir de su ámbito.
 - La unidad de trabajo implementa `BEGIN IMMEDIATE` para escritura y `BEGIN` para lectura. Migraciones tienen checksum y se aplican transaccionalmente.
-- La prueba de auditoría crea conexiones distintas por hilo y verifica escrituras concurrentes en la base.
+- El middleware crea una conexión por request no estático; dependencias/repositorios de ese request leen la misma conexión exclusiva desde `request.state`. La conexión se cierra al terminar la respuesta.
+- `check_same_thread=False` permite el cambio secuencial entre el hilo ASGI y los workers síncronos de FastAPI; no se comparte una conexión entre requests.
+- `SQLITE_BUSY`/`SQLITE_LOCKED` al procesar una escritura se responde como HTTP 503 con `Retry-After`; el `busy_timeout` de producción es 5000 ms.
+- `SqliteAuditLog.record` usa `BEGIN IMMEDIATE` propio si el llamador aún no tiene una transacción; si ya hay una, conserva la atomicidad del UoW exterior.
+- El estado de login fallido se vuelve a leer dentro de `BEGIN IMMEDIATE`, evitando perder el umbral de bloqueo entre intentos concurrentes.
+- La consulta de versión de esquema de `/health` es de solo lectura y ya no inicia una transacción de escritura.
+- Las pruebas concurrentes crean conexiones distintas por request y hilo y verifican escrituras/auditoría, lectura mientras se escribe, rollback y reintento tras liberar un lock.
 - La prueba de recuperación ejecuta un proceso hijo que termina con una transacción sin commit y verifica que SQLite vuelve a abrir la base sin el registro incompleto. Esto no reproduce un corte de energía del equipo ni una avería de disco.
 - No hay idempotency keys de operaciones comerciales ni esquema comercial que validar.
 
 ### Riesgo concreto de concurrencia
 
-`main()` crea una conexión antes de iniciar Uvicorn y la pasa a `create_app`. La aplicación almacena esa misma conexión globalmente; `check_same_thread=False` permite utilizarla desde hilos diferentes, pero no serializa de forma segura las secuencias de SQL ni el estado de transacción de cada request. Las rutas síncronas pueden ejecutarse en el pool de hilos de Starlette. Las pruebas de escrituras concurrentes con varias conexiones no cubren esa condición de la aplicación.
+La causa original era que `main()` creaba una conexión y la pasaba a `create_app`, que la publicaba en `app.state`; todas las dependencias construían repositorios y UoW sobre la misma conexión. `check_same_thread=False` desactiva una comprobación de afinidad, pero no aisla las secuencias de transacción de requests concurrentes.
 
-**Cambio propuesto antes de más operaciones:** crear una conexión SQLite por request/UoW con cierre garantizado, o una unidad de trabajo explícita por operación; transacciones cortas `BEGIN IMMEDIATE` para cada comando de escritura; mapear `SQLITE_BUSY` a una respuesta/reintento explícito y acotado. Mantener un solo proceso de aplicación por base mientras no se mida la necesidad de otra configuración.
+**Solución aplicada en Fase 1.1:** el lifespan usa una conexión exclusiva para migrar y la cierra; el middleware abre un contexto SQLite separado para cada request, expone la conexión en el estado del request y el contexto la cierra al completar o fallar. No se modificaron WAL/FULL/foreign keys; el timeout de conexión se alineó con el `busy_timeout` efectivo de 5 segundos. Los locks agotados producen un fallo explícito y reintentable, no un éxito falso.
 
-Revisar también las acciones que hoy hacen update de sesión o registran eventos sin un bloque UoW común. Una operación y su auditoría/outbox deben confirmar o revertir juntas.
+El UoW ahora rechaza comenzar si la conexión ya tiene una transacción, para no confirmar trabajo ajeno; revierte ante excepciones. El desbloqueo de sesión y su auditoría comparten una transacción. El repositorio de auditoría hace atómica su lectura-asignación-escritura de secuencia incluso cuando se le invoca fuera de otro UoW.
+
+Esta estrategia conserva un proceso de aplicación por base y serialización de escritores propia de SQLite. No es una afirmación de capacidad para una cantidad determinada de clientes; se requiere benchmark en el hardware y red objetivo antes de establecer un límite.
 
 ### Respaldo y recuperación propuestos
 

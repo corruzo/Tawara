@@ -19,7 +19,7 @@ Tawara es hoy un monolito modular Python/FastAPI. El proceso de aplicación y la
 |---|---|---|
 | FastAPI y páginas Jinja2 | Implementado | `src/tawar/interfaces/web/`; rutas para configuración inicial, autenticación, cuenta, usuarios, auditoría y salud. |
 | Separación por capas | Parcial | Hay `domain`, `application`, `infrastructure` e `interfaces`, puertos y servicios. Algunas rutas manejan detalles de presentación y el CLI contiene SQL directo; el ensamblado y persistencia siguen acoplados a SQLite. |
-| Base de datos local | Implementado | `sqlite3`, archivo predeterminado `data/tawar.db`, WAL, `synchronous=FULL`, claves foráneas y timeout de espera. |
+| Base de datos local | Implementado | `sqlite3`, archivo predeterminado `data/tawar.db`, WAL, `synchronous=FULL`, claves foráneas y timeout de espera; una conexión cerrada por request. |
 | Migraciones | Implementado | Tres migraciones SQL numeradas, transaccionales y con checksum de migraciones aplicadas. |
 | Acceso de usuarios | Parcial | Hay creación inicial del dueño, login con contraseña/PIN, sesiones almacenadas como hash, permisos y bitácora. No hay CSRF explícito ni transporte TLS configurado. |
 | Auditoría | Parcial | Cadena SHA-256, triggers que rechazan UPDATE/DELETE y CLI para verificar/exportar ancla. Sin un ancla guardada fuera del equipo, una reescritura completa o truncamiento final no se detecta. |
@@ -89,12 +89,13 @@ flowchart LR
 
 ## Riesgos y puertas antes de producción
 
-- **Alta — conexión compartida:** `create_app` publica una sola `sqlite3.Connection` en `app.state`, creada con `check_same_thread=False`; las rutas síncronas pueden ejecutarse concurrentemente en hilos. Esta opción desactiva la comprobación de hilo, no hace segura la intercalación de transacciones. Adoptar conexiones por request/unidad de trabajo y probar solicitudes simultáneas reales.
+- **Resuelto en Fase 1.1 — conexión compartida:** cada request no estático obtiene una conexión exclusiva mediante `connection_scope`, y el contexto la cierra incluso ante excepción. `check_same_thread=False` se conserva únicamente para permitir el cambio secuencial entre el middleware ASGI y el worker de una ruta síncrona; no se usa como aislamiento. Pruebas paralelas confirman conexiones distintas y cerradas al responder.
 - **Alta — control de intentos incompleto:** `AuthService.authenticate_staff_by_pin` rechaza un ID inexistente antes de registrar el intento. El hallazgo crítico H-01 de `docs/reviews/1R.md` sigue presente y sin prueba que lo cierre.
 - **Alta — sesión sin TLS:** cookies `tawar_session` se emiten con `secure=False` y Uvicorn sirve HTTP; la sesión y formularios cruzan la LAN sin cifrado. `SameSite` no cifra el transporte.
 - **Alta — CSRF explícito ausente:** no se encontraron tokens CSRF ni validación de origen en formularios que modifican estado. `SameSite=strict` en la cookie de sesión reduce algunos escenarios, pero no reemplaza una defensa explícita.
-- **Media — ciclo de vida DB:** `main()` crea la conexión y la inyecta a `create_app`; el cierre del lifespan solo cierra conexiones creadas internamente por `create_app`. Definir cierre garantizado al apagar, incluso ante excepción.
-- **Media — transacciones de sesión:** algunas actualizaciones de `last_seen`, desbloqueo y registros de intentos no están dentro de una transacción común con su auditoría. Revisar atomicidad y carreras antes de ampliar operaciones.
+- **Resuelto en Fase 1.1 — ciclo de vida DB:** migraciones usan una conexión de startup cerrada antes de servir requests; cada request tiene su propia conexión. La ruta de desbloqueo agrupa actualización de sesión y auditoría en una transacción.
+- **Alta — capacidad no medida:** las pruebas de integración concurrente verifican aislamiento y consistencia, no son pruebas de carga ni determinan una cantidad soportada de dispositivos o un SLA.
+- **Media — transacciones de sesión:** `last_seen` y revocación individual son sentencias atómicas, pero aún no hay pruebas de carga de sesiones ni un proceso de streaming. Cualquier futuro stream debe tener ciclo de conexión explícito y no retener una transacción abierta.
 - **Media — secretos/XSS:** Jinja2 autoescapa los valores de plantillas, pero una ruta construye HTML de error interpolando texto y otra arma HTML con resultado de auditoría. Usar renderizado escapado y no concatenar HTML con datos.
 - **Media — IP variable y firewall:** no existe descubrimiento LAN, servicio de inicio, reserva DHCP guiada ni procedimiento UI para reconectar tras cambio de IP/reinicio.
 - **Media — falta de backup/restore:** WAL permite recuperación de journal tras caída del proceso, pero no protege de borrado de disco, corrupción física o ransomware. Debe existir backup consistente y restauración verificada.

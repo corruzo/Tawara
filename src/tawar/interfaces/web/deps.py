@@ -1,6 +1,7 @@
 """Inyección de dependencias para los endpoints web de FastAPI."""
 
 import sqlite3
+from collections.abc import Callable
 from typing import cast
 
 from fastapi import HTTPException, Request
@@ -39,7 +40,10 @@ def get_clock(request: Request) -> ClockPort:
 
 
 def get_db_connection(request: Request) -> sqlite3.Connection:
-    return cast(sqlite3.Connection, request.app.state.db_connection)
+    conn = getattr(request.state, "db_connection", None)
+    if not isinstance(conn, sqlite3.Connection):
+        raise RuntimeError("La conexión SQLite solo está disponible durante una solicitud HTTP.")
+    return conn
 
 
 def get_uow(request: Request) -> UnitOfWorkPort:
@@ -118,7 +122,7 @@ def get_current_user(request: Request) -> User:
     return user
 
 
-def require_permission(perm: Permission):
+def require_permission(perm: Permission) -> Callable[[Request], User]:
     """Fábrica de dependencias para verificar permisos en endpoints."""
 
     def _dependency(request: Request) -> User:

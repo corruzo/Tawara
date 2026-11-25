@@ -3,7 +3,7 @@
 Maneja transacciones explícitas:
 - immediate=True: BEGIN IMMEDIATE (escrituras seguras contra bloqueos y concurrencia)
 - immediate=False: BEGIN (lecturas consistentes)
-Realiza COMMIT al salir sin error y ROLLBACK en caso de excepción.
+Rechaza transacciones anidadas, realiza COMMIT al salir sin error y ROLLBACK en caso de excepción.
 """
 
 import sqlite3
@@ -26,11 +26,14 @@ class SqliteUnitOfWork:
     @contextmanager
     def transaction(self, immediate: bool = True) -> Generator[None, Any, None]:
         """Abre un bloque de transacción explícito."""
+        if self._conn.in_transaction:
+            raise RuntimeError("No se permiten transacciones anidadas en la misma conexión.")
+
         sql_begin = "BEGIN IMMEDIATE" if immediate else "BEGIN"
         self._conn.execute(sql_begin)
         try:
             yield
             self._conn.execute("COMMIT")
-        except Exception:
+        except BaseException:
             self._conn.execute("ROLLBACK")
             raise

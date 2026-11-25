@@ -8,7 +8,8 @@ Este orden atiende primero la confiabilidad y seguridad de la base existente; no
 |---|---|---|
 | P0 — Bloqueante | Corregir H-01: intentos fallidos del login de personal para cualquier identificador; añadir prueba de límite global que cubra la rama de usuario inexistente. Revisar errores de mypy, manejo de excepciones HTML y formularios. | La limitación no depende de que el ID exista; no se filtran respuestas/secretos; mypy y pruebas pasan. No desplegar antes de resolver el hallazgo crítico. |
 | P0 — Bloqueante | Definir modelo de confianza HTTP(S), firewall, CSRF, cabeceras, cookies y política de sesión para clientes LAN. | Pruebas de rutas de escritura rechazan origen/tokens inválidos; sesión protegida en el transporte elegido; instalación no expuesta a redes públicas por defecto. |
-| P1 | Cambiar conexión SQLite global por ciclo de vida por request/UoW y garantizar cierre al apagar; revisar transacciones de sesión/auditoría. | Prueba de carga de requests LAN concurrentes y de rollback; ninguna conexión/tx se comparte entre operaciones. |
+| P1 — Fase 1.1 completada | Eliminar conexión SQLite global; conexión contextual por request, migraciones en lifespan, UoW sin transacciones anidadas, registros de auditoría atómicos y respuesta controlada a locks. | Pruebas deterministas de aislamiento HTTP, escrituras, lecturas durante escritura, rollback, cierre, retry tras lock y consistencia de auditoría. |
+| P1 pendiente | Prueba de carga en hardware LAN representativo, backup/restore y preparación operativa. | Medir p95/contención antes de afirmar capacidad; backup coherente y restauración en ubicación limpia. |
 | P1 | Completar preparación operativa: configuración/ruta de datos estable en Windows y Linux, diagnóstico de IP/puerto, arranque/parada y health check con resultado HTTP apropiado. | Reinicio del servidor con datos intactos; health check distingue fallo de DB; acceso desde un cliente LAN documentado. |
 | P1 | Diseñar backup/restore consistente con SQLite, retención y restauración de ensayo. | Backup desde DB activa, integridad verificada, restore en ubicación limpia y procedimiento sin sobrescribir última copia. |
 | P2 | Sustituir placeholder por HTMX fijado localmente o retirar los atributos `hx-*` hasta tener archivo real; actualizar versión/hash/licencia. | Interacción verificada sin Internet y sin CDN; recursos servidos localmente. |
@@ -36,10 +37,9 @@ Esta auditoría no modificó código Python ni cambió pruebas. Los resultados s
 ## Riesgos que mantienen bloqueada una publicación de software
 
 1. H-01 crítico de intentos fallidos del login sigue en el código.
-2. Las rutas usan una sola conexión SQLite compartida entre posibles hilos; falta prueba de concurrencia HTTP con ese ciclo de vida.
-3. Falta estrategia explícita de CSRF y cifrado para tráfico con cookies de sesión en LAN.
-4. Falta backup/restore verificado.
-5. Mypy falla en cuatro sitios, aunque pruebas y Ruff pasan.
-6. HTMX está simulado; la acción con `hx-*` no está operativa.
+2. Falta estrategia explícita de CSRF y cifrado para tráfico con cookies de sesión en LAN.
+3. Falta backup/restore verificado.
+4. No hay prueba de carga en red/hardware comercial y no se declara un número de clientes soportado.
+5. HTMX está simulado; la acción con `hx-*` no está operativa.
 
 Los hallazgos de esta lista no son cambios realizados por esta fase. Resolverlos y repetir validación antes de promover o publicar binarios/servicio en una instalación comercial.

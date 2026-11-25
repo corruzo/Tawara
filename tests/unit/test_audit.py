@@ -16,12 +16,14 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
 from tawar.domain.auth import Role
-from tawar.infrastructure.db.connection import create_connection
+from tawar.infrastructure.db.connection import connection_scope, create_connection
 from tawar.infrastructure.db.migrator import Migrator
+from tawar.infrastructure.db.uow import SqliteUnitOfWork
 from tawar.infrastructure.repositories.audit_log import SqliteAuditLog
 from tawar.infrastructure.repositories.user import SqliteUserRepository
 from tawar.infrastructure.security.hasher import hash_secret
@@ -141,20 +143,18 @@ def test_detail_json_never_contains_raw_secrets(db_connection: sqlite3.Connectio
     assert "[PROTEGIDO]" in raw_json
 
 
-def test_business_op_and_audit_rollback_together(db_connection: sqlite3.Connection) -> None:
+def test_business_op_and_audit_rollback_together(
+    db_connection: sqlite3.Connection,
+) -> None:
     user_repo = SqliteUserRepository(db_connection)
     audit = SqliteAuditLog(db_connection)
+    uow = SqliteUnitOfWork(db_connection)
 
     with pytest.raises(RuntimeError):
-        db_connection.execute("BEGIN IMMEDIATE")
-        try:
+        with uow.transaction():
             user = user_repo.create("rollback_user", Role.CASHIER, hash_secret("8192"))
             audit.record("user_created", user.id)
             raise RuntimeError("Fallo deliberado de operación")
-            db_connection.execute("COMMIT")
-        except Exception:
-            db_connection.execute("ROLLBACK")
-            raise
 
     # Ni el usuario ni el registro de auditoría deben existir
     assert user_repo.get_by_username("rollback_user") is None
@@ -171,19 +171,13 @@ def test_200_concurrent_writes(tmp_path: Path) -> None:
     conn_init.close()
 
     total_writes = 200
+    ready_writers = Barrier(8)
 
     def write_worker(idx: int) -> None:
-        conn = create_connection(db_file)
-        audit = SqliteAuditLog(conn)
-        conn.execute("BEGIN IMMEDIATE")
-        try:
+        with connection_scope(db_file) as conn:
+            audit = SqliteAuditLog(conn)
+            ready_writers.wait(timeout=10)
             audit.record(f"worker_event_{idx}", user_id=None, details={"idx": idx})
-            conn.execute("COMMIT")
-        except Exception:
-            conn.execute("ROLLBACK")
-            raise
-        finally:
-            conn.close()
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         futures = [executor.submit(write_worker, i) for i in range(total_writes)]

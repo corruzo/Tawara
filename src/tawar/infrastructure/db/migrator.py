@@ -176,7 +176,15 @@ class Migrator:
 
     def get_current_schema_version(self) -> int:
         """Retorna la versión actual más alta de migración aplicada (o 0 si no hay ninguna)."""
-        applied = self.get_applied_migrations()
-        if not applied:
+        cursor = self._conn.cursor()
+        cursor.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'"
+        )
+        if cursor.fetchone() is None:
+            cursor.close()
             return 0
-        return max(applied.keys())
+
+        cursor.execute("SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations")
+        row = cursor.fetchone()
+        cursor.close()
+        return int(row["version"])

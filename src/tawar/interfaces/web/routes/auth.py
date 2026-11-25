@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Form, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from tawar.application.ports import UserRepositoryPort
 from tawar.application.services.auth import AuthService
 from tawar.domain.errors import AuthenticationError
 from tawar.interfaces.web.deps import get_auth_service, get_user_repo
@@ -15,7 +16,7 @@ router = APIRouter()
 @router.get("/login", response_class=HTMLResponse)
 def login_staff_page(
     request: Request,
-    user_repo=Depends(get_user_repo),
+    user_repo: UserRepositoryPort = Depends(get_user_repo),
 ) -> Any:
     """Pantalla con botones de usuarios cajero y supervisor para tablet compartida."""
     active_staff = user_repo.list_active_staff()

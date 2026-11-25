@@ -1,6 +1,6 @@
 """Fábrica de la aplicación FastAPI para TAWAR."""
 
-import sqlite3
+import logging
 import uuid
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
@@ -16,7 +16,7 @@ from tawar.application.ports import ClockPort
 from tawar.config import Config
 from tawar.domain.errors import AuthenticationError
 from tawar.infrastructure.clock import SystemClock
-from tawar.infrastructure.db.connection import create_connection
+from tawar.infrastructure.db.connection import connection_scope
 from tawar.infrastructure.db.migrator import Migrator
 from tawar.infrastructure.repositories.user import SqliteUserRepository
 from tawar.interfaces.web.errors import register_error_handlers
@@ -27,26 +27,29 @@ from tawar.interfaces.web.routes.auth import router as auth_router
 from tawar.interfaces.web.routes.health import router as health_router
 from tawar.interfaces.web.routes.setup import router as setup_router
 
+logger = logging.getLogger(__name__)
+
 
 def create_app(
     config: Config,
-    db_connection: sqlite3.Connection | None = None,
     clock: ClockPort | None = None,
 ) -> FastAPI:
     """Crea y configura la instancia de FastAPI."""
 
-    conn = db_connection if db_connection is not None else create_connection(config.db_path)
     app_clock = clock if clock is not None else SystemClock()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # Ejecutar migraciones al arranque
-        migrator = Migrator(conn)
-        migrator.run_migrations()
+        try:
+            with connection_scope(config.db_path) as migration_conn:
+                applied = Migrator(migration_conn).run_migrations()
+        except Exception:
+            logger.exception("Error al aplicar migraciones de base de datos.")
+            raise
+        if applied:
+            logger.info("Migraciones aplicadas con éxito: %s", ", ".join(applied))
         yield
-        # Cerrar conexión al apagar si fue creada internamente
-        if db_connection is None:
-            conn.close()
 
     app = FastAPI(
         title="TAWAR",
@@ -57,7 +60,6 @@ def create_app(
 
     # Estado global inmutable inyectado
     app.state.config = config
-    app.state.db_connection = conn
     app.state.clock = app_clock
 
     # Middleware de Request ID y Cookie de Dispositivo
@@ -77,14 +79,22 @@ def create_app(
             new_device_cookie = True
         request.state.device_id = device_id
 
-        # Redirección obligatoria a /setup si no existe un owner
+        # Cada request tiene una conexión exclusiva, cerrada al terminar la respuesta.
         path = request.url.path
-        if not path.startswith("/static") and path != "/health" and path != "/setup":
-            user_repo = SqliteUserRepository(conn)
-            if user_repo.count_active_owners() == 0:
-                return RedirectResponse(url="/setup", status_code=303)
+        if path.startswith("/static"):
+            response: Response = await call_next(request)  # type: ignore[misc]
+        else:
+            with connection_scope(config.db_path) as conn:
+                request.state.db_connection = conn
+                if path != "/health" and path != "/setup":
+                    user_repo = SqliteUserRepository(conn)
+                    if user_repo.count_active_owners() == 0:
+                        response = RedirectResponse(url="/setup", status_code=303)
+                    else:
+                        response = await call_next(request)  # type: ignore[misc]
+                else:
+                    response = await call_next(request)  # type: ignore[misc]
 
-        response: Response = await call_next(request)  # type: ignore[misc]
         response.headers["X-Request-ID"] = req_id
         if new_device_cookie:
             response.set_cookie(

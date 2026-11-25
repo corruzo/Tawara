@@ -8,6 +8,8 @@ PRAGMAs aplicados:
 """
 
 import sqlite3
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -21,7 +23,9 @@ def create_connection(db_path: Path | str) -> sqlite3.Connection:
     conn = sqlite3.connect(
         path_str,
         isolation_level=None,  # Control manual explícito de transacciones
-        timeout=10.0,
+        timeout=5.0,
+        # FastAPI may move a synchronous route between worker threads. A connection is
+        # scoped to one request and is never shared with another request.
         check_same_thread=False,
     )
     conn.row_factory = sqlite3.Row
@@ -35,3 +39,13 @@ def create_connection(db_path: Path | str) -> sqlite3.Connection:
     cursor.close()
 
     return conn
+
+
+@contextmanager
+def connection_scope(db_path: Path | str) -> Generator[sqlite3.Connection, None, None]:
+    """Abre una conexión configurada y garantiza su cierre al salir del ámbito."""
+    conn = create_connection(db_path)
+    try:
+        yield conn
+    finally:
+        conn.close()

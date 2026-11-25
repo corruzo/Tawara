@@ -5,6 +5,7 @@ con páginas HTML en español amigables y códigos de estado limpios, sin trazas
 """
 
 import logging
+import sqlite3
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -39,7 +40,11 @@ def register_error_handlers(app: FastAPI, templates: Jinja2Templates) -> None:
         template_name = (
             "error_404.html"
             if status_code == 404
-            else ("error_403.html" if status_code == 403 else "error_500.html")
+            else (
+                "error_403.html"
+                if status_code == 403
+                else ("error_503.html" if status_code == 503 else "error_500.html")
+            )
         )
         return templates.TemplateResponse(
             request=request,
@@ -89,6 +94,32 @@ def register_error_handlers(app: FastAPI, templates: Jinja2Templates) -> None:
     @app.exception_handler(500)
     async def http_500_handler(request: Request, exc: Any) -> Any:
         logger.error("Error 500 no controlado: %s", exc)
+        return await _render_error(
+            request, 500, "Error interno", "Ocurrió un error inesperado en el servidor."
+        )
+
+    @app.exception_handler(sqlite3.OperationalError)
+    async def sqlite_operational_error_handler(
+        request: Request, exc: sqlite3.OperationalError
+    ) -> Any:
+        error_code = exc.sqlite_errorcode
+        primary_error_code = error_code & 0xFF if error_code is not None else None
+        if primary_error_code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            logger.warning(
+                "SQLite ocupado en %s (request_id=%s)",
+                request.url.path,
+                getattr(request.state, "request_id", "unknown"),
+            )
+            response = await _render_error(
+                request,
+                503,
+                "Base de datos ocupada",
+                "Otra operación está usando la base de datos. Intente de nuevo.",
+            )
+            response.headers["Retry-After"] = "1"
+            return response
+
+        logger.exception("Error SQLite no recuperable en %s", request.url.path)
         return await _render_error(
             request, 500, "Error interno", "Ocurrió un error inesperado en el servidor."
         )

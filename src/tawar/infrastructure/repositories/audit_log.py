@@ -5,6 +5,7 @@ import uuid
 from datetime import UTC, datetime
 
 from tawar.application.ports import AuditLogPort
+from tawar.infrastructure.db.uow import SqliteUnitOfWork
 from tawar.infrastructure.security.hashchain import (
     GENESIS_HASH,
     AuditRecord,
@@ -27,7 +28,7 @@ def sanitize_details(details: dict[str, object] | None) -> dict[str, object]:
         if any(fk in k.lower() for fk in FORBIDDEN_DETAIL_KEYS):
             clean[k] = "[PROTEGIDO]"
         elif isinstance(v, dict):
-            clean[k] = sanitize_details(v)  # type: ignore[arg-type]
+            clean[k] = sanitize_details(v)
         else:
             clean[k] = v
     return clean
@@ -48,7 +49,23 @@ class SqliteAuditLog(AuditLogPort):
         ip: str | None = None,
         target_user_id: int | None = None,
     ) -> AuditRecord:
-        """Agrega un registro a la cadena en la transacción actual de self._conn."""
+        """Agrega un registro atómicamente, dentro de la transacción activa o una propia."""
+        if self._conn.in_transaction:
+            return self._record(event_type, user_id, details, device_id, ip, target_user_id)
+
+        with SqliteUnitOfWork(self._conn).transaction(immediate=True):
+            return self._record(event_type, user_id, details, device_id, ip, target_user_id)
+
+    def _record(
+        self,
+        event_type: str,
+        user_id: int | None,
+        details: dict[str, object] | None = None,
+        device_id: str | None = None,
+        ip: str | None = None,
+        target_user_id: int | None = None,
+    ) -> AuditRecord:
+        """Escribe el registro dentro de una transacción activa."""
         clean_details = sanitize_details(details)
         detail_str = canonical_json(clean_details)
 

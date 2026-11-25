@@ -66,7 +66,6 @@ def client(
     """Cliente de pruebas HTTP para la aplicación FastAPI."""
     app = create_app(
         config=test_config,
-        db_connection=db_connection,
         clock=fake_clock,
     )
     with TestClient(app) as test_client:
