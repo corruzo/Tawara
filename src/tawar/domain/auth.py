@@ -25,20 +25,22 @@ class Permission(StrEnum):
 
 
 # Mapeo único de Rol -> Permisos
-ROLE_PERMISSIONS: dict[Role, set[Permission]] = {
-    Role.CASHIER: set(),
-    Role.SUPERVISOR: set(),
-    Role.OWNER: {
-        Permission.MANAGE_USERS,
-        Permission.VIEW_AUDIT,
-        Permission.UNLOCK_USER,
-    },
+ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
+    Role.CASHIER: frozenset(),
+    Role.SUPERVISOR: frozenset(),
+    Role.OWNER: frozenset(
+        {
+            Permission.MANAGE_USERS,
+            Permission.VIEW_AUDIT,
+            Permission.UNLOCK_USER,
+        }
+    ),
 }
 
 
 def get_role_permissions(role: Role) -> set[Permission]:
     """Retorna el conjunto inmutable de permisos asociados al rol."""
-    return ROLE_PERMISSIONS.get(role, set()).copy()
+    return set(ROLE_PERMISSIONS.get(role, frozenset()))
 
 
 @dataclass(frozen=True)
@@ -73,3 +75,12 @@ class Session:
     last_seen_at_utc: datetime
     locked_at_utc: datetime | None
     revoked_at_utc: datetime | None
+
+
+@dataclass(frozen=True)
+class LoginFailureCounts:
+    """Fallos recientes agrupados por identidad, dispositivo y dirección de origen."""
+
+    account: int
+    device: int
+    ip: int

@@ -1,5 +1,6 @@
 """Rutas de autenticación, login de personal, login de dueño, bloqueo y desbloqueo."""
 
+from html import escape
 from typing import Any
 
 from fastapi import APIRouter, Depends, Form, Request, Response, status
@@ -8,6 +9,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from tawar.application.ports import UserRepositoryPort
 from tawar.application.services.auth import AuthService
 from tawar.domain.errors import AuthenticationError
+from tawar.interfaces.web.cookies import (
+    SESSION_COOKIE,
+    clear_session_cookie,
+    set_session_cookie,
+)
 from tawar.interfaces.web.deps import get_auth_service, get_user_repo
 
 router = APIRouter()
@@ -44,11 +50,12 @@ def login_staff_submit(
             pin=pin,
             device_id=device_id,
             ip=ip,
+            previous_token=request.cookies.get(SESSION_COOKIE),
         )
     except AuthenticationError as exc:
         if "HX-Request" in request.headers:
             return HTMLResponse(
-                f'<div class="alert alert-danger">{exc.message}</div>',
+                f'<div class="alert alert-danger">{escape(exc.message)}</div>',
                 status_code=400,
             )
         templates = request.app.state.templates
@@ -65,14 +72,7 @@ def login_staff_submit(
     else:
         response = RedirectResponse(url=redirect_url, status_code=status.HTTP_303_SEE_OTHER)
 
-    response.set_cookie(
-        key="tawar_session",
-        value=result.raw_token,
-        httponly=True,
-        samesite="strict",
-        path="/",
-        secure=False,
-    )
+    set_session_cookie(response, result.raw_token, request.app.state.config)
     return response
 
 
@@ -102,6 +102,7 @@ def login_owner_submit(
             password=password,
             device_id=device_id,
             ip=ip,
+            previous_token=request.cookies.get(SESSION_COOKIE),
         )
     except AuthenticationError as exc:
         templates = request.app.state.templates
@@ -113,21 +114,14 @@ def login_owner_submit(
         )
 
     response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
-    response.set_cookie(
-        key="tawar_session",
-        value=result.raw_token,
-        httponly=True,
-        samesite="strict",
-        path="/",
-        secure=False,
-    )
+    set_session_cookie(response, result.raw_token, request.app.state.config)
     return response
 
 
 @router.get("/locked", response_class=HTMLResponse)
 def locked_page(request: Request) -> Any:
     """Pantalla de sesión bloqueada por inactividad."""
-    token = request.cookies.get("tawar_session")
+    token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return RedirectResponse(url="/login")
 
@@ -135,7 +129,9 @@ def locked_page(request: Request) -> Any:
     try:
         user, session, _ = auth_svc.validate_session(token)
     except AuthenticationError:
-        return RedirectResponse(url="/login")
+        response = RedirectResponse(url="/login")
+        clear_session_cookie(response, request.app.state.config)
+        return response
 
     templates = request.app.state.templates
     return templates.TemplateResponse(
@@ -151,12 +147,16 @@ def unlock_submit(
     secret: str = Form(...),
     auth_svc: AuthService = Depends(get_auth_service),
 ) -> Any:
-    token = request.cookies.get("tawar_session")
+    token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return RedirectResponse(url="/login")
 
     try:
-        auth_svc.unlock_session(token, secret)
+        auth_svc.unlock_session(
+            token,
+            secret,
+            ip=request.client.host if request.client else "127.0.0.1",
+        )
     except AuthenticationError as exc:
         templates = request.app.state.templates
         return templates.TemplateResponse(
@@ -174,10 +174,10 @@ def logout_submit(
     request: Request,
     auth_svc: AuthService = Depends(get_auth_service),
 ) -> Any:
-    token = request.cookies.get("tawar_session")
+    token = request.cookies.get(SESSION_COOKIE)
     if token:
         auth_svc.logout_session(token)
 
     response = RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
-    response.delete_cookie("tawar_session")
+    clear_session_cookie(response, request.app.state.config)
     return response

@@ -19,6 +19,11 @@ from tawar.infrastructure.clock import SystemClock
 from tawar.infrastructure.db.connection import connection_scope
 from tawar.infrastructure.db.migrator import Migrator
 from tawar.infrastructure.repositories.user import SqliteUserRepository
+from tawar.interfaces.web.cookies import (
+    DEVICE_COOKIE,
+    clear_session_cookie,
+    set_device_cookie,
+)
 from tawar.interfaces.web.errors import register_error_handlers
 from tawar.interfaces.web.routes.account import router as account_router
 from tawar.interfaces.web.routes.admin_audit import router as admin_audit_router
@@ -72,7 +77,7 @@ def create_app(
         request.state.request_id = req_id
 
         # Cookie de dispositivo persistente (tawar_device)
-        device_id = request.cookies.get("tawar_device")
+        device_id = request.cookies.get(DEVICE_COOKIE)
         new_device_cookie = False
         if not device_id:
             device_id = str(uuid.uuid4())
@@ -97,14 +102,7 @@ def create_app(
 
         response.headers["X-Request-ID"] = req_id
         if new_device_cookie:
-            response.set_cookie(
-                key="tawar_device",
-                value=device_id,
-                httponly=True,
-                samesite="lax",
-                path="/",
-                max_age=365 * 24 * 3600,
-            )
+            set_device_cookie(response, device_id, config)
         return response
 
     # Plantillas y archivos estáticos
@@ -131,8 +129,11 @@ def create_app(
     @app.exception_handler(AuthenticationError)
     async def redirect_to_login(request: Request, exc: AuthenticationError) -> Response:
         if "HX-Request" in request.headers:
-            return Response(status_code=200, headers={"HX-Redirect": "/login"})
-        return RedirectResponse(url="/login", status_code=303)
+            response = Response(status_code=200, headers={"HX-Redirect": "/login"})
+        else:
+            response = RedirectResponse(url="/login", status_code=303)
+        clear_session_cookie(response, config)
+        return response
 
     # Registro de routers
     app.include_router(health_router)

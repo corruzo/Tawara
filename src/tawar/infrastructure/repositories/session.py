@@ -4,7 +4,7 @@ import sqlite3
 from datetime import UTC, datetime
 
 from tawar.application.ports import LoginAttemptRepositoryPort, SessionRepositoryPort
-from tawar.domain.auth import Session
+from tawar.domain.auth import LoginFailureCounts, Session
 
 
 class SqliteSessionRepository(SessionRepositoryPort):
@@ -130,6 +130,7 @@ class SqliteLoginAttemptRepository(LoginAttemptRepositoryPort):
         self,
         device_id: str,
         ip: str,
+        identifier_key: str,
         user_id: int | None,
         success: bool,
         at_utc: datetime,
@@ -137,10 +138,19 @@ class SqliteLoginAttemptRepository(LoginAttemptRepositoryPort):
         cursor = self._conn.cursor()
         cursor.execute(
             """
-            INSERT INTO login_attempt (device_id, ip, user_id, success, at_utc)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO login_attempt (
+                device_id, ip, identifier_key, user_id, success, at_utc
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (device_id, ip, user_id, 1 if success else 0, at_utc.isoformat()),
+            (
+                device_id,
+                ip,
+                identifier_key,
+                user_id,
+                1 if success else 0,
+                at_utc.isoformat(),
+            ),
         )
         cursor.close()
 
@@ -148,18 +158,36 @@ class SqliteLoginAttemptRepository(LoginAttemptRepositoryPort):
         self,
         device_id: str,
         ip: str,
-        since_utc: datetime,
-    ) -> int:
+        identifier_key: str,
+        account_since_utc: datetime,
+        source_since_utc: datetime,
+    ) -> LoginFailureCounts:
         cursor = self._conn.cursor()
         cursor.execute(
             """
-            SELECT COUNT(*) as cnt FROM login_attempt
-            WHERE success = 0
-              AND at_utc >= ?
-              AND (device_id = ? OR ip = ?)
+            SELECT
+                (SELECT COUNT(*) FROM login_attempt
+                 WHERE success = 0 AND identifier_key = ? AND at_utc >= ?) AS account_count,
+                (SELECT COUNT(*) FROM login_attempt
+                 WHERE success = 0 AND device_id = ? AND at_utc >= ?) AS device_count,
+                (SELECT COUNT(*) FROM login_attempt
+                 WHERE success = 0 AND ip = ? AND at_utc >= ?) AS ip_count
             """,
-            (since_utc.isoformat(), device_id, ip),
+            (
+                identifier_key,
+                account_since_utc.isoformat(),
+                device_id,
+                source_since_utc.isoformat(),
+                ip,
+                source_since_utc.isoformat(),
+            ),
         )
         row = cursor.fetchone()
         cursor.close()
-        return int(row["cnt"]) if row else 0
+        if row is None:
+            return LoginFailureCounts(account=0, device=0, ip=0)
+        return LoginFailureCounts(
+            account=int(row["account_count"]),
+            device=int(row["device_count"]),
+            ip=int(row["ip_count"]),
+        )

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from tawar.application.services.setup import SetupService
+from tawar.interfaces.web.cookies import set_session_cookie
 from tawar.interfaces.web.deps import get_setup_service
 
 router = APIRouter()
@@ -81,12 +82,5 @@ def setup_submit(
     )
 
     response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
-    response.set_cookie(
-        key="tawar_session",
-        value=auth_result.raw_token,
-        httponly=True,
-        samesite="strict",
-        path="/",
-        secure=False,
-    )
+    set_session_cookie(response, auth_result.raw_token, request.app.state.config)
     return response

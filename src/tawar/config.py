@@ -22,6 +22,7 @@ class Config:
     idle_timeout_staff_seconds: int
     idle_timeout_owner_seconds: int
     log_dir: Path
+    secure_cookies: bool = False
 
     def __post_init__(self) -> None:
         """Valida que los valores de configuración sean correctos."""
@@ -49,6 +50,9 @@ class Config:
             raise ValueError(
                 "El tiempo de inactividad de personal no puede ser mayor al del dueño."
             )
+
+        if not isinstance(self.secure_cookies, bool):
+            raise ValueError("secure_cookies debe ser booleano (true/false).")
 
 
 def load_config(config_path: Path | None = None) -> Config:
@@ -78,6 +82,7 @@ def load_config(config_path: Path | None = None) -> Config:
     raw_idle_staff = _get("idle_timeout_staff_seconds", 180)
     raw_idle_owner = _get("idle_timeout_owner_seconds", 600)
     raw_log_dir = _get("log_dir", "data/logs")
+    raw_secure_cookies = _get("secure_cookies", False)
 
     try:
         port = int(str(raw_port))
@@ -98,6 +103,16 @@ def load_config(config_path: Path | None = None) -> Config:
             f"El tiempo idle_timeout_owner_seconds '{raw_idle_owner}' debe ser entero."
         ) from exc
 
+    if isinstance(raw_secure_cookies, bool):
+        secure_cookies = raw_secure_cookies
+    elif isinstance(raw_secure_cookies, str) and raw_secure_cookies.strip().lower() in (
+        "true",
+        "false",
+    ):
+        secure_cookies = raw_secure_cookies.strip().lower() == "true"
+    else:
+        raise ValueError("La opción secure_cookies debe ser true o false.")
+
     return Config(
         db_path=Path(str(raw_db_path)),
         host=str(raw_host),
@@ -106,4 +121,5 @@ def load_config(config_path: Path | None = None) -> Config:
         idle_timeout_staff_seconds=idle_staff,
         idle_timeout_owner_seconds=idle_owner,
         log_dir=Path(str(raw_log_dir)),
+        secure_cookies=secure_cookies,
     )

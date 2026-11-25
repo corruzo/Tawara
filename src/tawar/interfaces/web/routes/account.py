@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from tawar.application.services.auth import AuthService
 from tawar.domain.auth import User
 from tawar.domain.errors import AuthenticationError, ValidationError
+from tawar.interfaces.web.cookies import clear_session_cookie
 from tawar.interfaces.web.deps import get_auth_service, get_current_user
 
 router = APIRouter()
@@ -50,7 +51,13 @@ def change_secret_submit(
 ) -> Any:
     templates = request.app.state.templates
     try:
-        auth_svc.change_own_secret(user.id, current_secret, new_secret)
+        auth_svc.change_own_secret(
+            user.id,
+            current_secret,
+            new_secret,
+            device_id=getattr(request.state, "device_id", "unknown-device"),
+            ip=request.client.host if request.client else "127.0.0.1",
+        )
     except (AuthenticationError, ValidationError) as exc:
         return templates.TemplateResponse(
             request=request,
@@ -60,4 +67,6 @@ def change_secret_submit(
         )
 
     # Reautenticar o redirigir con mensaje de éxito
-    return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    clear_session_cookie(response, request.app.state.config)
+    return response

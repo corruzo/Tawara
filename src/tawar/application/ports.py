@@ -8,7 +8,7 @@ from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Protocol
 
-from tawar.domain.auth import Role, Session, User
+from tawar.domain.auth import LoginFailureCounts, Role, Session, User
 
 
 class ClockPort(Protocol):
@@ -146,6 +146,7 @@ class LoginAttemptRepositoryPort(Protocol):
         self,
         device_id: str,
         ip: str,
+        identifier_key: str,
         user_id: int | None,
         success: bool,
         at_utc: datetime,
@@ -157,9 +158,11 @@ class LoginAttemptRepositoryPort(Protocol):
         self,
         device_id: str,
         ip: str,
-        since_utc: datetime,
-    ) -> int:
-        """Cuenta fallos recientes para el dispositivo o IP."""
+        identifier_key: str,
+        account_since_utc: datetime,
+        source_since_utc: datetime,
+    ) -> LoginFailureCounts:
+        """Cuenta fallos recientes por cuenta, dispositivo e IP."""
         ...
 
 

@@ -77,7 +77,7 @@ def test_lockout_after_five_failed_attempts(
         follow_redirects=False,
     )
     assert resp_blocked.status_code == 400
-    assert "bloqueado temporalmente" in resp_blocked.text
+    assert "Credenciales inválidas o inicio de sesión temporalmente limitado." in resp_blocked.text
 
     # Avanzar el reloj 6 minutos con FakeClock
     fake_clock.set_time(fake_clock.now_utc() + timedelta(minutes=6))

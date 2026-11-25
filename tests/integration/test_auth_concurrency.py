@@ -59,7 +59,7 @@ def test_parallel_failed_logins_apply_lockout_threshold(
                     user_id=user.id,
                     pin="0000",
                     device_id=f"device-{device_number}",
-                    ip="192.168.1.10",
+                    ip=f"192.168.1.{10 + device_number}",
                 )
 
     with ThreadPoolExecutor(max_workers=attempt_count) as executor:
@@ -75,6 +75,60 @@ def test_parallel_failed_logins_apply_lockout_threshold(
 
         lock_events = SqliteAuditLog(conn).list_records(event_type="user_temporarily_locked")
         assert len(lock_events) == 1
+
+
+def test_parallel_unknown_identifiers_share_atomic_ip_limit(
+    tmp_path: Path, fake_clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_path = tmp_path / "concurrent_unknown_auth.db"
+    with connection_scope(db_path) as conn:
+        Migrator(conn).run_migrations()
+
+    attempt_count = 8
+    max_ip_failures = 3
+    verify_barrier = threading.Barrier(attempt_count)
+
+    def synchronized_invalid_verify(secret: str, stored_hash: str) -> bool:
+        verify_barrier.wait(timeout=10)
+        return False
+
+    monkeypatch.setattr(auth_module, "verify_secret", synchronized_invalid_verify)
+    monkeypatch.setattr(auth_module, "MAX_IP_FAILED_ATTEMPTS", max_ip_failures)
+
+    def attempt_unknown_login(user_number: int) -> None:
+        with connection_scope(db_path) as conn:
+            service = AuthService(
+                uow=SqliteUnitOfWork(conn),
+                user_repo=SqliteUserRepository(conn),
+                session_repo=SqliteSessionRepository(conn),
+                attempt_repo=SqliteLoginAttemptRepository(conn),
+                clock=fake_clock,
+                audit=SqliteAuditLog(conn),
+            )
+            with pytest.raises(AuthenticationError, match="Credenciales inválidas"):
+                service.authenticate_staff_by_pin(
+                    user_id=1000 + user_number,
+                    pin="0000",
+                    device_id=f"device-{user_number}",
+                    ip="192.168.1.20",
+                )
+
+    with ThreadPoolExecutor(max_workers=attempt_count) as executor:
+        futures = [
+            executor.submit(attempt_unknown_login, number) for number in range(attempt_count)
+        ]
+        for future in futures:
+            future.result(timeout=15)
+
+    with connection_scope(db_path) as conn:
+        attempts = conn.execute("SELECT COUNT(*) FROM login_attempt WHERE success = 0").fetchone()[
+            0
+        ]
+        assert attempts == max_ip_failures
+        assert (
+            len(SqliteAuditLog(conn).list_records(event_type="user_login_failed"))
+            == max_ip_failures
+        )
 
 
 def test_unlock_and_audit_rollback_together(

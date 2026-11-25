@@ -2,7 +2,8 @@
 
 ## Estado actual
 Fase 1.1 (ciclo de vida y concurrencia SQLite): completada el 2026-11-24.
-Siguiente: resolver seguridad de autenticación/CSRF, TLS y backup/restore antes de uso comercial (ver `TECHNICAL_ROADMAP.md`).
+Fase 1.2 (autenticación/sesiones/rate limiting): validación técnica aprobada localmente; H-01 está corregido. El push está bloqueado hasta cerrar el riesgo CSRF descrito en la hoja de ruta.
+CSRF, despliegue TLS y backup/restore siguen pendientes antes de uso comercial (ver `TECHNICAL_ROADMAP.md` y `AUTHENTICATION_SECURITY.md`).
 
 ## Etapas
 | ID | Nombre | Estado | Fecha | Pruebas |
@@ -13,6 +14,7 @@ Siguiente: resolver seguridad de autenticación/CSRF, TLS y backup/restore antes
 | 1R | Revisión de seguridad de la Etapa 1 | completada | 2026-11-23 | informe generado |
 | F0 | Auditoría y arquitectura local-first | completada | 2026-11-24 | 36 pasadas; Ruff OK; mypy con 4 errores existentes |
 | 1.1 | Concurrencia, ciclo de vida DB e integridad | completada | 2026-11-24 | 45 pasadas; Ruff y mypy OK |
+| 1.2 | Autenticación, sesiones, rate limiting y autorización | validada localmente; publicación pendiente | 2026-11-24 | 62 pruebas pasadas; Ruff y mypy OK; CSRF pendiente |
 
 ## Pendientes abiertos
 - Sustituir el placeholder de `htmx.min.js` por una distribución real fijada y registrar SHA-256/licencia (D-005); hoy no hay HTMX funcional.

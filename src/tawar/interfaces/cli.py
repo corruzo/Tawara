@@ -23,6 +23,7 @@ def reset_owner_password() -> None:
 
     user_repo = SqliteUserRepository(conn)
     session_repo = SqliteSessionRepository(conn)
+    audit_log = SqliteAuditLog(conn)
 
     cursor = conn.cursor()
     cursor.execute(
@@ -65,6 +66,7 @@ def reset_owner_password() -> None:
     try:
         user_repo.update_secret(owner_id, new_hash)
         session_repo.revoke_all_for_user(owner_id, now_utc)
+        audit_log.record("owner_secret_reset_via_cli", owner_id)
         conn.execute("COMMIT")
         print("Contraseña del dueño restablecida con éxito. Sesiones previas revocadas.")
     except Exception as exc:

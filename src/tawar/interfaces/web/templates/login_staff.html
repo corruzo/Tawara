@@ -16,7 +16,7 @@
         <div class="staff-grid">
             {% for u in staff_users %}
             <button type="button" class="btn staff-card"
-                    onclick="selectStaff({{ u.id }}, '{{ u.username }}')">
+                    data-user-id="{{ u.id }}" data-username="{{ u.username }}">
                 <span class="staff-avatar" aria-hidden="true">{{ u.username[0]|upper }}</span>
                 <span>
                     <span class="staff-name">{{ u.username }}</span>
@@ -64,6 +64,12 @@
 
 <script>
 let currentPin = "";
+
+document.querySelectorAll(".staff-card").forEach((button) => {
+    button.addEventListener("click", () => {
+        selectStaff(button.dataset.userId, button.dataset.username);
+    });
+});
 
 function selectStaff(id, name) {
     document.getElementById("form-user-id").value = id;

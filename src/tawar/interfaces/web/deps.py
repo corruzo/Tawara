@@ -29,6 +29,7 @@ from tawar.infrastructure.repositories.session import (
     SqliteSessionRepository,
 )
 from tawar.infrastructure.repositories.user import SqliteUserRepository
+from tawar.interfaces.web.cookies import SESSION_COOKIE
 
 
 def get_config(request: Request) -> Config:
@@ -106,7 +107,7 @@ def get_user_service(request: Request) -> UserService:
 
 def get_current_user(request: Request) -> User:
     """Extrae y valida el usuario activo a partir de la cookie de sesión."""
-    token = request.cookies.get("tawar_session")
+    token = request.cookies.get(SESSION_COOKIE)
     if not token:
         raise AuthenticationError("Sesión no iniciada.")
 

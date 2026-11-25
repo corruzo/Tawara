@@ -35,7 +35,7 @@ def test_current_schema_version_is_read_only(tmp_path: Path) -> None:
     assert not conn.in_transaction
 
     migrator.run_migrations()
-    assert migrator.get_current_schema_version() == 3
+    assert migrator.get_current_schema_version() == 4
     assert not conn.in_transaction
     conn.close()
 

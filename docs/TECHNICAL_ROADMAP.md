@@ -6,8 +6,8 @@ Este orden atiende primero la confiabilidad y seguridad de la base existente; no
 
 | Prioridad | Trabajo | Resultado / puerta de aceptación |
 |---|---|---|
-| P0 — Bloqueante | Corregir H-01: intentos fallidos del login de personal para cualquier identificador; añadir prueba de límite global que cubra la rama de usuario inexistente. Revisar errores de mypy, manejo de excepciones HTML y formularios. | La limitación no depende de que el ID exista; no se filtran respuestas/secretos; mypy y pruebas pasan. No desplegar antes de resolver el hallazgo crítico. |
-| P0 — Bloqueante | Definir modelo de confianza HTTP(S), firewall, CSRF, cabeceras, cookies y política de sesión para clientes LAN. | Pruebas de rutas de escritura rechazan origen/tokens inválidos; sesión protegida en el transporte elegido; instalación no expuesta a redes públicas por defecto. |
+| P0 — Resuelto en Fase 1.2 | H-01: el rate limiting de login fue corregido. Se limita por identidad, dispositivo e IP; solicitudes concurrentes revalidan el umbral dentro de `BEGIN IMMEDIATE`; respuestas de fallo son genéricas. | Verificado: 62 pruebas de suite; pruebas dirigidas de autenticación/concurrencia; Ruff y mypy pasan. |
+| P0 — Bloqueante | Completar el modelo de confianza HTTP(S), CSRF, hosts/proxies confiables, firewall y cabeceras para clientes LAN. | La política actual de cookies está documentada, pero no hay token CSRF ni allowlist de origen/host, ni instalación/configuración TLS. No desplegar credenciales reales hasta cerrar estos riesgos. |
 | P1 — Fase 1.1 completada | Eliminar conexión SQLite global; conexión contextual por request, migraciones en lifespan, UoW sin transacciones anidadas, registros de auditoría atómicos y respuesta controlada a locks. | Pruebas deterministas de aislamiento HTTP, escrituras, lecturas durante escritura, rollback, cierre, retry tras lock y consistencia de auditoría. |
 | P1 pendiente | Prueba de carga en hardware LAN representativo, backup/restore y preparación operativa. | Medir p95/contención antes de afirmar capacidad; backup coherente y restauración en ubicación limpia. |
 | P1 | Completar preparación operativa: configuración/ruta de datos estable en Windows y Linux, diagnóstico de IP/puerto, arranque/parada y health check con resultado HTTP apropiado. | Reinicio del servidor con datos intactos; health check distingue fallo de DB; acceso desde un cliente LAN documentado. |
@@ -19,9 +19,9 @@ Este orden atiende primero la confiabilidad y seguridad de la base existente; no
 
 P0/P1 no se deben saltar para habilitar uso comercial con dinero real. P2 de HTMX es independiente de las operaciones financieras; SSE no es requisito para iniciar la primera pantalla comercial, pero sí para cumplir la visión de actualización en tiempo real antes de declarar dicha capacidad.
 
-## Estado de validación observado en la auditoría
+## Estado de validación observado en la auditoría inicial (Fase 0)
 
-Entorno del repositorio: Windows, Python 3.12.10. Ejecuciones realizadas antes de cambios de documentación:
+Entorno del repositorio: Windows, Python 3.12.10. Estas cifras corresponden al baseline de Fase 0, antes de Fase 1.1 y 1.2:
 
 - `.venv\Scripts\python.exe -m pytest`: **36 passed**, una advertencia de deprecación de `starlette.testclient` con `httpx`.
 - `.venv\Scripts\ruff.exe check .`: **OK**.
@@ -34,12 +34,24 @@ Entorno del repositorio: Windows, Python 3.12.10. Ejecuciones realizadas antes d
 
 Esta auditoría no modificó código Python ni cambió pruebas. Los resultados son baseline, no una afirmación de que la suite tipada esté verde.
 
-## Riesgos que mantienen bloqueada una publicación de software
+## Validación de Fase 1.2
 
-1. H-01 crítico de intentos fallidos del login sigue en el código.
-2. Falta estrategia explícita de CSRF y cifrado para tráfico con cookies de sesión en LAN.
-3. Falta backup/restore verificado.
-4. No hay prueba de carga en red/hardware comercial y no se declara un número de clientes soportado.
-5. HTMX está simulado; la acción con `hx-*` no está operativa.
+En Windows con Python 3.12.10, la validación final local ejecutó:
 
-Los hallazgos de esta lista no son cambios realizados por esta fase. Resolverlos y repetir validación antes de promover o publicar binarios/servicio en una instalación comercial.
+- `.venv\Scripts\python.exe -m pytest`: **62 passed**; una advertencia de
+  deprecación de Starlette `TestClient` con `httpx`.
+- `.venv\Scripts\ruff.exe check .`: **OK**.
+- `.venv\Scripts\ruff.exe format --check .`: **OK**.
+- `.venv\Scripts\mypy.exe`: **OK**.
+
+La validación de código no cierra CSRF ni otros riesgos de despliegue listados
+abajo; Fase 1.2 no se ha publicado a GitHub.
+
+## Riesgos que mantienen bloqueada una publicación para uso comercial
+
+1. Falta estrategia explícita de CSRF y despliegue TLS/firewall para tráfico con cookies de sesión en LAN.
+2. Falta backup/restore verificado.
+3. No hay prueba de carga en red/hardware comercial y no se declara un número de clientes soportado.
+4. HTMX está simulado; la acción con `hx-*` no está operativa.
+
+Fase 1.2 documenta la política de autenticación en [AUTHENTICATION_SECURITY.md](./AUTHENTICATION_SECURITY.md). Resolver los bloqueantes y repetir validación antes de promover binarios/servicio para una instalación comercial.
