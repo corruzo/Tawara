@@ -30,8 +30,14 @@ class Config:
     idle_timeout_staff_seconds: int
     idle_timeout_owner_seconds: int
     log_dir: Path
+    backup_dir: Path | None = None
     transport_mode: TransportMode = TransportMode.LAN_HTTP
     trusted_hosts: tuple[str, ...] = ()
+
+    @property
+    def backup_storage_dir(self) -> Path:
+        """Directorio local de backups, separado del contenido público de la aplicación."""
+        return self.backup_dir or self.db_path.parent / "backups"
 
     @property
     def secure_cookies(self) -> bool:
@@ -110,6 +116,7 @@ def load_config(config_path: Path | None = None) -> Config:
     raw_idle_staff = _get("idle_timeout_staff_seconds", 180)
     raw_idle_owner = _get("idle_timeout_owner_seconds", 600)
     raw_log_dir = _get("log_dir", "data/logs")
+    raw_backup_dir = _get("backup_dir", None)
     raw_transport_mode = _get("transport_mode", None)
     raw_legacy_secure_cookies = _get("secure_cookies", None)
     raw_trusted_hosts = _get("trusted_hosts", ())
@@ -132,6 +139,13 @@ def load_config(config_path: Path | None = None) -> Config:
         raise ValueError(
             f"El tiempo idle_timeout_owner_seconds '{raw_idle_owner}' debe ser entero."
         ) from exc
+
+    if raw_backup_dir is None:
+        backup_dir = None
+    elif isinstance(raw_backup_dir, str) and raw_backup_dir.strip():
+        backup_dir = Path(raw_backup_dir)
+    else:
+        raise ValueError("backup_dir debe ser una ruta no vacía.")
 
     legacy_transport_mode: TransportMode | None = None
     if raw_legacy_secure_cookies is not None:
@@ -177,6 +191,7 @@ def load_config(config_path: Path | None = None) -> Config:
         idle_timeout_staff_seconds=idle_staff,
         idle_timeout_owner_seconds=idle_owner,
         log_dir=Path(str(raw_log_dir)),
+        backup_dir=backup_dir,
         transport_mode=transport_mode,
         trusted_hosts=trusted_hosts,
     )

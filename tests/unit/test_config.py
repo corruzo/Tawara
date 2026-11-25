@@ -70,6 +70,7 @@ def test_load_config_from_toml(tmp_path: Path) -> None:
         idle_timeout_staff_seconds = 60
         idle_timeout_owner_seconds = 180
         trusted_hosts = ["tawara.local", "tawara.example.com"]
+        backup_dir = "store/backups"
         """,
         encoding="utf-8",
     )
@@ -78,6 +79,30 @@ def test_load_config_from_toml(tmp_path: Path) -> None:
     assert config.port == 9000
     assert config.idle_timeout_staff_seconds == 60
     assert config.trusted_hosts == ("tawara.local", "tawara.example.com")
+    assert config.backup_storage_dir == Path("store/backups")
+
+
+def test_backup_directory_defaults_next_to_database(tmp_path: Path) -> None:
+    config = Config(
+        db_path=tmp_path / "data" / "tawar.db",
+        host="127.0.0.1",
+        port=8000,
+        timezone="America/Caracas",
+        idle_timeout_staff_seconds=120,
+        idle_timeout_owner_seconds=300,
+        log_dir=tmp_path / "logs",
+    )
+
+    assert config.backup_storage_dir == tmp_path / "data" / "backups"
+
+
+def test_empty_backup_directory_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TAWAR_BACKUP_DIR", "")
+
+    with pytest.raises(ValueError, match="backup_dir debe ser"):
+        load_config(tmp_path / "missing.toml")
 
 
 def test_load_config_env_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

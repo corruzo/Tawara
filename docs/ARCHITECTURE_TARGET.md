@@ -20,14 +20,14 @@ Tawara es hoy un monolito modular Python/FastAPI. El proceso de aplicación y la
 | FastAPI y páginas Jinja2 | Implementado | `src/tawar/interfaces/web/`; rutas para configuración inicial, autenticación, cuenta, usuarios, auditoría y salud. |
 | Separación por capas | Parcial | Hay `domain`, `application`, `infrastructure` e `interfaces`, puertos y servicios. Algunas rutas manejan detalles de presentación y el CLI contiene SQL directo; el ensamblado y persistencia siguen acoplados a SQLite. |
 | Base de datos local | Implementado | `sqlite3`, archivo predeterminado `data/tawar.db`, WAL, `synchronous=FULL`, claves foráneas y timeout de espera; una conexión cerrada por request. |
-| Migraciones | Implementado | Tres migraciones SQL numeradas, transaccionales y con checksum de migraciones aplicadas. |
+| Migraciones | Implementado | Cuatro migraciones SQL numeradas, transaccionales y con checksum de migraciones aplicadas. |
 | Acceso de usuarios | Parcial | Hay creación inicial del dueño, login con contraseña/PIN, sesiones almacenadas como hash, permisos, bitácora y defensa CSRF explícita. El modo HTTPS-proxy y las cookies se configuran; Tawara no instala TLS. |
-| Auditoría | Parcial | Cadena SHA-256, triggers que rechazan UPDATE/DELETE y CLI para verificar/exportar ancla. Sin un ancla guardada fuera del equipo, una reescritura completa o truncamiento final no se detecta. |
+| Auditoría | Parcial | Cadena SHA-256, triggers que rechazan UPDATE/DELETE, CLI para verificar/exportar ancla y evento `database_restored`. Sin un ancla guardada fuera del equipo, una reescritura completa o truncamiento final no se detecta. |
 | HTMX | No implementado funcionalmente | El archivo `static/vendor/htmx.min.js` es un placeholder de 152 bytes que solo registra un mensaje en consola. `admin_audit.html` incluye atributos `hx-*`, pero no hay una biblioteca HTMX que los procese. |
 | Actualizaciones en vivo | No implementado | No hay endpoint SSE, `EventSource`, WebSocket ni mecanismo de reconexión/sincronización. |
 | Operaciones comerciales | No implementadas | El panel muestra tarjetas «Próximamente». No existen catálogo, cuentas comerciales, turnos, caja, recargas ni despachos. |
 | Licencia | Parcial / no funcional | El migrador crea un UUID `install_id` en `app_meta`; no hay entidad de comercio/licencia, verificación firmada, protocolo remoto ni políticas de bloqueo. |
-| Copia y restauración | No implementadas | No se encontró una tarea de backup/restore. La carpeta `data/` está excluida de Git. |
+| Copia y restauración | Implementadas por CLI | `sqlite3.Connection.backup()` genera snapshots consistentes con WAL; manifiesto versionado, checksum, `integrity_check`, `foreign_key_check`, migraciones y restauración con backup preventivo y reemplazo atómico. Aún no hay programación automática, cifrado ni recuperación ante pérdida física del disco local. |
 
 ### Diagrama del sistema actual
 
@@ -55,11 +55,11 @@ flowchart LR
         Server["Aplicación modular FastAPI"]
         Domain["Dominio y casos de uso"]
         Store[("SQLite local: datos + auditoría + outbox")]
-        Backup["Backups locales verificados"]
+        Backup["Snapshots SQLite locales verificados"]
         Clients <-->|"HTTP(S) + SSE; comandos HTTP"| Server
         Server --> Domain
         Domain -->|"una transacción"| Store
-        Store --> Backup
+        Store -->|"API backup SQLite"| Backup
         Store -->|"eventos confirmados"| Server
     end
     Server -.->|"HTTPS saliente; consultas de licencia"| Control["Plataforma opcional Tawara"]
@@ -81,11 +81,19 @@ flowchart LR
 |---|---|---|
 | Operar sin Internet en una computadora | Adecuado; sin servicio DB aparte | Adecuado si se instala y administra localmente, pero añade servicio y mantenimiento |
 | Varios navegadores por LAN | Adecuado con conexiones del lado servidor y escrituras transaccionales serializadas | Mejor margen para muchas escrituras concurrentes |
-| Persistencia/recuperación | WAL, FULL y transacciones ya configurados; hace falta respaldo/restore probado | WAL de servidor y herramientas maduras; también requiere política de backups |
+| Persistencia/recuperación | WAL, FULL, transacciones y snapshot/restauración local implementados; aún falta ensayo de recuperación operativa y copia fuera del equipo | WAL de servidor y herramientas maduras; también requiere política de backups |
 | Multi-host/DB compartida | No usar el archivo por red | Diseñado para clientes concurrentes |
 | Complejidad por instalación | Baja | Mayor: instalación, servicio, actualizaciones, credenciales y recuperación |
 
-**Conclusión:** mantener SQLite en el servidor local para la primera evolución; no hay mediciones de carga reales que justifiquen PostgreSQL hoy. Esto no equivale a certificar SQLite bajo concurrencia comercial: la conexión compartida actual debe corregirse y probarse antes de carga LAN. Definir un SLA medible antes de decidir el cambio de motor.
+**Conclusión:** mantener SQLite en el servidor local para la primera evolución; no hay mediciones de carga reales que justifiquen PostgreSQL hoy. Las conexiones por request y transacciones explícitas están implementadas, pero esto no equivale a certificar SQLite bajo concurrencia comercial: faltan pruebas de carga en hardware LAN representativo. Definir un SLA medible antes de decidir el cambio de motor.
+
+## Backups y restauración (Fase 1.4)
+
+- **Implementado:** `SqliteBackupManager` usa `sqlite3.Connection.backup()` para snapshots en línea; los backups incluyen un manifiesto con instalación, esquema, versión, tamaño y SHA-256. Se validan `integrity_check`, `foreign_key_check`, migraciones y checksum antes de ofrecerlos como válidos.
+- **Implementado:** el CLI soporta crear, listar, validar, restaurar y borrar backups. La ubicación predeterminada es `data/backups`, configurable con `backup_dir` o `TAWAR_BACKUP_DIR`, nunca dentro de `static`.
+- **Implementado:** el lifespan de FastAPI mantiene lock de instancia. Restore exige detener el servidor, genera backup preventivo, prepara/migra una copia en el mismo volumen y cambia la base con `os.replace`; después vuelve a validar y agrega `database_restored` a la auditoría. La eliminación CLI protege la última copia válida.
+- **No implementado:** interfaz gráfica, retención automática, cifrado, automatización/scheduler y envío de copias a otro medio.
+- **Riesgo pendiente:** la ubicación predeterminada comparte el disco con la base y los respaldos no están cifrados. Los locks cubren el servidor y los comandos CLI oficiales, no scripts externos que abran SQLite directamente. Ver [BACKUP_AND_RECOVERY.md](./BACKUP_AND_RECOVERY.md).
 
 ## Riesgos y puertas antes de producción
 
@@ -98,7 +106,7 @@ flowchart LR
 - **Media — transacciones de sesión:** `last_seen` y revocación individual son sentencias atómicas, pero aún no hay pruebas de carga de sesiones ni un proceso de streaming. Cualquier futuro stream debe tener ciclo de conexión explícito y no retener una transacción abierta.
 - **Resuelto en Fase 1.3 — XSS y cabeceras:** se mantiene el escape automático de Jinja2, se escapa el HTML HTMX de auditoría, se retiró JavaScript/estilo inline y se aplica CSP central. Falta prueba de navegador con HTMX real, pues su archivo local sigue siendo placeholder.
 - **Media — IP variable y firewall:** no existe descubrimiento LAN, servicio de inicio, reserva DHCP guiada ni procedimiento UI para reconectar tras cambio de IP/reinicio.
-- **Media — falta de backup/restore:** WAL permite recuperación de journal tras caída del proceso, pero no protege de borrado de disco, corrupción física o ransomware. Debe existir backup consistente y restauración verificada.
+- **Resuelto en Fase 1.4 — falta de backup/restore:** la CLI crea snapshots consistentes con la API nativa de SQLite, valida checksum, integridad, claves foráneas y migraciones, y restaura con copia preventiva y reemplazo atómico. La ubicación predeterminada está junto a la base, por lo que todavía no protege contra pérdida física de todo el equipo; los backups no están cifrados ni programados automáticamente.
 - **Media — señal de salud:** `/health` devuelve el estado degradado en el cuerpo JSON, pero responde con HTTP 200 incluso cuando no puede consultar la base. Los supervisores no deben basarse solo en el código HTTP hasta corregirlo.
 - **Media — ancla de auditoría manual:** la cadena y triggers no protegen contra quien pueda editar/reemplazar la base local. El ancla externa solo sirve si se conserva fuera del equipo y se verifica.
 - **Baja — puerta estática:** HTMX aún no está instalado; el único atributo `hx-*` observado no puede funcionar. El código de compatibilidad CSRF no equivale a instalar la biblioteca.

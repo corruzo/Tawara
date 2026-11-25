@@ -18,6 +18,7 @@ from tawar.config import Config
 from tawar.domain.errors import AuthenticationError
 from tawar.infrastructure.clock import SystemClock
 from tawar.infrastructure.db.connection import connection_scope
+from tawar.infrastructure.db.locks import DatabaseFileLock, instance_lock_path
 from tawar.infrastructure.db.migrator import Migrator
 from tawar.infrastructure.repositories.user import SqliteUserRepository
 from tawar.interfaces.web.cookies import (
@@ -52,16 +53,20 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-        # Ejecutar migraciones al arranque
-        try:
-            with connection_scope(config.db_path) as migration_conn:
-                applied = Migrator(migration_conn).run_migrations()
-        except Exception:
-            logger.exception("Error al aplicar migraciones de base de datos.")
-            raise
-        if applied:
-            logger.info("Migraciones aplicadas con éxito: %s", ", ".join(applied))
-        yield
+        with DatabaseFileLock(
+            instance_lock_path(config.db_path),
+            "iniciar Tawara",
+            allow_same_process_reentry=True,
+        ):
+            try:
+                with connection_scope(config.db_path) as migration_conn:
+                    applied = Migrator(migration_conn).run_migrations()
+            except Exception:
+                logger.exception("Error al aplicar migraciones de base de datos.")
+                raise
+            if applied:
+                logger.info("Migraciones aplicadas con éxito: %s", ", ".join(applied))
+            yield
 
     app = FastAPI(
         title="TAWAR",
