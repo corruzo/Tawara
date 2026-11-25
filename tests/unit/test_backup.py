@@ -67,8 +67,10 @@ def test_backup_has_manifest_checksum_and_verified_sqlite(tmp_path: Path) -> Non
     assert len(manifest.database_sha256) == 64
     assert manifest.integrity_check == "ok"
     assert manifest.foreign_key_violations == 0
+    assert not list(backup_dir.glob("database.sqlite3-*"))
     assert manifest.installation_id
     assert manifest.tawar_version
+    assert manifest.sqlite_version
     manifest_text = (backup_dir / "manifest.json").read_text(encoding="utf-8").lower()
     assert all(secret_name not in manifest_text for secret_name in ("password", "token", "secret"))
 
@@ -132,6 +134,50 @@ def test_incomplete_directories_are_not_listed_as_backups(tmp_path: Path) -> Non
 
     assert [item.backup_id for item in listed] == [manifest.backup_id]
     assert listed[0].valid
+
+
+def test_truncated_backup_and_missing_manifest_are_rejected(tmp_path: Path) -> None:
+    db_path = tmp_path / "tawar.db"
+    _initialize_database(db_path)
+    manager = _new_manager(tmp_path, db_path)
+    manifest = manager.create_backup()
+    backup_dir = tmp_path / "private-backups" / f"backup-{manifest.backup_id}"
+    manifest_path = backup_dir / "manifest.json"
+    database_path = backup_dir / "database.sqlite3"
+
+    manifest_path.unlink()
+    with pytest.raises(BackupValidationError, match="estructura"):
+        manager.validate_backup(manifest.backup_id)
+
+    manifest_path.write_text(manifest.to_json(), encoding="utf-8")
+    with database_path.open("r+b") as file:
+        file.truncate(max(1, database_path.stat().st_size - 16))
+    with pytest.raises(BackupValidationError, match="tamaño"):
+        manager.validate_backup(manifest.backup_id)
+
+
+@pytest.mark.skipif(
+    os.name == "nt", reason="Creating symlinks requires elevated privileges on Windows."
+)
+def test_extra_files_and_symlinks_are_rejected(tmp_path: Path) -> None:
+    db_path = tmp_path / "tawar.db"
+    _initialize_database(db_path)
+    manager = _new_manager(tmp_path, db_path)
+    manifest = manager.create_backup()
+    backup_dir = tmp_path / "private-backups" / f"backup-{manifest.backup_id}"
+    (backup_dir / "unexpected.txt").write_text("extra", encoding="utf-8")
+
+    with pytest.raises(BackupValidationError, match="extra"):
+        manager.validate_backup(manifest.backup_id)
+
+    (backup_dir / "unexpected.txt").unlink()
+    database_path = backup_dir / "database.sqlite3"
+    external_database = tmp_path / "external-database.sqlite3"
+    database_path.rename(external_database)
+    database_path.symlink_to(external_database)
+
+    with pytest.raises(BackupValidationError, match="rutas no válidas"):
+        manager.validate_backup(manifest.backup_id)
 
 
 def test_checksum_mismatch_is_rejected(tmp_path: Path) -> None:
@@ -359,6 +405,48 @@ def test_restore_rolls_back_if_post_replace_validation_fails(
         manager.restore_backup(manifest.backup_id)
 
     assert _read_backup_values(db_path) == ["original"]
+
+
+def test_failed_rollback_replace_cleans_temporary_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_path = tmp_path / "tawar.db"
+    _initialize_database(db_path)
+    manager = _new_manager(tmp_path, db_path)
+    manifest = manager.create_backup()
+    with connection_scope(db_path) as connection:
+        connection.execute("DELETE FROM backup_probe")
+        connection.execute("INSERT INTO backup_probe (value) VALUES ('original')")
+
+    inspect_database = manager._inspect_database
+    inspect_calls = 0
+
+    def fail_post_replace(path: Path) -> dict[str, object]:
+        nonlocal inspect_calls
+        inspect_calls += 1
+        if inspect_calls == 5:
+            raise BackupValidationError("simulated post-replace verification failure")
+        return inspect_database(path)
+
+    monkeypatch.setattr(manager, "_inspect_database", fail_post_replace)
+    real_replace = backup_module.os.replace
+    replace_calls = 0
+
+    def fail_rollback_replace(source: Path, target: Path) -> None:
+        nonlocal replace_calls
+        replace_calls += 1
+        if replace_calls == 1:
+            real_replace(source, target)
+            return
+        raise OSError("simulated rollback replace failure")
+
+    monkeypatch.setattr(backup_module.os, "replace", fail_rollback_replace)
+
+    with pytest.raises(BackupError, match="recuperación automática"):
+        manager.restore_backup(manifest.backup_id)
+
+    assert not list(tmp_path.glob(".tawar.db.restore-*.tmp"))
+    assert db_path.is_file()
 
 
 def test_restore_is_refused_when_server_lock_or_transaction_is_active(tmp_path: Path) -> None:

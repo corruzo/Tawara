@@ -41,6 +41,7 @@ _MANIFEST_KEYS = {
     "database_file",
     "database_size_bytes",
     "database_sha256",
+    "sqlite_version",
     "integrity_check",
     "foreign_key_violations",
 }
@@ -72,6 +73,7 @@ class BackupManifest:
     database_file: str
     database_size_bytes: int
     database_sha256: str
+    sqlite_version: str
     integrity_check: str
     foreign_key_violations: int
 
@@ -187,6 +189,7 @@ class SqliteBackupManager:
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
         stage_path = self._stage_restored_database(manifest)
         replaced = False
+        rollback_path: Path | None = None
         try:
             if had_database:
                 self._prepare_active_database_for_replace()
@@ -213,11 +216,22 @@ class SqliteBackupManager:
                     os.replace(rollback_path, self._db_path)
                     self._inspect_database(self._db_path)
                 except (OSError, sqlite3.Error, BackupError) as rollback_exc:
+                    if rollback_path is not None and rollback_path.exists():
+                        try:
+                            rollback_path.unlink()
+                        except OSError:
+                            pass
                     raise BackupError(
                         "Falló la verificación posterior y no se pudo completar la "
                         f"recuperación automática. Conserve el backup preventivo "
                         f"{preventive_manifest.backup_id}."
                     ) from rollback_exc
+                finally:
+                    if rollback_path is not None and rollback_path.exists():
+                        try:
+                            rollback_path.unlink()
+                        except OSError:
+                            pass
                 raise BackupError(
                     "La verificación posterior falló; se recuperó la base anterior "
                     f"desde el backup preventivo {preventive_manifest.backup_id}."
@@ -339,10 +353,26 @@ class SqliteBackupManager:
                 destination = sqlite3.connect(str(database_path), isolation_level=None)
                 destination.execute("PRAGMA synchronous=FULL")
                 source.backup(destination, pages=128, sleep=0.05)
+                checkpoint = destination.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+                if checkpoint is None or int(checkpoint[0]) != 0:
+                    raise BackupError("No se pudo cerrar el WAL del snapshot de backup.")
+                journal_mode = destination.execute("PRAGMA journal_mode=DELETE").fetchone()
+                if journal_mode is None or str(journal_mode[0]).lower() != "delete":
+                    raise BackupError("No se pudo preparar el snapshot de backup sin sidecars.")
             finally:
                 if destination is not None:
                     destination.close()
                 source.close()
+
+            for suffix in ("-wal", "-shm"):
+                sidecar = Path(f"{database_path}{suffix}")
+                if sidecar.exists():
+                    try:
+                        sidecar.unlink()
+                    except OSError as exc:
+                        raise BackupError(
+                            "No se pudo retirar un sidecar del snapshot de backup."
+                        ) from exc
 
             self._set_file_permissions(database_path)
             self._sync_file(database_path)
@@ -359,6 +389,7 @@ class SqliteBackupManager:
                 database_file=DATABASE_FILENAME,
                 database_size_bytes=size_bytes,
                 database_sha256=self._sha256_file(database_path),
+                sqlite_version=details["sqlite_version"],
                 integrity_check="ok",
                 foreign_key_violations=0,
             )
@@ -374,7 +405,20 @@ class SqliteBackupManager:
             staging.rename(final_directory)
             published = True
             self._sync_directory(root)
-            return self._validate_backup_unlocked(backup_id)
+            try:
+                validated = self._validate_backup_unlocked(backup_id)
+            except BackupError:
+                if final_directory.exists():
+                    try:
+                        shutil.rmtree(final_directory)
+                    except OSError as exc:
+                        raise BackupError(
+                            "La validación post-publicación falló y no se pudo retirar "
+                            "el directorio de backup inválido."
+                        ) from exc
+                published = False
+                raise
+            return validated
         except BackupError:
             raise
         except (OSError, sqlite3.Error) as exc:
@@ -427,6 +471,19 @@ class SqliteBackupManager:
         directory = self._backup_directory(backup_id)
         if directory.is_symlink() or not directory.is_dir():
             raise BackupNotFoundError("No se encontró un backup finalizado con ese identificador.")
+        try:
+            entries = {entry.name: entry for entry in directory.iterdir()}
+        except OSError as exc:
+            raise BackupValidationError(
+                "No se pudo inspeccionar la estructura del backup."
+            ) from exc
+        if set(entries) != {MANIFEST_FILENAME, DATABASE_FILENAME}:
+            raise BackupValidationError(
+                "El backup contiene archivos extra o falta la estructura esperada."
+            )
+        for entry in entries.values():
+            if entry.is_symlink() or not entry.is_file():
+                raise BackupValidationError("El backup contiene rutas no válidas.")
         manifest_path = directory / MANIFEST_FILENAME
         database_path = directory / DATABASE_FILENAME
         if (
@@ -460,6 +517,8 @@ class SqliteBackupManager:
         return self._ensure_backup_directory(create=False) / f"backup-{backup_id}"
 
     def _ensure_backup_directory(self, *, create: bool = True) -> Path:
+        if self._backup_dir.is_symlink():
+            raise BackupError("El directorio de backups no puede ser un enlace simbólico.")
         resolved = self._backup_dir.resolve()
         static_dir = Path(__file__).resolve().parents[2] / "interfaces" / "web" / "static"
         if resolved == static_dir or static_dir in resolved.parents:
@@ -611,6 +670,12 @@ class SqliteBackupManager:
         ):
             raise BackupValidationError("Checksum SHA-256 inválido.")
         if (
+            not isinstance(manifest.sqlite_version, str)
+            or not manifest.sqlite_version.strip()
+            or len(manifest.sqlite_version) > 50
+        ):
+            raise BackupValidationError("Versión de SQLite inválida.")
+        if (
             not isinstance(manifest.integrity_check, str)
             or manifest.integrity_check != "ok"
             or manifest.foreign_key_violations != 0
@@ -650,6 +715,12 @@ class SqliteBackupManager:
             uri = f"{path.resolve().as_uri()}?mode=ro"
             connection = sqlite3.connect(uri, uri=True, timeout=5.0)
             connection.row_factory = sqlite3.Row
+            sqlite_version_row = connection.execute("SELECT sqlite_version()").fetchone()
+            if sqlite_version_row is None:
+                raise BackupValidationError("No se pudo determinar la versión de SQLite.")
+            sqlite_version = str(sqlite_version_row[0]).strip()
+            if not sqlite_version:
+                raise BackupValidationError("Versión de SQLite inválida.")
             integrity_rows = connection.execute("PRAGMA integrity_check").fetchall()
             if [str(row[0]).lower() for row in integrity_rows] != ["ok"]:
                 raise BackupValidationError("PRAGMA integrity_check detectó daños.")
@@ -706,6 +777,7 @@ class SqliteBackupManager:
             return {
                 "schema_version": schema_version,
                 "installation_id": installation_id,
+                "sqlite_version": sqlite_version,
             }
         except BackupValidationError:
             raise

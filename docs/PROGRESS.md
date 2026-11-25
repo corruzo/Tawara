@@ -5,6 +5,7 @@ Fase 1.1 (ciclo de vida y concurrencia SQLite): completada el 2026-11-24.
 Fase 1.2 (autenticación/sesiones/rate limiting): implementada y validada; H-01 está corregido.
 Fase 1.3 (CSRF, XSS, cabeceras y errores web): implementada y validada localmente en Python 3.12.10 con 72 pruebas, Ruff y mypy correctos.
 Fase 1.4 (backup y recuperación SQLite): completada y validada localmente el 2026-11-25; 97 pruebas pasaron y 1 prueba POSIX quedó omitida en Windows, Ruff, formato y mypy correctos.
+Auditoría independiente posterior: completada el 2026-11-25; se corrigieron snapshots con sidecars, limpieza de staging rollback y estructura estricta del directorio; 99 pruebas pasan y 2 quedan omitidas por plataforma, Ruff, formato, mypy y diff-check correctos.
 Siguen pendientes el despliegue TLS/firewall por instalación, carga LAN y HTMX funcional (ver `TECHNICAL_ROADMAP.md` y `WEB_SECURITY.md`).
 
 ## Etapas

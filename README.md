@@ -25,6 +25,28 @@ uv run python -m tawar
 
 El servidor quedará escuchando en `http://0.0.0.0:8000`.
 
+## Backups y recuperación SQLite
+
+Los backups locales se crean con la API nativa de SQLite y se validan antes de publicarse:
+
+```bash
+uv run python -m tawar.interfaces.cli backup-create
+uv run python -m tawar.interfaces.cli backup-list
+uv run python -m tawar.interfaces.cli backup-validate <UUID>
+```
+
+La restauración debe ejecutarse con el servidor detenido:
+
+```bash
+uv run python -m tawar.interfaces.cli backup-restore <UUID>
+```
+
+Por defecto los respaldos quedan en `data/backups`. Configure `backup_dir` en
+`config.toml` o `TAWAR_BACKUP_DIR` para cambiarla. Consulte
+[docs/BACKUP_AND_RECOVERY.md](docs/BACKUP_AND_RECOVERY.md) antes de restaurar,
+conservar o copiar respaldos. Los backups no están cifrados y no reemplazan una
+copia externa periódica.
+
 ## Cadena de Auditoría y Anclas Externas
 
 El libro de auditoría (`audit_log`) utiliza una cadena de hashes SHA-256 solo-agregar para garantizar que ningún registro sea alterado o eliminado sin ser detectado.

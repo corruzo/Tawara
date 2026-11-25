@@ -27,7 +27,7 @@ Tawara es hoy un monolito modular Python/FastAPI. El proceso de aplicación y la
 | Actualizaciones en vivo | No implementado | No hay endpoint SSE, `EventSource`, WebSocket ni mecanismo de reconexión/sincronización. |
 | Operaciones comerciales | No implementadas | El panel muestra tarjetas «Próximamente». No existen catálogo, cuentas comerciales, turnos, caja, recargas ni despachos. |
 | Licencia | Parcial / no funcional | El migrador crea un UUID `install_id` en `app_meta`; no hay entidad de comercio/licencia, verificación firmada, protocolo remoto ni políticas de bloqueo. |
-| Copia y restauración | Implementadas por CLI | `sqlite3.Connection.backup()` genera snapshots consistentes con WAL; manifiesto versionado, checksum, `integrity_check`, `foreign_key_check`, migraciones y restauración con backup preventivo y reemplazo atómico. Aún no hay programación automática, cifrado ni recuperación ante pérdida física del disco local. |
+| Copia y restauración | Implementadas por CLI | `sqlite3.Connection.backup()` genera snapshots consistentes con WAL; el snapshot cierra WAL/SHM mediante checkpoint y modo DELETE antes de publicarse. El manifiesto incluye versión de Tawara, SQLite, esquema, instalación, tamaño y checksum; valida integridad, claves foráneas y migraciones antes de restaurar. Aún no hay programación automática, cifrado ni recuperación ante pérdida física del disco local. |
 
 ### Diagrama del sistema actual
 

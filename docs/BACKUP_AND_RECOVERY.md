@@ -30,12 +30,15 @@ Cada copia final es un directorio completo `backup-<UUID>` con:
 
 - `database.sqlite3`: snapshot independiente y portable.
 - `manifest.json`: versión del formato, UUID del backup, fecha UTC, versión de Tawara
-  (o `unknown` si no está disponible), UUID de instalación, esquema, tamaño, SHA-256 y
-  resultados declarados de integridad.
+  (o `unknown` si no está disponible), UUID de instalación, esquema, versión de SQLite,
+  tamaño, SHA-256 y resultados declarados de integridad.
 
 El directorio se construye como `.incomplete-<UUID>` y solo se publica con un rename
 atómico cuando el archivo y el manifiesto están escritos. Las carpetas incompletas no
 aparecen como backups; una interrupción abrupta puede dejarlas para limpieza manual.
+Antes de publicar, el snapshot realiza `wal_checkpoint(TRUNCATE)` y cambia a modo
+`DELETE`, por lo que `database.sqlite3` queda autocontenido sin archivos `-wal`/`-shm`.
+La validación rechaza directorios con archivos adicionales o enlaces simbólicos.
 No se deben mover archivos individuales ni editar el manifiesto. Para copiar una
 reserva a otro medio, copie el directorio `backup-<UUID>` completo.
 
