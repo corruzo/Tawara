@@ -41,6 +41,7 @@ def login_staff_submit(
     user_id: int = Form(...),
     pin: str = Form(...),
     auth_svc: AuthService = Depends(get_auth_service),
+    user_repo: UserRepositoryPort = Depends(get_user_repo),
 ) -> Any:
     device_id = getattr(request.state, "device_id", "unknown-device")
     ip = request.client.host if request.client else "127.0.0.1"
@@ -56,14 +57,14 @@ def login_staff_submit(
     except AuthenticationError as exc:
         if "HX-Request" in request.headers:
             return HTMLResponse(
-                f'<div class="alert alert-danger">{escape(exc.message)}</div>',
+                f'<div class="alert alert-error">{escape(exc.message)}</div>',
                 status_code=400,
             )
         templates = request.app.state.templates
         return templates.TemplateResponse(
             request=request,
             name="login_staff.html",
-            context={"error": exc.message, "staff_users": []},
+            context={"error": exc.message, "staff_users": user_repo.list_active_staff()},
             status_code=400,
         )
 

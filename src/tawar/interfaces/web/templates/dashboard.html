@@ -3,14 +3,26 @@
 {% block title %}Panel Principal - TAWAR{% endblock %}
 
 {% block content %}
-<section class="card">
+<section class="dashboard-shell">
+    <nav class="dashboard-nav" aria-label="Navegación principal">
+        <a href="/" class="dashboard-nav-link active" aria-current="page"><span aria-hidden="true">⌂</span> Inicio</a>
+        {% if user.has_permission(permission_manage_users) %}
+        <a href="/admin/users" class="dashboard-nav-link"><span aria-hidden="true">◎</span> Personal</a>
+        {% endif %}
+        {% if user.has_permission(permission_view_audit) %}
+        <a href="/admin/audit" class="dashboard-nav-link"><span aria-hidden="true">≡</span> Auditoría</a>
+        {% endif %}
+        <a href="/account/secret" class="dashboard-nav-link"><span aria-hidden="true">◇</span> Mi cuenta</a>
+    </nav>
+
+    <div class="dashboard-main">
     <div class="dashboard-header">
         <div class="dashboard-user">
             <span class="dashboard-user-mark" aria-hidden="true">{{ user.username[0]|upper }}</span>
             <div>
                 <span class="eyebrow"><span class="eyebrow-mark"></span>Panel de trabajo</span>
                 <h1>Hola, {{ user.username }}</h1>
-                <span class="role-chip">Rol: {{ user.role }}</span>
+                <span class="role-chip">{{ "Propietario" if user.role.value == "owner" else ("Supervisor" if user.role.value == "supervisor" else "Cajero") }}</span>
             </div>
         </div>
         <form method="POST" action="/logout">
@@ -19,42 +31,36 @@
         </form>
     </div>
 
+    <div class="dashboard-status">
+        <span class="status-badge status-badge--dark">
+            <span class="status-dot {% if server_status != 'ok' %}status-dot--error{% endif %}"></span>
+            {{ "Servidor operativo" if server_status == "ok" else "Servidor con inconvenientes" }}
+        </span>
+        <span class="status-meta">SQLite · esquema {{ schema_version }}</span>
+    </div>
+
     <div class="dashboard-grid">
-        {% if user.role == "cashier" %}
-        <article class="card feature-card feature-card--blue">
-            <span class="feature-icon" aria-hidden="true">↗</span>
-            <h2>Barra y cuentas</h2>
-            <p>Despachos y consumos activos.</p>
-            <span class="btn btn-block">Próximamente</span>
-        </article>
-        {% elif user.role == "supervisor" %}
-        <article class="card feature-card feature-card--blue">
-            <span class="feature-icon" aria-hidden="true">◷</span>
-            <h2>Turno y cajas</h2>
-            <p>Control de consumos y autorizaciones.</p>
-            <span class="btn btn-block">Próximamente</span>
-        </article>
-        {% elif user.role == "owner" %}
-        <article class="card feature-card feature-card--lime">
+        {% if user.has_permission(permission_manage_users) %}
+        <a href="/admin/users" class="feature-card feature-card--lime">
             <span class="feature-icon" aria-hidden="true">＋</span>
-            <h2>Administración</h2>
-            <p>Gestión de usuarios y personal.</p>
-            <a href="/admin/users" class="btn btn-dark btn-block">Gestionar personal</a>
-        </article>
-        <article class="card feature-card feature-card--blue">
-            <span class="feature-icon" aria-hidden="true">⌁</span>
-            <h2>Auditoría</h2>
-            <p>Libro encadenado y verificación.</p>
-            <a href="/admin/audit" class="btn btn-dark btn-block">Ver auditoría</a>
-        </article>
+            <span class="feature-copy"><h2>Gestión de personal</h2><p>Crear, activar y administrar accesos.</p></span>
+            <span class="feature-action" aria-hidden="true">→</span>
+        </a>
+        {% endif %}
+        {% if user.has_permission(permission_view_audit) %}
+        <a href="/admin/audit" class="feature-card feature-card--blue">
+            <span class="feature-icon" aria-hidden="true">≡</span>
+            <span class="feature-copy"><h2>Libro de auditoría</h2><p>Consultar eventos y verificar integridad.</p></span>
+            <span class="feature-action" aria-hidden="true">→</span>
+        </a>
         {% endif %}
 
-        <article class="card feature-card">
+        <a href="/account/secret" class="feature-card">
             <span class="feature-icon" aria-hidden="true">◎</span>
-            <h2>Mi cuenta</h2>
-            <p>Cambio de PIN o contraseña.</p>
-            <a href="/account/secret" class="btn btn-block">Modificar secreto</a>
-        </article>
+            <span class="feature-copy"><h2>Mi cuenta</h2><p>Cambiar PIN o contraseña.</p></span>
+            <span class="feature-action" aria-hidden="true">→</span>
+        </a>
+    </div>
     </div>
 </section>
 {% endblock %}

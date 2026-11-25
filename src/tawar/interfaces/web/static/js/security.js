@@ -21,6 +21,17 @@
         }
     });
 
+    document.querySelectorAll("[data-password-toggle]").forEach((button) => {
+        button.addEventListener("click", () => {
+            const input = document.getElementById(button.dataset.passwordToggle);
+            if (!input) return;
+            const visible = input.type === "text";
+            input.type = visible ? "password" : "text";
+            button.textContent = visible ? "Mostrar" : "Ocultar";
+            button.setAttribute("aria-label", visible ? "Mostrar contraseña" : "Ocultar contraseña");
+        });
+    });
+
     const pinForm = document.getElementById("pin-form");
     if (!pinForm) {
         return;
@@ -31,6 +42,9 @@
     const display = document.getElementById("pin-display");
     const selectedName = document.getElementById("selected-user-name");
     const pinPanel = document.getElementById("pin-pad-container");
+    const staffSelection = document.getElementById("staff-selection");
+    const ownerLink = document.getElementById("owner-login-link");
+    const changeStaff = document.getElementById("change-staff");
     let currentPin = "";
 
     const updateDisplay = () => {
@@ -43,10 +57,23 @@
             userIdInput.value = button.dataset.userId;
             selectedName.textContent = `PIN de ${button.dataset.username}`;
             pinPanel.hidden = false;
+            staffSelection.hidden = true;
+            if (ownerLink) ownerLink.hidden = true;
             currentPin = "";
             updateDisplay();
         });
     });
+
+    if (changeStaff) {
+        changeStaff.addEventListener("click", () => {
+            pinPanel.hidden = true;
+            staffSelection.hidden = false;
+            if (ownerLink) ownerLink.hidden = false;
+            userIdInput.value = "";
+            currentPin = "";
+            updateDisplay();
+        });
+    }
 
     document.querySelectorAll(".pin-key").forEach((button) => {
         button.addEventListener("click", () => {
@@ -62,4 +89,5 @@
             updateDisplay();
         });
     });
+
 })();

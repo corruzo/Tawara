@@ -53,6 +53,63 @@ def test_pin_login_staff(client: TestClient, db_connection: sqlite3.Connection, 
     assert "tawar_session" in response.cookies
 
 
+def test_failed_pin_keeps_active_staff_list(
+    client: TestClient,
+    db_connection: sqlite3.Connection,
+    csrf_post,
+) -> None:
+    setup_users(db_connection)
+    user_repo = SqliteUserRepository(db_connection)
+    cajero = user_repo.get_by_username("cajero1")
+    assert cajero is not None
+
+    response = csrf_post(
+        "/login/staff",
+        data={"user_id": cajero.id, "pin": "0001"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 400
+    assert "cajero1" in response.text
+    assert "supervisor1" in response.text
+
+
+def test_dashboard_permission_navigation_and_server_status(
+    client: TestClient,
+    db_connection: sqlite3.Connection,
+    csrf_post,
+) -> None:
+    setup_users(db_connection)
+
+    owner_login = csrf_post(
+        "/login/owner",
+        data={"username": "el_dueno", "password": "claveDueño12345"},
+        follow_redirects=False,
+    )
+    client.cookies.set("tawar_session", owner_login.cookies["tawar_session"])
+    owner_page = client.get("/")
+    assert owner_page.status_code == 200
+    assert "Gestión de personal" in owner_page.text
+    assert "Libro de auditoría" in owner_page.text
+    assert "Servidor operativo" in owner_page.text
+    assert "Cerrar sesión" in owner_page.text
+
+    client.cookies.clear()
+    cajero_repo = SqliteUserRepository(db_connection)
+    cajero = cajero_repo.get_by_username("cajero1")
+    assert cajero is not None
+    cashier_login = csrf_post(
+        "/login/staff",
+        data={"user_id": cajero.id, "pin": "8492"},
+        follow_redirects=False,
+    )
+    client.cookies.set("tawar_session", cashier_login.cookies["tawar_session"])
+    cashier_page = client.get("/")
+    assert cashier_page.status_code == 200
+    assert "Gestión de personal" not in cashier_page.text
+    assert "Libro de auditoría" not in cashier_page.text
+
+
 def test_lockout_after_five_failed_attempts(
     client: TestClient,
     db_connection: sqlite3.Connection,

@@ -1,15 +1,21 @@
 """Rutas de autoservicio de cuenta y pantalla de inicio por rol."""
 
+import sqlite3
 from typing import Any
 
 from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from tawar.application.services.auth import AuthService
-from tawar.domain.auth import User
+from tawar.domain.auth import Permission, User
 from tawar.domain.errors import AuthenticationError, ValidationError
+from tawar.infrastructure.db.migrator import Migrator
 from tawar.interfaces.web.cookies import clear_csrf_seed_cookie, clear_session_cookie
-from tawar.interfaces.web.deps import get_auth_service, get_current_user
+from tawar.interfaces.web.deps import (
+    get_auth_service,
+    get_current_user,
+    get_db_connection,
+)
 
 router = APIRouter()
 
@@ -18,13 +24,32 @@ router = APIRouter()
 def home_dashboard(
     request: Request,
     user: User = Depends(get_current_user),
+    conn: sqlite3.Connection = Depends(get_db_connection),
 ) -> Any:
     """Pantalla principal personalizada según los permisos del rol del usuario."""
     templates = request.app.state.templates
+    database_status = "ok"
+    schema_version = 0
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT 1")
+        cursor.fetchone()
+        cursor.close()
+        schema_version = Migrator(conn).get_current_schema_version()
+    except sqlite3.Error:
+        database_status = "error"
+
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
-        context={"user": user},
+        context={
+            "user": user,
+            "server_status": "ok" if database_status == "ok" else "degraded",
+            "database_status": database_status,
+            "schema_version": schema_version,
+            "permission_manage_users": Permission.MANAGE_USERS,
+            "permission_view_audit": Permission.VIEW_AUDIT,
+        },
     )
 
 

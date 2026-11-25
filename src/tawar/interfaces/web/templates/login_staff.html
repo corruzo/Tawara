@@ -3,31 +3,39 @@
 {% block title %}Iniciar Sesión - TAWAR{% endblock %}
 
 {% block content %}
-<section class="auth-layout">
-    <div class="card auth-card">
-        <span class="eyebrow"><span class="eyebrow-mark"></span>Acceso del equipo</span>
-        <h1>Seleccione su usuario</h1>
-        <p>Toque su nombre para ingresar el PIN en la tablet.</p>
+<section class="auth-layout auth-layout--staff">
+    <div class="auth-card">
+        <div class="auth-heading">
+            <span class="eyebrow"><span class="eyebrow-mark"></span>Acceso del equipo</span>
+            <h1>¿Quién está atendiendo?</h1>
+            <p>Seleccione su usuario y después ingrese el PIN.</p>
+        </div>
 
         {% if error %}
         <div class="alert alert-error" role="alert">{{ error }}</div>
         {% endif %}
 
-        <div class="staff-grid">
-            {% for u in staff_users %}
-            <button type="button" class="btn staff-card"
-                    data-user-id="{{ u.id }}" data-username="{{ u.username }}">
-                <span class="staff-avatar" aria-hidden="true">{{ u.username[0]|upper }}</span>
-                <span>
-                    <span class="staff-name">{{ u.username }}</span>
-                    <span class="staff-role">{{ u.role }}</span>
-                </span>
-            </button>
-            {% endfor %}
+        <div id="staff-selection">
+            <div class="staff-grid">
+                {% for u in staff_users %}
+                <button type="button" class="staff-card"
+                        data-user-id="{{ u.id }}" data-username="{{ u.username }}">
+                    <span class="staff-avatar" aria-hidden="true">{{ u.username[0]|upper }}</span>
+                    <span class="staff-card-copy">
+                        <span class="staff-name">{{ u.username }}</span>
+                        <span class="staff-role">{{ "Cajero" if u.role.value == "cashier" else "Supervisor" }}</span>
+                    </span>
+                    <span class="staff-arrow" aria-hidden="true">→</span>
+                </button>
+                {% endfor %}
+            </div>
         </div>
 
         <div id="pin-pad-container" class="pin-panel" hidden>
-            <h2 id="selected-user-name"></h2>
+            <div class="pin-panel-heading">
+                <button type="button" id="change-staff" class="text-link pin-back">← Cambiar usuario</button>
+                <h2 id="selected-user-name"></h2>
+            </div>
             <div id="pin-display" class="pin-display" aria-live="polite"></div>
 
             <form id="pin-form" method="POST" action="/login/staff">
@@ -48,18 +56,10 @@
             </form>
         </div>
 
-        <div class="auth-divider">
+        <div id="owner-login-link" class="auth-divider">
             <a href="/login/owner" class="text-link">Acceso administrativo de dueño <span aria-hidden="true">→</span></a>
         </div>
     </div>
 
-    <aside class="auth-aside">
-        <span class="brand-mark" aria-hidden="true">t.</span>
-        <div>
-            <span class="eyebrow">TAWAR · MODO AUTÓNOMO</span>
-            <h2>Control simple, cada día.</h2>
-            <p>Sistema local para la operación de tu licorería.</p>
-        </div>
-    </aside>
 </section>
 {% endblock %}

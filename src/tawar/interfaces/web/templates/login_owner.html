@@ -4,7 +4,7 @@
 
 {% block content %}
 <section class="auth-layout">
-    <div class="card auth-card">
+    <div class="auth-card auth-card--form">
         <span class="eyebrow"><span class="eyebrow-mark"></span>Acceso administrativo</span>
         <h1>Ingreso de dueño</h1>
         <p>Acceso administrativo con usuario y contraseña.</p>
@@ -22,7 +22,10 @@
 
             <div class="form-field">
                 <label for="password">Contraseña</label>
-                <input id="password" type="password" name="password" required autocomplete="current-password">
+                <div class="password-field">
+                    <input id="password" type="password" name="password" required autocomplete="current-password">
+                    <button type="button" class="password-toggle" data-password-toggle="password" aria-label="Mostrar contraseña">Mostrar</button>
+                </div>
             </div>
 
             <button type="submit" class="btn btn-primary btn-block">Ingresar al panel</button>
