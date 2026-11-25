@@ -24,10 +24,15 @@ def test_login_and_owner_admin_pages_load(
     setup_users(db_connection)
 
     assert client.get("/login").status_code == 200
+    login_page = client.get("/login")
+    assert 'name="username"' in login_page.text
+    assert 'name="secret"' in login_page.text
+    assert 'class="staff-card"' not in login_page.text
+    assert client.get("/login/owner", follow_redirects=False).status_code == 303
 
     login_response = csrf_post(
-        "/login/owner",
-        data={"username": "el_dueno", "password": "claveDueño12345"},
+        "/login",
+        data={"username": "el_dueno", "secret": "claveDueño12345"},
         follow_redirects=False,
     )
     assert login_response.status_code == 303
@@ -45,15 +50,15 @@ def test_pin_login_staff(client: TestClient, db_connection: sqlite3.Connection, 
 
     # Login correcto
     response = csrf_post(
-        "/login/staff",
-        data={"user_id": cajero.id, "pin": "8492"},
+        "/login",
+        data={"username": "cajero1", "secret": "8492"},
         follow_redirects=False,
     )
     assert response.status_code == 303
     assert "tawar_session" in response.cookies
 
 
-def test_failed_pin_keeps_active_staff_list(
+def test_failed_unified_login_shows_error(
     client: TestClient,
     db_connection: sqlite3.Connection,
     csrf_post,
@@ -64,14 +69,13 @@ def test_failed_pin_keeps_active_staff_list(
     assert cajero is not None
 
     response = csrf_post(
-        "/login/staff",
-        data={"user_id": cajero.id, "pin": "0001"},
+        "/login",
+        data={"username": cajero.username, "secret": "0001"},
         follow_redirects=False,
     )
 
     assert response.status_code == 400
     assert "cajero1" in response.text
-    assert "supervisor1" in response.text
 
 
 def test_dashboard_permission_navigation_and_server_status(

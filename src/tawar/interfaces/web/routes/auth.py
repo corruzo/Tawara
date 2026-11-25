@@ -1,6 +1,5 @@
 """Rutas de autenticación, login de personal, login de dueño, bloqueo y desbloqueo."""
 
-from html import escape
 from typing import Any
 
 from fastapi import APIRouter, Depends, Form, Request, Response, status
@@ -23,48 +22,51 @@ router = APIRouter()
 @router.get("/login", response_class=HTMLResponse)
 def login_staff_page(
     request: Request,
-    user_repo: UserRepositoryPort = Depends(get_user_repo),
 ) -> Any:
-    """Pantalla con botones de usuarios cajero y supervisor para tablet compartida."""
-    active_staff = user_repo.list_active_staff()
+    """Pantalla única de inicio de sesión."""
     templates = request.app.state.templates
     return templates.TemplateResponse(
         request=request,
         name="login_staff.html",
-        context={"staff_users": active_staff},
+        context={},
     )
 
 
-@router.post("/login/staff")
-def login_staff_submit(
+@router.post("/login")
+def login_submit(
     request: Request,
-    user_id: int = Form(...),
-    pin: str = Form(...),
+    username: str = Form(...),
+    secret: str = Form(...),
     auth_svc: AuthService = Depends(get_auth_service),
     user_repo: UserRepositoryPort = Depends(get_user_repo),
 ) -> Any:
     device_id = getattr(request.state, "device_id", "unknown-device")
     ip = request.client.host if request.client else "127.0.0.1"
+    user = user_repo.get_by_username(username)
 
     try:
-        result = auth_svc.authenticate_staff_by_pin(
-            user_id=user_id,
-            pin=pin,
-            device_id=device_id,
-            ip=ip,
-            previous_token=request.cookies.get(SESSION_COOKIE),
-        )
-    except AuthenticationError as exc:
-        if "HX-Request" in request.headers:
-            return HTMLResponse(
-                f'<div class="alert alert-error">{escape(exc.message)}</div>',
-                status_code=400,
+        if user is not None and user.role.value in {"cashier", "supervisor"}:
+            result = auth_svc.authenticate_staff_by_pin(
+                user_id=user.id,
+                pin=secret,
+                device_id=device_id,
+                ip=ip,
+                previous_token=request.cookies.get(SESSION_COOKIE),
             )
+        else:
+            result = auth_svc.authenticate_owner(
+                username=username,
+                password=secret,
+                device_id=device_id,
+                ip=ip,
+                previous_token=request.cookies.get(SESSION_COOKIE),
+            )
+    except AuthenticationError as exc:
         templates = request.app.state.templates
         return templates.TemplateResponse(
             request=request,
             name="login_staff.html",
-            context={"error": exc.message, "staff_users": user_repo.list_active_staff()},
+            context={"error": exc.message, "username": username},
             status_code=400,
         )
 
@@ -79,14 +81,41 @@ def login_staff_submit(
     return response
 
 
+@router.post("/login/staff")
+def login_staff_submit(
+    request: Request,
+    user_id: int = Form(...),
+    pin: str = Form(...),
+    auth_svc: AuthService = Depends(get_auth_service),
+) -> Any:
+    """Compatibilidad con clientes existentes; el flujo visible usa /login."""
+    device_id = getattr(request.state, "device_id", "unknown-device")
+    ip = request.client.host if request.client else "127.0.0.1"
+    try:
+        result = auth_svc.authenticate_staff_by_pin(
+            user_id=user_id,
+            pin=pin,
+            device_id=device_id,
+            ip=ip,
+            previous_token=request.cookies.get(SESSION_COOKIE),
+        )
+    except AuthenticationError as exc:
+        templates = request.app.state.templates
+        return templates.TemplateResponse(
+            request=request,
+            name="login_staff.html",
+            context={"error": exc.message},
+            status_code=400,
+        )
+    response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+    set_session_cookie(response, result.raw_token, request.app.state.config)
+    clear_csrf_seed_cookie(response, request.app.state.config)
+    return response
+
+
 @router.get("/login/owner", response_class=HTMLResponse)
 def login_owner_page(request: Request) -> Any:
-    templates = request.app.state.templates
-    return templates.TemplateResponse(
-        request=request,
-        name="login_owner.html",
-        context={},
-    )
+    return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/login/owner")
@@ -111,7 +140,7 @@ def login_owner_submit(
         templates = request.app.state.templates
         return templates.TemplateResponse(
             request=request,
-            name="login_owner.html",
+            name="login_staff.html",
             context={"error": exc.message, "username": username},
             status_code=400,
         )

@@ -1,65 +1,48 @@
 {% extends "base.html" %}
 
-{% block title %}Iniciar Sesión - TAWAR{% endblock %}
+{% block title %}Iniciar sesión - TAWAR{% endblock %}
 
 {% block content %}
-<section class="auth-layout auth-layout--staff">
-    <div class="auth-card">
-        <div class="auth-heading">
-            <span class="eyebrow"><span class="eyebrow-mark"></span>Acceso del equipo</span>
-            <h1>¿Quién está atendiendo?</h1>
-            <p>Seleccione su usuario y después ingrese el PIN.</p>
+<section class="login-shell">
+    <div class="login-card">
+        <div class="login-brand">
+            <span class="brand-mark" aria-hidden="true">t.</span>
+            <div>
+                <strong>TAWAR</strong>
+                <span>Acceso al sistema</span>
+            </div>
+        </div>
+
+        <div class="login-heading">
+            <span class="eyebrow">Identificación</span>
+            <h1>Inicia sesión</h1>
+            <p>Ingresa tu usuario y tu contraseña o PIN.</p>
         </div>
 
         {% if error %}
         <div class="alert alert-error" role="alert">{{ error }}</div>
         {% endif %}
 
-        <div id="staff-selection">
-            <div class="staff-grid">
-                {% for u in staff_users %}
-                <button type="button" class="staff-card"
-                        data-user-id="{{ u.id }}" data-username="{{ u.username }}">
-                    <span class="staff-avatar" aria-hidden="true">{{ u.username[0]|upper }}</span>
-                    <span class="staff-card-copy">
-                        <span class="staff-name">{{ u.username }}</span>
-                        <span class="staff-role">{{ "Cajero" if u.role.value == "cashier" else "Supervisor" }}</span>
-                    </span>
-                    <span class="staff-arrow" aria-hidden="true">→</span>
-                </button>
-                {% endfor %}
+        <form method="POST" action="/login" class="form-stack login-form">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+            <div class="form-field">
+                <label for="username">Usuario</label>
+                <input id="username" type="text" name="username"
+                       value="{{ username|default('') }}" required
+                       autocomplete="username" autocapitalize="none" spellcheck="false">
             </div>
-        </div>
-
-        <div id="pin-pad-container" class="pin-panel" hidden>
-            <div class="pin-panel-heading">
-                <button type="button" id="change-staff" class="text-link pin-back">← Cambiar usuario</button>
-                <h2 id="selected-user-name"></h2>
-            </div>
-            <div id="pin-display" class="pin-display" aria-live="polite"></div>
-
-            <form id="pin-form" method="POST" action="/login/staff">
-                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-                <input type="hidden" name="user_id" id="form-user-id">
-                <input type="hidden" name="pin" id="form-pin">
-
-                <div class="pin-pad">
-                    {% for n in range(1, 10) %}
-                    <button type="button" class="btn pin-key" data-pin-action="digit" data-pin-digit="{{ n }}">{{ n }}</button>
-                    {% endfor %}
-                    <button type="button" class="btn pin-key" data-pin-action="clear">Borrar</button>
-                    <button type="button" class="btn pin-key" data-pin-action="digit" data-pin-digit="0">0</button>
-                    <button type="button" class="btn pin-key" data-pin-action="backspace" aria-label="Borrar último dígito">⌫</button>
+            <div class="form-field">
+                <label for="secret">Contraseña o PIN</label>
+                <div class="password-field">
+                    <input id="secret" type="password" name="secret" required
+                           autocomplete="current-password" inputmode="text">
+                    <button type="button" class="password-toggle"
+                            data-password-toggle="secret"
+                            aria-label="Mostrar contraseña o PIN">Mostrar</button>
                 </div>
-
-                <button type="submit" class="btn btn-primary btn-block">Entrar</button>
-            </form>
-        </div>
-
-        <div id="owner-login-link" class="auth-divider">
-            <a href="/login/owner" class="text-link">Acceso administrativo de dueño <span aria-hidden="true">→</span></a>
-        </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
+        </form>
     </div>
-
 </section>
 {% endblock %}
