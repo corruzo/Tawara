@@ -334,6 +334,22 @@ select:focus-visible {
     color: var(--color-danger);
 }
 
+.audit-integrity {
+    padding: 12px;
+    border-radius: 6px;
+    font-weight: 700;
+}
+
+.audit-integrity--valid {
+    background: #14532d;
+    color: #86efac;
+}
+
+.audit-integrity--invalid {
+    background: #7f1d1d;
+    color: #fca5a5;
+}
+
 .auth-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.3fr) minmax(250px, 0.7fr);

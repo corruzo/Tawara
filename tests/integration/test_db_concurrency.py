@@ -79,6 +79,7 @@ def test_locked_write_returns_retryable_response_and_succeeds_after_release(
     test_config: Config,
     fake_clock: FakeClock,
     monkeypatch,
+    csrf_token_for,
 ) -> None:
     initialize_test_database(test_config, with_write_table=True)
     original_connection_scope = web_app.connection_scope
@@ -103,15 +104,20 @@ def test_locked_write_returns_retryable_response_and_succeeds_after_release(
 
     with TestClient(app) as client:
         client.cookies.set("tawar_device", "lock-test")
+        csrf_token = csrf_token_for(client)
+        csrf_headers = {
+            "Origin": str(client.base_url).rstrip("/"),
+            "X-CSRF-Token": csrf_token,
+        }
         with connection_scope(test_config.db_path) as locker:
             locker.execute("BEGIN IMMEDIATE")
-            locked_response = client.post("/_test/write")
+            locked_response = client.post("/_test/write", headers=csrf_headers)
             assert locked_response.status_code == 503
             assert locked_response.headers["Retry-After"] == "1"
             assert "503" in locked_response.text
             locker.execute("ROLLBACK")
 
-        retry_response = client.post("/_test/write")
+        retry_response = client.post("/_test/write", headers=csrf_headers)
 
     assert retry_response.status_code == 204
     with connection_scope(test_config.db_path) as verify_conn:

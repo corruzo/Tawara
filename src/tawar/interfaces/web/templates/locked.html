@@ -13,6 +13,7 @@
     {% endif %}
 
     <form method="POST" action="/unlock" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
         <div class="form-field">
             <label for="secret">PIN o contraseña</label>
             <input id="secret" type="password" name="secret" required autofocus autocomplete="current-password">
@@ -21,6 +22,7 @@
     </form>
 
     <form method="POST" action="/logout" class="auth-divider">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
         <button type="submit" class="btn btn-danger btn-block">Cambiar de usuario (cerrar sesión)</button>
     </form>
 </section>

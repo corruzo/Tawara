@@ -6,8 +6,9 @@ Este orden atiende primero la confiabilidad y seguridad de la base existente; no
 
 | Prioridad | Trabajo | Resultado / puerta de aceptación |
 |---|---|---|
-| P0 — Resuelto en Fase 1.2 | H-01: el rate limiting de login fue corregido. Se limita por identidad, dispositivo e IP; solicitudes concurrentes revalidan el umbral dentro de `BEGIN IMMEDIATE`; respuestas de fallo son genéricas. | Verificado: 62 pruebas de suite; pruebas dirigidas de autenticación/concurrencia; Ruff y mypy pasan. |
-| P0 — Bloqueante | Completar el modelo de confianza HTTP(S), CSRF, hosts/proxies confiables, firewall y cabeceras para clientes LAN. | La política actual de cookies está documentada, pero no hay token CSRF ni allowlist de origen/host, ni instalación/configuración TLS. No desplegar credenciales reales hasta cerrar estos riesgos. |
+| P0 — Resuelto en Fase 1.2 | H-01: el rate limiting de login fue corregido. Se limita por identidad, dispositivo e IP; solicitudes concurrentes revalidan el umbral dentro de `BEGIN IMMEDIATE`; respuestas de fallo son genéricas. | Verificado en Fase 1.2 con suite y pruebas de autenticación/concurrencia. |
+| P0 — Validado en Fase 1.3 | CSRF, escape XSS, cabeceras de seguridad, manejo de errores, modos HTTP/HTTPS y hosts exactos de confianza. | Suite completa y validaciones estáticas pasan en Python 3.12.10. HTMX sigue siendo un placeholder. |
+| P0 — Operación pendiente | TLS/firewall por instalación, restricción del backend detrás del proxy HTTPS y configuración de `trusted_hosts`. | Tawara no crea certificados ni instala reglas; HTTP LAN es sin cifrado. |
 | P1 — Fase 1.1 completada | Eliminar conexión SQLite global; conexión contextual por request, migraciones en lifespan, UoW sin transacciones anidadas, registros de auditoría atómicos y respuesta controlada a locks. | Pruebas deterministas de aislamiento HTTP, escrituras, lecturas durante escritura, rollback, cierre, retry tras lock y consistencia de auditoría. |
 | P1 pendiente | Prueba de carga en hardware LAN representativo, backup/restore y preparación operativa. | Medir p95/contención antes de afirmar capacidad; backup coherente y restauración en ubicación limpia. |
 | P1 | Completar preparación operativa: configuración/ruta de datos estable en Windows y Linux, diagnóstico de IP/puerto, arranque/parada y health check con resultado HTTP apropiado. | Reinicio del servidor con datos intactos; health check distingue fallo de DB; acceso desde un cliente LAN documentado. |
@@ -34,7 +35,7 @@ Entorno del repositorio: Windows, Python 3.12.10. Estas cifras corresponden al b
 
 Esta auditoría no modificó código Python ni cambió pruebas. Los resultados son baseline, no una afirmación de que la suite tipada esté verde.
 
-## Validación de Fase 1.2
+## Validación de Fase 1.2 (histórica)
 
 En Windows con Python 3.12.10, la validación final local ejecutó:
 
@@ -44,14 +45,30 @@ En Windows con Python 3.12.10, la validación final local ejecutó:
 - `.venv\Scripts\ruff.exe format --check .`: **OK**.
 - `.venv\Scripts\mypy.exe`: **OK**.
 
-La validación de código no cierra CSRF ni otros riesgos de despliegue listados
-abajo; Fase 1.2 no se ha publicado a GitHub.
+La Fase 1.2 corrigió H-01. Su publicación en la rama de trabajo se realizará junto
+con la Fase 1.3 una vez concluida la revisión del diff; las validaciones locales de
+Fase 1.3 ya pasan, pero esto no equivale a despliegue comercial.
 
 ## Riesgos que mantienen bloqueada una publicación para uso comercial
 
-1. Falta estrategia explícita de CSRF y despliegue TLS/firewall para tráfico con cookies de sesión en LAN.
+1. Falta desplegar TLS/firewall y limitar el acceso al backend por instalación; HTTP LAN sigue siendo texto claro.
 2. Falta backup/restore verificado.
 3. No hay prueba de carga en red/hardware comercial y no se declara un número de clientes soportado.
-4. HTMX está simulado; la acción con `hx-*` no está operativa.
+4. HTMX está simulado; las acciones `hx-*` no están operativas, aunque la capa local añade CSRF para cuando se instale.
 
-Fase 1.2 documenta la política de autenticación en [AUTHENTICATION_SECURITY.md](./AUTHENTICATION_SECURITY.md). Resolver los bloqueantes y repetir validación antes de promover binarios/servicio para una instalación comercial.
+Fase 1.2 documenta la política de autenticación en [AUTHENTICATION_SECURITY.md](./AUTHENTICATION_SECURITY.md). Fase 1.3 describe CSRF, XSS, cabeceras y transporte en [WEB_SECURITY.md](./WEB_SECURITY.md). Resolver los bloqueantes operativos y repetir validación antes de promover binarios/servicio para una instalación comercial.
+
+## Validación de Fase 1.3
+
+Validación local en Windows con Python 3.12.10:
+
+- `.venv\Scripts\python.exe -m pytest`: **72 passed**; una advertencia conocida de
+  deprecación de Starlette `TestClient` con `httpx`.
+- `.venv\Scripts\ruff.exe check .`: **OK**.
+- `.venv\Scripts\ruff.exe format --check .`: **OK**, 64 archivos ya formateados.
+- `.venv\Scripts\mypy.exe`: **OK**, 52 archivos fuente.
+
+Las pruebas incluyen CSRF válido/inválido/rotado y vinculado a sesión, origen y
+Host no confiables, login/logout, HTMX simulado, efectos laterales, escape XSS,
+errores de setup, cookies/cabeceras y HTTP/HTTPS declarado. Esto no valida una
+instalación TLS real, HTMX de navegador, backup/restore ni capacidad de carga LAN.

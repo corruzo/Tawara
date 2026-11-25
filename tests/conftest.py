@@ -1,8 +1,10 @@
 """Configuración común de pytest y fixtures para pruebas."""
 
+import re
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -54,6 +56,7 @@ def test_config(temp_db_path: Path, tmp_path: Path) -> Config:
         idle_timeout_staff_seconds=180,
         idle_timeout_owner_seconds=600,
         log_dir=tmp_path / "logs",
+        trusted_hosts=("testserver",),
     )
 
 
@@ -70,3 +73,33 @@ def client(
     )
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def csrf_token_for() -> Callable[[TestClient], str]:
+    """Fetch a browser CSRF token from the rendered login/setup page."""
+
+    def get_token(test_client: TestClient) -> str:
+        response = test_client.get("/login")
+        match = re.search(r'<meta name="csrf-token" content="([a-f0-9]{64})"', response.text)
+        if match is None:
+            raise AssertionError("The page did not render a CSRF token.")
+        return match.group(1)
+
+    return get_token
+
+
+@pytest.fixture
+def csrf_post(
+    client: TestClient, csrf_token_for: Callable[[TestClient], str]
+) -> Callable[..., Any]:
+    """Submit a regular HTML form with the rendered CSRF token and same-origin header."""
+
+    def post(path: str, data: dict[str, object] | None = None, **kwargs: Any) -> Any:
+        form_data = dict(data or {})
+        form_data["csrf_token"] = csrf_token_for(client)
+        headers = dict(kwargs.pop("headers", {}))
+        headers.setdefault("Origin", str(client.base_url).rstrip("/"))
+        return client.post(path, data=form_data, headers=headers, **kwargs)
+
+    return post

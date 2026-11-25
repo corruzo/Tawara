@@ -1,5 +1,6 @@
 """Pruebas de límites, sesiones, cookies y autorización."""
 
+import re
 import sqlite3
 from dataclasses import replace
 from datetime import timedelta
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from tawar.application.services.auth import MAX_SESSION_ABSOLUTE_HOURS, AuthService
 from tawar.application.services.user_admin import UserService
+from tawar.config import TransportMode
 from tawar.domain.auth import Permission, Role, User, get_role_permissions
 from tawar.domain.errors import AuthenticationError
 from tawar.infrastructure.clock import FakeClock
@@ -37,7 +39,7 @@ def _auth_service(conn, fake_clock: FakeClock) -> AuthService:
 
 
 def test_unknown_inactive_wrong_role_and_bad_secret_are_generic(
-    client: TestClient, db_connection: sqlite3.Connection
+    client: TestClient, db_connection: sqlite3.Connection, csrf_post
 ) -> None:
     user_repo = SqliteUserRepository(db_connection)
     owner = user_repo.create("owner", Role.OWNER, hash_secret("strongOwnerPassword!"))
@@ -46,12 +48,12 @@ def test_unknown_inactive_wrong_role_and_bad_secret_are_generic(
     user_repo.set_active(inactive.id, False)
 
     responses = [
-        client.post("/login/staff", data={"user_id": 9999, "pin": "0000"}),
-        client.post("/login/staff", data={"user_id": owner.id, "pin": "wrong"}),
-        client.post("/login/staff", data={"user_id": inactive.id, "pin": "7391"}),
-        client.post("/login/staff", data={"user_id": cashier.id, "pin": "0000"}),
-        client.post("/login/owner", data={"username": "missing", "password": "wrong"}),
-        client.post("/login/owner", data={"username": cashier.username, "password": "wrong"}),
+        csrf_post("/login/staff", data={"user_id": 9999, "pin": "0000"}),
+        csrf_post("/login/staff", data={"user_id": owner.id, "pin": "wrong"}),
+        csrf_post("/login/staff", data={"user_id": inactive.id, "pin": "7391"}),
+        csrf_post("/login/staff", data={"user_id": cashier.id, "pin": "0000"}),
+        csrf_post("/login/owner", data={"username": "missing", "password": "wrong"}),
+        csrf_post("/login/owner", data={"username": cashier.username, "password": "wrong"}),
     ]
 
     assert all(response.status_code == 400 for response in responses)
@@ -73,7 +75,7 @@ def test_unknown_inactive_wrong_role_and_bad_secret_are_generic(
 
 
 def test_changing_unknown_identifiers_does_not_bypass_device_limit(
-    client: TestClient, db_connection, fake_clock: FakeClock
+    client: TestClient, db_connection, fake_clock: FakeClock, csrf_post
 ) -> None:
     user_repo = SqliteUserRepository(db_connection)
     user_repo.create("owner", Role.OWNER, hash_secret("strongOwnerPassword!"))
@@ -81,14 +83,14 @@ def test_changing_unknown_identifiers_does_not_bypass_device_limit(
     client.cookies.set("tawar_device", "stable-device")
 
     for guessed_id in range(1000, 1000 + 10):
-        response = client.post(
+        response = csrf_post(
             "/login/staff",
             data={"user_id": guessed_id, "pin": "0000"},
         )
         assert response.status_code == 400
         assert GENERIC_LOGIN_ERROR in response.text
 
-    valid_credentials = client.post(
+    valid_credentials = csrf_post(
         "/login/staff",
         data={"user_id": cashier.id, "pin": "8492"},
     )
@@ -243,7 +245,7 @@ def test_role_permission_matrix(role: Role, expected: set[Permission]) -> None:
 
 
 def test_cookie_attributes_are_explicit_for_local_http_and_https(
-    db_connection, test_config, fake_clock: FakeClock
+    db_connection, test_config, fake_clock: FakeClock, csrf_token_for
 ) -> None:
     user = SqliteUserRepository(db_connection).create(
         "owner", Role.OWNER, hash_secret("strongOwnerPassword!")
@@ -251,12 +253,30 @@ def test_cookie_attributes_are_explicit_for_local_http_and_https(
 
     http_app = create_app(test_config, fake_clock)
     with TestClient(http_app) as http_client:
+        login_page = http_client.get("/login")
+        csrf_match = re.search(
+            r'<meta name="csrf-token" content="([a-f0-9]{64})"',
+            login_page.text,
+        )
+        assert csrf_match is not None
+        http_csrf = csrf_match.group(1)
         http_response = http_client.post(
             "/login/owner",
-            data={"username": user.username, "password": "strongOwnerPassword!"},
+            data={
+                "username": user.username,
+                "password": "strongOwnerPassword!",
+                "csrf_token": http_csrf,
+            },
+            headers={"Origin": str(http_client.base_url).rstrip("/")},
             follow_redirects=False,
         )
-        logout_response = http_client.post("/logout", follow_redirects=False)
+        logout_csrf = csrf_token_for(http_client)
+        logout_response = http_client.post(
+            "/logout",
+            data={"csrf_token": logout_csrf},
+            headers={"Origin": str(http_client.base_url).rstrip("/")},
+            follow_redirects=False,
+        )
     local_cookie = next(
         value
         for value in http_response.headers.get_list("set-cookie")
@@ -269,13 +289,22 @@ def test_cookie_attributes_are_explicit_for_local_http_and_https(
     assert "secure" not in local_cookie
     device_cookie = next(
         value
-        for value in http_response.headers.get_list("set-cookie")
+        for value in login_page.headers.get_list("set-cookie")
         if value.startswith("tawar_device=")
     ).lower()
     assert "httponly" in device_cookie
     assert "samesite=lax" in device_cookie
     assert "max-age=31536000" in device_cookie
     assert "secure" not in device_cookie
+    csrf_seed_cookie = next(
+        value
+        for value in login_page.headers.get_list("set-cookie")
+        if value.startswith("tawar_csrf_seed=")
+    ).lower()
+    assert "httponly" in csrf_seed_cookie
+    assert "samesite=strict" in csrf_seed_cookie
+    assert "max-age=3600" in csrf_seed_cookie
+    assert "secure" not in csrf_seed_cookie
     deleted_cookie = next(
         value
         for value in logout_response.headers.get_list("set-cookie")
@@ -284,11 +313,20 @@ def test_cookie_attributes_are_explicit_for_local_http_and_https(
     assert "max-age=0" in deleted_cookie
     assert "path=/" in deleted_cookie
 
-    https_app = create_app(replace(test_config, secure_cookies=True), fake_clock)
+    https_app = create_app(
+        replace(test_config, transport_mode=TransportMode.HTTPS_PROXY),
+        fake_clock,
+    )
     with TestClient(https_app, base_url="https://testserver") as https_client:
+        https_csrf = csrf_token_for(https_client)
         https_response = https_client.post(
             "/login/owner",
-            data={"username": user.username, "password": "strongOwnerPassword!"},
+            data={
+                "username": user.username,
+                "password": "strongOwnerPassword!",
+                "csrf_token": https_csrf,
+            },
+            headers={"Origin": str(https_client.base_url).rstrip("/")},
             follow_redirects=False,
         )
     secure_cookie = next(
@@ -351,7 +389,7 @@ def test_staff_login_template_escapes_user_controlled_names(
 
 
 def test_backend_authorization_enforces_permissions_for_each_role(
-    client: TestClient, db_connection
+    client: TestClient, db_connection, csrf_post
 ) -> None:
     user_repo = SqliteUserRepository(db_connection)
     owner = user_repo.create("owner", Role.OWNER, hash_secret("strongOwnerPassword!"))
@@ -369,11 +407,11 @@ def test_backend_authorization_enforces_permissions_for_each_role(
         (cashier, "/login/staff", {"user_id": str(cashier.id), "pin": "8492"}, False),
     )
     for user, login_path, credentials, is_owner in cases:
-        login = client.post(login_path, data=credentials, follow_redirects=False)
+        login = csrf_post(login_path, data=credentials, follow_redirects=False)
         assert login.status_code == 303
         users_response = client.get("/admin/users")
         audit_response = client.get("/admin/audit")
-        unlock_response = client.post(
+        unlock_response = csrf_post(
             f"/admin/users/{user.id}/unlock",
             follow_redirects=False,
         )

@@ -10,14 +10,14 @@ def test_setup_redirect_when_no_owner(client: TestClient) -> None:
     assert response.headers["location"] == "/setup"
 
 
-def test_setup_flow_and_subsequent_404(client: TestClient) -> None:
+def test_setup_flow_and_subsequent_404(client: TestClient, csrf_post) -> None:
     # 1. Página de setup carga OK
     resp_get = client.get("/setup")
     assert resp_get.status_code == 200
     assert "Configuración Inicial de TAWAR" in resp_get.text
 
     # 2. Enviar formulario con contraseñas que no coinciden
-    resp_bad = client.post(
+    resp_bad = csrf_post(
         "/setup",
         data={
             "venue_name": "Licorería El Tamarindo",
@@ -30,7 +30,7 @@ def test_setup_flow_and_subsequent_404(client: TestClient) -> None:
     assert "no coinciden" in resp_bad.text
 
     # 3. Completar setup exitosamente
-    resp_ok = client.post(
+    resp_ok = csrf_post(
         "/setup",
         data={
             "venue_name": "Licorería El Tamarindo",

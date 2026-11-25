@@ -11,6 +11,7 @@ from tawar.application.services.auth import AuthService
 from tawar.domain.errors import AuthenticationError
 from tawar.interfaces.web.cookies import (
     SESSION_COOKIE,
+    clear_csrf_seed_cookie,
     clear_session_cookie,
     set_session_cookie,
 )
@@ -73,6 +74,7 @@ def login_staff_submit(
         response = RedirectResponse(url=redirect_url, status_code=status.HTTP_303_SEE_OTHER)
 
     set_session_cookie(response, result.raw_token, request.app.state.config)
+    clear_csrf_seed_cookie(response, request.app.state.config)
     return response
 
 
@@ -115,6 +117,7 @@ def login_owner_submit(
 
     response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(response, result.raw_token, request.app.state.config)
+    clear_csrf_seed_cookie(response, request.app.state.config)
     return response
 
 
@@ -180,4 +183,5 @@ def logout_submit(
 
     response = RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     clear_session_cookie(response, request.app.state.config)
+    clear_csrf_seed_cookie(response, request.app.state.config)
     return response

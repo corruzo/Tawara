@@ -3,6 +3,7 @@
 Protegidas por Permission.VIEW_AUDIT.
 """
 
+from html import escape
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -59,16 +60,15 @@ def verify_audit_chain(
     if "HX-Request" in request.headers:
         if result.valid:
             html = (
-                '<div style="background: #14532d; color: #86efac; padding: 12px; '
-                'border-radius: 6px; font-weight: bold;">'
+                '<div class="audit-integrity audit-integrity--valid">'
                 "✓ Cadena de auditoría ÍNTEGRA. Todos los hashes y secuencias son válidos."
                 "</div>"
             )
         else:
             html = (
-                '<div style="background: #7f1d1d; color: #fca5a5; padding: 12px; '
-                'border-radius: 6px; font-weight: bold;">'
-                f"✗ INTEGRIDAD COMPROMETIDA en seq {result.failing_seq}: {result.reason}"
+                '<div class="audit-integrity audit-integrity--invalid">'
+                f"✗ INTEGRIDAD COMPROMETIDA en seq {escape(str(result.failing_seq))}: "
+                f"{escape(result.reason or 'Detalle no disponible')}"
                 "</div>"
             )
         return HTMLResponse(content=html)

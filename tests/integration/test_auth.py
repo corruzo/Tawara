@@ -19,13 +19,13 @@ def setup_users(conn: sqlite3.Connection) -> None:
 
 
 def test_login_and_owner_admin_pages_load(
-    client: TestClient, db_connection: sqlite3.Connection
+    client: TestClient, db_connection: sqlite3.Connection, csrf_post
 ) -> None:
     setup_users(db_connection)
 
     assert client.get("/login").status_code == 200
 
-    login_response = client.post(
+    login_response = csrf_post(
         "/login/owner",
         data={"username": "el_dueno", "password": "claveDueño12345"},
         follow_redirects=False,
@@ -37,14 +37,14 @@ def test_login_and_owner_admin_pages_load(
     assert client.get("/admin/audit").status_code == 200
 
 
-def test_pin_login_staff(client: TestClient, db_connection: sqlite3.Connection) -> None:
+def test_pin_login_staff(client: TestClient, db_connection: sqlite3.Connection, csrf_post) -> None:
     setup_users(db_connection)
     user_repo = SqliteUserRepository(db_connection)
     cajero = user_repo.get_by_username("cajero1")
     assert cajero is not None
 
     # Login correcto
-    response = client.post(
+    response = csrf_post(
         "/login/staff",
         data={"user_id": cajero.id, "pin": "8492"},
         follow_redirects=False,
@@ -54,7 +54,10 @@ def test_pin_login_staff(client: TestClient, db_connection: sqlite3.Connection) 
 
 
 def test_lockout_after_five_failed_attempts(
-    client: TestClient, db_connection: sqlite3.Connection, fake_clock: FakeClock
+    client: TestClient,
+    db_connection: sqlite3.Connection,
+    fake_clock: FakeClock,
+    csrf_post,
 ) -> None:
     setup_users(db_connection)
     user_repo = SqliteUserRepository(db_connection)
@@ -63,7 +66,7 @@ def test_lockout_after_five_failed_attempts(
 
     # 5 intentos fallidos
     for _ in range(5):
-        resp = client.post(
+        resp = csrf_post(
             "/login/staff",
             data={"user_id": cajero.id, "pin": "0001"},
             follow_redirects=False,
@@ -71,7 +74,7 @@ def test_lockout_after_five_failed_attempts(
         assert resp.status_code == 400
 
     # Sexto intento bloqueado temporalmente
-    resp_blocked = client.post(
+    resp_blocked = csrf_post(
         "/login/staff",
         data={"user_id": cajero.id, "pin": "8492"},
         follow_redirects=False,
@@ -83,7 +86,7 @@ def test_lockout_after_five_failed_attempts(
     fake_clock.set_time(fake_clock.now_utc() + timedelta(minutes=6))
 
     # Ahora debe permitir iniciar sesión
-    resp_unlocked = client.post(
+    resp_unlocked = csrf_post(
         "/login/staff",
         data={"user_id": cajero.id, "pin": "8492"},
         follow_redirects=False,
@@ -92,7 +95,10 @@ def test_lockout_after_five_failed_attempts(
 
 
 def test_session_idle_timeout(
-    client: TestClient, db_connection: sqlite3.Connection, fake_clock: FakeClock
+    client: TestClient,
+    db_connection: sqlite3.Connection,
+    fake_clock: FakeClock,
+    csrf_post,
 ) -> None:
     setup_users(db_connection)
     user_repo = SqliteUserRepository(db_connection)
@@ -100,7 +106,7 @@ def test_session_idle_timeout(
     assert cajero is not None
 
     # Login cajero
-    resp_login = client.post(
+    resp_login = csrf_post(
         "/login/staff",
         data={"user_id": cajero.id, "pin": "8492"},
         follow_redirects=False,
@@ -121,20 +127,22 @@ def test_session_idle_timeout(
     assert resp_locked.headers["location"] == "/locked"
 
     # Desbloquear con PIN
-    resp_unlock = client.post("/unlock", data={"secret": "8492"}, follow_redirects=False)
+    resp_unlock = csrf_post("/unlock", data={"secret": "8492"}, follow_redirects=False)
     assert resp_unlock.status_code == 303
 
     # Sesión reanudada
     assert client.get("/").status_code == 200
 
 
-def test_permissions_access_control(client: TestClient, db_connection: sqlite3.Connection) -> None:
+def test_permissions_access_control(
+    client: TestClient, db_connection: sqlite3.Connection, csrf_post
+) -> None:
     setup_users(db_connection)
     user_repo = SqliteUserRepository(db_connection)
     cajero = user_repo.get_by_username("cajero1")
     assert cajero is not None
 
-    resp_login = client.post(
+    resp_login = csrf_post(
         "/login/staff",
         data={"user_id": cajero.id, "pin": "8492"},
         follow_redirects=False,
@@ -148,7 +156,7 @@ def test_permissions_access_control(client: TestClient, db_connection: sqlite3.C
 
 
 def test_last_owner_cannot_be_deactivated(
-    client: TestClient, db_connection: sqlite3.Connection
+    client: TestClient, db_connection: sqlite3.Connection, csrf_post
 ) -> None:
     setup_users(db_connection)
     user_repo = SqliteUserRepository(db_connection)
@@ -156,7 +164,7 @@ def test_last_owner_cannot_be_deactivated(
     assert owner is not None
 
     # Login como owner
-    resp_login = client.post(
+    resp_login = csrf_post(
         "/login/owner",
         data={"username": "el_dueno", "password": "claveDueño12345"},
         follow_redirects=False,
@@ -164,7 +172,7 @@ def test_last_owner_cannot_be_deactivated(
     client.cookies.set("tawar_session", resp_login.cookies["tawar_session"])
 
     # Intentar desactivar al único owner
-    resp_deactivate = client.post(
+    resp_deactivate = csrf_post(
         f"/admin/users/{owner.id}/toggle-active",
         data={"active": "false"},
     )

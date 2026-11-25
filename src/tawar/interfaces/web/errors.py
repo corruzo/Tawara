@@ -9,7 +9,7 @@ import sqlite3
 from typing import Any
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from tawar.domain.errors import (
@@ -20,6 +20,7 @@ from tawar.domain.errors import (
     NotFoundError,
     ValidationError,
 )
+from tawar.interfaces.web.security_headers import apply_security_headers
 
 logger = logging.getLogger(__name__)
 
@@ -33,29 +34,32 @@ def register_error_handlers(app: FastAPI, templates: Jinja2Templates) -> None:
 
     async def _render_error(request: Request, status_code: int, title: str, message: str) -> Any:
         if _wants_json(request):
-            return JSONResponse(
+            response: Response = JSONResponse(
                 status_code=status_code,
                 content={"error": title, "detail": message},
             )
-        template_name = (
-            "error_404.html"
-            if status_code == 404
-            else (
-                "error_403.html"
-                if status_code == 403
-                else ("error_503.html" if status_code == 503 else "error_500.html")
+        else:
+            template_name = (
+                "error_404.html"
+                if status_code == 404
+                else (
+                    "error_403.html"
+                    if status_code == 403
+                    else ("error_503.html" if status_code == 503 else "error_500.html")
+                )
             )
-        )
-        return templates.TemplateResponse(
-            request=request,
-            name=template_name,
-            context={
-                "status_code": status_code,
-                "title": title,
-                "message": message,
-            },
-            status_code=status_code,
-        )
+            response = templates.TemplateResponse(
+                request=request,
+                name=template_name,
+                context={
+                    "status_code": status_code,
+                    "title": title,
+                    "message": message,
+                },
+                status_code=status_code,
+            )
+        apply_security_headers(response, request, request.app.state.config)
+        return response
 
     @app.exception_handler(NotFoundError)
     async def not_found_handler(request: Request, exc: NotFoundError) -> Any:
@@ -93,7 +97,11 @@ def register_error_handlers(app: FastAPI, templates: Jinja2Templates) -> None:
 
     @app.exception_handler(500)
     async def http_500_handler(request: Request, exc: Any) -> Any:
-        logger.error("Error 500 no controlado: %s", exc)
+        logger.error(
+            "Error HTTP 500 (request_id=%s, tipo=%s)",
+            getattr(request.state, "request_id", "unknown"),
+            type(exc).__name__,
+        )
         return await _render_error(
             request, 500, "Error interno", "Ocurrió un error inesperado en el servidor."
         )
@@ -119,14 +127,22 @@ def register_error_handlers(app: FastAPI, templates: Jinja2Templates) -> None:
             response.headers["Retry-After"] = "1"
             return response
 
-        logger.exception("Error SQLite no recuperable en %s", request.url.path)
+        logger.error(
+            "Error SQLite no recuperable (request_id=%s, tipo=%s)",
+            getattr(request.state, "request_id", "unknown"),
+            type(exc).__name__,
+        )
         return await _render_error(
             request, 500, "Error interno", "Ocurrió un error inesperado en el servidor."
         )
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> Any:
-        logger.error("Excepción no capturada en %s: %s", request.url.path, exc)
+        logger.error(
+            "Excepción no capturada (request_id=%s, tipo=%s)",
+            getattr(request.state, "request_id", "unknown"),
+            type(exc).__name__,
+        )
         return await _render_error(
             request,
             500,

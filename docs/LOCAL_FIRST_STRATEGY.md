@@ -7,7 +7,7 @@ El objetivo de producto es una instalación independiente por comercio: una comp
 - **Implementado:** FastAPI sirve páginas y API desde el equipo local; SQLite usa un archivo local, WAL, `synchronous=FULL`, claves foráneas y `busy_timeout`; cada request no estático posee una conexión exclusiva con cierre contextual; hay autenticación, migraciones y auditoría.
 - **Parcial:** configuración del host/puerto y cookie de dispositivo existen, pero no hay descubrimiento de servidor ni administración de direcciones.
 - **No implementado:** las funciones comerciales, reconexión/sincronización de UI, SSE, copia/restauración y despliegue como servicio.
-- **Riesgos pendientes:** no hay CSRF explícito, TLS, backups ni manejo de caída/reconexión de la interfaz; no se ha hecho una prueba de carga LAN.
+- **Riesgos pendientes:** TLS/firewall por instalación, backups, reconexión de UI y prueba de carga LAN. CSRF, cabeceras y configuración de host/transporte están implementados; HTMX real sigue pendiente.
 
 ## Red local: modo operativo
 
@@ -91,15 +91,17 @@ No agregar todavía una extensión SSE a HTMX: primero obtener y verificar HTMX 
 ## Seguridad y sesiones en LAN
 
 - Login de dueño por contraseña y login de personal por PIN, sesiones de 256 bits y solo el hash persistido; secretos hasheados con scrypt; roles ligados a permisos.
-- Las cookies de sesión son `HttpOnly`, `SameSite=Strict`, `Secure=False`. La cookie de dispositivo usa `HttpOnly`, `SameSite=Lax`, sin `Secure`. HTTP en una LAN no cifra credenciales ni sesión.
-- No se hallaron tokens CSRF ni comprobación de `Origin`/`Referer` en formularios que cambian estado. Añadir tokens y comprobación de origen como defensa en profundidad.
-- Jinja2 protege el renderizado normal escapando valores; evitar concatenación de HTML en rutas y usar plantillas con autoescape para cualquier contenido que dependa de entrada o datos almacenados.
-- No se encontraron cabeceras de seguridad centralizadas (por ejemplo CSP, `X-Content-Type-Options`, política de referrer). Definirlas con compatibilidad de HTMX/SSE y sin políticas permisivas innecesarias.
-- El límite por dispositivo/IP existe para fallos registrados, pero el login de personal con ID inexistente no registra el intento; es un hallazgo crítico sin corregir descrito en `docs/reviews/1R.md`.
+- Cookies centralizadas: sesión `HttpOnly`, `SameSite=Strict`, 12 h; dispositivo `HttpOnly`, `SameSite=Lax`, 365 días; semilla CSRF preautenticación `HttpOnly`, `SameSite=Strict`, una hora. `Secure` se activa en modo `https_proxy`; HTTP LAN no cifra credenciales ni sesión.
+- Métodos inseguros requieren token CSRF ligado a sesión o a semilla aleatoria previa al login. Origin/Referer se validan cuando existen; si faltan, el token y un Host confiable siguen siendo obligatorios.
+- Host confiable incluye localhost e IP privadas/loopback/link-local; nombres DNS locales deben enumerarse exactamente en `trusted_hosts`. No se confían encabezados `X-Forwarded-*`; Uvicorn usa `proxy_headers=False`.
+- Jinja2 autoescapa los valores; se retiraron interpolaciones HTML inseguras, scripts/estilos inline y se aplica CSP same-origin sin `unsafe-inline`.
+- Las cabeceras centrales incluyen CSP, `nosniff`, política de referrer/permisos, framing denegado y `no-store` en páginas dinámicas. HSTS solo se envía en el modo HTTPS declarado.
+- El límite por cuenta/identificador, dispositivo e IP se comprueba dentro de transacciones; el bypass por identificadores inexistentes de H-01 fue corregido y tiene pruebas de concurrencia.
+- Aunque el JavaScript local adjunta CSRF a solicitudes HX, HTMX está simulado por un placeholder y `hx-*` no funciona realmente.
 - El id de dispositivo es una cookie aleatoria del navegador, no una identidad fuerte del equipo; el cliente puede perderla o cambiarla. No usarlo como única autenticación.
 - El hashchain detecta cambios locales solo si se verifica contra ancla fiable; no es una firma externa ni impide reemplazar toda la base.
 
-Antes de habilitar una red de producción, definir HTTPS local, firewall privado, sesión/CSRF, cabeceras, límites de autenticación y auditoría respaldable.
+Antes de habilitar una red de producción, desplegar HTTPS si la red no es de confianza, restringir el firewall, configurar los nombres exactos en `trusted_hosts`, probar recuperación/backups y validar la política de auditoría. Los controles web implementados no cifran HTTP ni sustituyen la seguridad del host local.
 
 ## Elección de motor
 

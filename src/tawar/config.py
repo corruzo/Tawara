@@ -7,8 +7,16 @@ Inmutable y validada al instanciar.
 import os
 import tomllib
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+
+class TransportMode(StrEnum):
+    """Public transport contract for LAN HTTP or an HTTPS-terminating proxy."""
+
+    LAN_HTTP = "lan_http"
+    HTTPS_PROXY = "https_proxy"
 
 
 @dataclass(frozen=True)
@@ -22,10 +30,33 @@ class Config:
     idle_timeout_staff_seconds: int
     idle_timeout_owner_seconds: int
     log_dir: Path
-    secure_cookies: bool = False
+    transport_mode: TransportMode = TransportMode.LAN_HTTP
+    trusted_hosts: tuple[str, ...] = ()
+
+    @property
+    def secure_cookies(self) -> bool:
+        """Return whether the configured browser-facing transport is HTTPS."""
+        return self.transport_mode is TransportMode.HTTPS_PROXY
+
+    @property
+    def browser_scheme(self) -> str:
+        """Return the scheme expected from browsers, independent of proxy headers."""
+        return "https" if self.secure_cookies else "http"
 
     def __post_init__(self) -> None:
         """Valida que los valores de configuración sean correctos."""
+        if not isinstance(self.transport_mode, TransportMode):
+            raise ValueError("transport_mode debe ser 'lan_http' o 'https_proxy'.")
+        if not isinstance(self.trusted_hosts, tuple) or any(
+            not isinstance(host, str)
+            or not host.strip()
+            or host.strip() != host
+            or "*" in host
+            or any(character in host for character in "/:@?#[]")
+            for host in self.trusted_hosts
+        ):
+            raise ValueError("trusted_hosts debe ser una lista de nombres de host exactos.")
+
         if not self.host.strip():
             raise ValueError("El host no puede estar vacío.")
 
@@ -50,9 +81,6 @@ class Config:
             raise ValueError(
                 "El tiempo de inactividad de personal no puede ser mayor al del dueño."
             )
-
-        if not isinstance(self.secure_cookies, bool):
-            raise ValueError("secure_cookies debe ser booleano (true/false).")
 
 
 def load_config(config_path: Path | None = None) -> Config:
@@ -82,7 +110,9 @@ def load_config(config_path: Path | None = None) -> Config:
     raw_idle_staff = _get("idle_timeout_staff_seconds", 180)
     raw_idle_owner = _get("idle_timeout_owner_seconds", 600)
     raw_log_dir = _get("log_dir", "data/logs")
-    raw_secure_cookies = _get("secure_cookies", False)
+    raw_transport_mode = _get("transport_mode", None)
+    raw_legacy_secure_cookies = _get("secure_cookies", None)
+    raw_trusted_hosts = _get("trusted_hosts", ())
 
     try:
         port = int(str(raw_port))
@@ -103,15 +133,41 @@ def load_config(config_path: Path | None = None) -> Config:
             f"El tiempo idle_timeout_owner_seconds '{raw_idle_owner}' debe ser entero."
         ) from exc
 
-    if isinstance(raw_secure_cookies, bool):
-        secure_cookies = raw_secure_cookies
-    elif isinstance(raw_secure_cookies, str) and raw_secure_cookies.strip().lower() in (
-        "true",
-        "false",
-    ):
-        secure_cookies = raw_secure_cookies.strip().lower() == "true"
+    legacy_transport_mode: TransportMode | None = None
+    if raw_legacy_secure_cookies is not None:
+        if isinstance(raw_legacy_secure_cookies, bool):
+            legacy_secure_cookies = raw_legacy_secure_cookies
+        elif isinstance(
+            raw_legacy_secure_cookies, str
+        ) and raw_legacy_secure_cookies.strip().lower() in (
+            "true",
+            "false",
+        ):
+            legacy_secure_cookies = raw_legacy_secure_cookies.strip().lower() == "true"
+        else:
+            raise ValueError("La opción secure_cookies heredada debe ser true o false.")
+        legacy_transport_mode = (
+            TransportMode.HTTPS_PROXY if legacy_secure_cookies else TransportMode.LAN_HTTP
+        )
+
+    if raw_transport_mode is None:
+        transport_mode = legacy_transport_mode or TransportMode.LAN_HTTP
     else:
-        raise ValueError("La opción secure_cookies debe ser true o false.")
+        try:
+            transport_mode = TransportMode(str(raw_transport_mode).strip().lower())
+        except ValueError as exc:
+            raise ValueError("transport_mode debe ser 'lan_http' o 'https_proxy'.") from exc
+        if legacy_transport_mode is not None and legacy_transport_mode is not transport_mode:
+            raise ValueError("transport_mode contradice la opción heredada secure_cookies.")
+
+    if isinstance(raw_trusted_hosts, str):
+        trusted_hosts = tuple(host.strip() for host in raw_trusted_hosts.split(",") if host.strip())
+    elif isinstance(raw_trusted_hosts, (list, tuple)) and all(
+        isinstance(host, str) for host in raw_trusted_hosts
+    ):
+        trusted_hosts = tuple(host.strip() for host in raw_trusted_hosts if host.strip())
+    else:
+        raise ValueError("trusted_hosts debe ser una lista de nombres de host.")
 
     return Config(
         db_path=Path(str(raw_db_path)),
@@ -121,5 +177,6 @@ def load_config(config_path: Path | None = None) -> Config:
         idle_timeout_staff_seconds=idle_staff,
         idle_timeout_owner_seconds=idle_owner,
         log_dir=Path(str(raw_log_dir)),
-        secure_cookies=secure_cookies,
+        transport_mode=transport_mode,
+        trusted_hosts=trusted_hosts,
     )

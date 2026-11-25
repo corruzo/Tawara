@@ -3,9 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ request.state.csrf_token }}">
     <title>{% block title %}TAWAR - Sistema Offline{% endblock %}</title>
     <link rel="stylesheet" href="/static/css/style.css?v=2">
     <script src="/static/vendor/htmx.min.js" defer></script>
+    <script src="/static/js/security.js" defer></script>
     {% block head %}{% endblock %}
 </head>
 <body>
@@ -22,6 +24,7 @@
     </header>
 
     <main class="app-main">
+        <div id="csrf-error" class="alert alert-error" role="alert" aria-live="assertive" hidden></div>
         {% block content %}{% endblock %}
     </main>
 

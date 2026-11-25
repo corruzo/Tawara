@@ -1,14 +1,15 @@
 """Fábrica de la aplicación FastAPI para TAWAR."""
 
 import logging
+import secrets
 import uuid
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request, Response
-from fastapi.responses import RedirectResponse
+from fastapi import Depends, FastAPI, Request, Response
+from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -20,10 +21,15 @@ from tawar.infrastructure.db.connection import connection_scope
 from tawar.infrastructure.db.migrator import Migrator
 from tawar.infrastructure.repositories.user import SqliteUserRepository
 from tawar.interfaces.web.cookies import (
+    CSRF_SEED_COOKIE,
     DEVICE_COOKIE,
+    SESSION_COOKIE,
+    clear_csrf_seed_cookie,
     clear_session_cookie,
+    set_csrf_seed_cookie,
     set_device_cookie,
 )
+from tawar.interfaces.web.csrf import CsrfValidationError, create_csrf_token, require_csrf
 from tawar.interfaces.web.errors import register_error_handlers
 from tawar.interfaces.web.routes.account import router as account_router
 from tawar.interfaces.web.routes.admin_audit import router as admin_audit_router
@@ -31,6 +37,7 @@ from tawar.interfaces.web.routes.admin_users import router as admin_users_router
 from tawar.interfaces.web.routes.auth import router as auth_router
 from tawar.interfaces.web.routes.health import router as health_router
 from tawar.interfaces.web.routes.setup import router as setup_router
+from tawar.interfaces.web.security_headers import apply_security_headers
 
 logger = logging.getLogger(__name__)
 
@@ -61,19 +68,20 @@ def create_app(
         description="Sistema offline para licorerías y expendios de licor",
         version="0.1.0",
         lifespan=lifespan,
+        dependencies=[Depends(require_csrf)],
     )
 
     # Estado global inmutable inyectado
     app.state.config = config
     app.state.clock = app_clock
 
-    # Middleware de Request ID y Cookie de Dispositivo
+    # Middleware de request ID, CSRF, cabeceras y cookie de dispositivo
     @app.middleware("http")
     async def request_id_and_device_middleware(
         request: Request,
         call_next: Callable[[Request], AsyncGenerator[Response, None] | Any],
     ) -> Response:
-        req_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        req_id = uuid.uuid4().hex
         request.state.request_id = req_id
 
         # Cookie de dispositivo persistente (tawar_device)
@@ -83,6 +91,16 @@ def create_app(
             device_id = str(uuid.uuid4())
             new_device_cookie = True
         request.state.device_id = device_id
+        session_token = request.cookies.get(SESSION_COOKIE) or None
+        csrf_seed = request.cookies.get(CSRF_SEED_COOKIE) or None
+        csrf_seed_to_set: str | None = None
+        if session_token is None and csrf_seed is None:
+            csrf_seed = secrets.token_urlsafe(32)
+            csrf_seed_to_set = csrf_seed
+        request.state.csrf_token = create_csrf_token(
+            session_token,
+            csrf_seed,
+        )
 
         # Cada request tiene una conexión exclusiva, cerrada al terminar la respuesta.
         path = request.url.path
@@ -94,7 +112,10 @@ def create_app(
                 if path != "/health" and path != "/setup":
                     user_repo = SqliteUserRepository(conn)
                     if user_repo.count_active_owners() == 0:
-                        response = RedirectResponse(url="/setup", status_code=303)
+                        if request.method.upper() in {"GET", "HEAD"}:
+                            response = RedirectResponse(url="/setup", status_code=303)
+                        else:
+                            response = await call_next(request)  # type: ignore[misc]
                     else:
                         response = await call_next(request)  # type: ignore[misc]
                 else:
@@ -103,6 +124,9 @@ def create_app(
         response.headers["X-Request-ID"] = req_id
         if new_device_cookie:
             set_device_cookie(response, device_id, config)
+        if csrf_seed_to_set is not None:
+            set_csrf_seed_cookie(response, csrf_seed_to_set, config)
+        apply_security_headers(response, request, config)
         return response
 
     # Plantillas y archivos estáticos
@@ -133,7 +157,24 @@ def create_app(
         else:
             response = RedirectResponse(url="/login", status_code=303)
         clear_session_cookie(response, config)
+        clear_csrf_seed_cookie(response, config)
         return response
+
+    @app.exception_handler(CsrfValidationError)
+    async def csrf_error_handler(request: Request, exc: CsrfValidationError) -> Response:
+        message = "Solicitud inválida o vencida. Recargue la página e intente de nuevo."
+        if request.headers.get("HX-Request"):
+            return PlainTextResponse(
+                message,
+                status_code=403,
+                headers={"HX-CSRF-Error": "true"},
+            )
+        return templates.TemplateResponse(
+            request=request,
+            name="error_403.html",
+            context={"title": "Solicitud no válida", "message": message},
+            status_code=403,
+        )
 
     # Registro de routers
     app.include_router(health_router)

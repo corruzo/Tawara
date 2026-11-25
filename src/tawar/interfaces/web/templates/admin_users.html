@@ -17,6 +17,7 @@
         <span class="eyebrow">Nuevo acceso</span>
         <h2>Registrar usuario</h2>
         <form method="POST" action="/admin/users/create" class="form-row">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
             <div class="form-field">
                 <label for="username">Nombre de usuario</label>
                 <input id="username" type="text" name="username" required>
@@ -76,10 +77,12 @@
                         <div class="table-actions">
                             {% if u.locked_until_utc %}
                             <form method="POST" action="/admin/users/{{ u.id }}/unlock">
+                                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
                                 <button type="submit" class="btn btn-blue">Desbloquear</button>
                             </form>
                             {% endif %}
                             <form method="POST" action="/admin/users/{{ u.id }}/toggle-active">
+                                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
                                 <input type="hidden" name="active" value="{{ 'false' if u.active else 'true' }}">
                                 <button type="submit" class="btn">
                                     {{ "Desactivar" if u.active else "Activar" }}

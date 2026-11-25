@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from tawar.application.services.setup import SetupService
-from tawar.interfaces.web.cookies import set_session_cookie
+from tawar.domain.errors import DomainError
+from tawar.interfaces.web.cookies import clear_csrf_seed_cookie, set_session_cookie
 from tawar.interfaces.web.deps import get_setup_service
 
 router = APIRouter()
@@ -56,14 +57,14 @@ def setup_submit(
             device_id=device_id,
             ip=ip,
         )
-    except Exception as exc:
+    except DomainError as exc:
         templates = request.app.state.templates
         return templates.TemplateResponse(
             request=request,
             name="setup.html",
             context={
                 "title": "Configuración Inicial - TAWAR",
-                "error": str(exc),
+                "error": exc.message,
                 "venue_name": venue_name,
                 "owner_username": owner_username,
             },
@@ -83,4 +84,5 @@ def setup_submit(
 
     response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(response, auth_result.raw_token, request.app.state.config)
+    clear_csrf_seed_cookie(response, request.app.state.config)
     return response

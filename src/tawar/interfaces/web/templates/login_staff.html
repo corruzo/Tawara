@@ -31,16 +31,17 @@
             <div id="pin-display" class="pin-display" aria-live="polite"></div>
 
             <form id="pin-form" method="POST" action="/login/staff">
+                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
                 <input type="hidden" name="user_id" id="form-user-id">
                 <input type="hidden" name="pin" id="form-pin">
 
                 <div class="pin-pad">
                     {% for n in range(1, 10) %}
-                    <button type="button" class="btn pin-key" onclick="addPinDigit('{{ n }}')">{{ n }}</button>
+                    <button type="button" class="btn pin-key" data-pin-action="digit" data-pin-digit="{{ n }}">{{ n }}</button>
                     {% endfor %}
-                    <button type="button" class="btn pin-key" onclick="clearPin()">Borrar</button>
-                    <button type="button" class="btn pin-key" onclick="addPinDigit('0')">0</button>
-                    <button type="button" class="btn pin-key" onclick="backspacePin()" aria-label="Borrar último dígito">⌫</button>
+                    <button type="button" class="btn pin-key" data-pin-action="clear">Borrar</button>
+                    <button type="button" class="btn pin-key" data-pin-action="digit" data-pin-digit="0">0</button>
+                    <button type="button" class="btn pin-key" data-pin-action="backspace" aria-label="Borrar último dígito">⌫</button>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-block">Entrar</button>
@@ -61,43 +62,4 @@
         </div>
     </aside>
 </section>
-
-<script>
-let currentPin = "";
-
-document.querySelectorAll(".staff-card").forEach((button) => {
-    button.addEventListener("click", () => {
-        selectStaff(button.dataset.userId, button.dataset.username);
-    });
-});
-
-function selectStaff(id, name) {
-    document.getElementById("form-user-id").value = id;
-    document.getElementById("selected-user-name").innerText = "PIN de " + name;
-    document.getElementById("pin-pad-container").hidden = false;
-    clearPin();
-}
-
-function addPinDigit(digit) {
-    if (currentPin.length < 6) {
-        currentPin += digit;
-        updateDisplay();
-    }
-}
-
-function clearPin() {
-    currentPin = "";
-    updateDisplay();
-}
-
-function backspacePin() {
-    currentPin = currentPin.slice(0, -1);
-    updateDisplay();
-}
-
-function updateDisplay() {
-    document.getElementById("pin-display").innerText = "•".repeat(currentPin.length);
-    document.getElementById("form-pin").value = currentPin;
-}
-</script>
 {% endblock %}

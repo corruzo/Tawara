@@ -1,7 +1,8 @@
 # Autenticación, sesiones y autorización
 
-Este documento describe el comportamiento comprobado en el código de la Fase 1.2.
-Lo propuesto o pendiente se identifica expresamente; no implica que exista ya.
+Este documento describe autenticación/sesiones de la Fase 1.2 y las decisiones web
+de CSRF/transporte que las complementan desde la Fase 1.3. Lo propuesto o pendiente
+se identifica expresamente; no implica que exista ya.
 
 ## Estado
 
@@ -10,11 +11,11 @@ Lo propuesto o pendiente se identifica expresamente; no implica que exista ya.
 | Login de owner y personal | Implementado | Servicio común de autenticación y rutas HTTP locales |
 | Rate limiting | Implementado | Contadores persistentes en SQLite, comprobados dentro de `BEGIN IMMEDIATE` |
 | Sesiones por dispositivo | Implementado | Token aleatorio, hash persistido, revocación y expiración |
-| Cookies HTTP/HTTPS | Implementado | `TAWAR_SECURE_COOKIES`, validado al cargar configuración |
+| Cookies HTTP/HTTPS | Implementado | `TAWAR_TRANSPORT_MODE` selecciona HTTP LAN o proxy HTTPS; la opción heredada se valida |
 | Autorización | Implementado para permisos existentes | Matriz central en `ROLE_PERMISSIONS`; los servicios y rutas aplican permisos |
 | Auditoría de autenticación y administración | Implementado | Eventos persistidos en el log append-only existente |
-| Protección CSRF mediante token u origen confiable | Pendiente | `SameSite=Strict` en la cookie de sesión no sustituye una defensa CSRF completa |
-| Terminación TLS y configuración del firewall | Pendiente | `Secure` marca cookies; no instala ni configura TLS |
+| Protección CSRF | Implementado | Token HMAC vinculado a sesión o semilla preautenticación; cubre métodos inseguros y comprueba origen/host |
+| Terminación TLS y configuración del firewall | Pendiente del operador | Tawara no instala ni configura TLS ni reglas de red |
 | Limpieza/retención de intentos de login | Pendiente | La tabla de intentos aún no tiene política de retención |
 
 ## Autenticación y rate limiting
@@ -66,35 +67,43 @@ Lo propuesto o pendiente se identifica expresamente; no implica que exista ya.
 
 ## Cookies y transporte
 
-Configurar `secure_cookies` en `config.toml` o `TAWAR_SECURE_COOKIES`:
+Configurar `transport_mode` en `config.toml` o `TAWAR_TRANSPORT_MODE`.
+Los nombres locales no estándar se agregan en `trusted_hosts` o
+`TAWAR_TRUSTED_HOSTS`:
 
 ```toml
 # HTTP local en una LAN confiable
-secure_cookies = false
+transport_mode = "lan_http"
+trusted_hosts = ["tawara.local"]
 
 # La instalación sirve la aplicación mediante HTTPS
-# secure_cookies = true
+# transport_mode = "https_proxy"
 ```
 
-La opción se valida al iniciar/cargar configuración como booleano explícito
-`true`/`false`. Para una instalación HTTPS se debe establecer `true`; la aplicación
-no puede inferir de forma segura una terminación TLS externa ni configura TLS por sí
-sola.
+La aplicación permite `localhost` y hosts IP privados, loopback o link-local; otros
+nombres deben enumerarse exactamente, sin comodines. Para HTTPS se debe declarar
+`https_proxy`; la aplicación no puede inferir de forma segura una terminación TLS
+externa ni configura TLS por sí sola. La opción heredada `secure_cookies` se acepta
+por compatibilidad, pero una contradicción con `transport_mode` impide el arranque.
 
 | Cookie | HttpOnly | SameSite | Secure | Path | Duración |
 |---|---:|---|---|---|---:|
-| `tawar_session` | Sí | Strict | Según `secure_cookies` | `/` | 12 horas |
-| `tawar_device` | Sí | Lax | Según `secure_cookies` | `/` | 365 días |
+| `tawar_session` | Sí | Strict | En `https_proxy` | `/` | 12 horas |
+| `tawar_device` | Sí | Lax | En `https_proxy` | `/` | 365 días |
+| `tawar_csrf_seed` | Sí | Strict | Según `transport_mode` | `/` | 1 hora |
 
 La cookie de sesión se limpia ante logout y cuando una sesión deja de ser válida.
 Las respuestas de emisión/eliminación de sesión llevan `Cache-Control: no-store`.
 En HTTP, `Secure` se omite para permitir login desde clientes LAN; por ello HTTP solo
 debe usarse en una red confiable. En HTTPS, no omitir `secure_cookies=true`.
 
-**Riesgo pendiente:** no se implementa todavía un token CSRF ni una validación de
-`Origin` contra una lista confiable. `SameSite=Strict` reduce solicitudes cross-site
-habituales, pero no es una defensa completa, especialmente frente a escenarios
-same-site o configuraciones de red/origen no confiables.
+La cookie `tawar_csrf_seed` contiene una semilla aleatoria previa a la autenticación;
+el valor del token CSRF se deriva con HMAC y no se guarda en la base ni en logs. Tras
+login el token se deriva de la nueva sesión, por lo que rota automáticamente. Los
+formularios tradicionales envían un campo oculto; HTMX/AJAX puede enviar
+`X-CSRF-Token`. La ausencia de Origin/Referer no omite la comprobación del token ni
+la política de Host. `SameSite` se mantiene como defensa en profundidad, no como
+único control CSRF.
 
 ## Matriz de permisos vigente
 
@@ -126,14 +135,14 @@ del token permanece en la tabla de sesiones, no en el log de auditoría.
 
 ## Riesgos y trabajo propuesto
 
-1. Implementar una defensa CSRF adecuada al modo de acceso LAN y a HTTPS, con
-   validación para formularios y pruebas de solicitudes cross-origin.
-2. Desplegar TLS y definir hosts/proxies confiables, firewall y exposición LAN antes
-   de uso con credenciales reales; `Secure` en una cookie no cifra el tráfico.
-3. Definir retención/pruning para `login_attempt` sin degradar auditoría ni límites.
-4. Probar restauración de backup y recuperación de sesión/DB en instalaciones reales.
-5. Medir carga LAN y ajustar las cuotas con pruebas; no se afirma un máximo de
+1. Desplegar TLS y firewall en cada instalación que transporte credenciales reales;
+   `Secure` en una cookie no cifra el tráfico y el modo proxy no configura TLS.
+2. Definir retención/pruning para `login_attempt` sin degradar auditoría ni límites.
+3. Probar restauración de backup y recuperación de sesión/DB en instalaciones reales.
+4. Medir carga LAN y ajustar las cuotas con pruebas; no se afirma un máximo de
    usuarios concurrentes soportados.
+5. Reemplazar el placeholder HTMX antes de declarar funcionales las interacciones
+   `hx-*`; el JavaScript de seguridad adjunta el token, pero no instala HTMX.
 
 ## Validación de Fase 1.2
 
@@ -147,5 +156,13 @@ Validación local en Windows con Python 3.12.10:
 - mypy estricto: **OK**.
 
 Estos resultados validan el código probado, pero no cierran los riesgos pendientes
-de CSRF, TLS/firewall, backup/restore o carga LAN, y no equivalen a certificación de
+de TLS/firewall, backup/restore o carga LAN, y no equivalen a certificación de
 despliegue comercial.
+
+## Controles web de Fase 1.3
+
+La estrategia y sus límites están documentados en [WEB_SECURITY.md](./WEB_SECURITY.md).
+La validación de Fase 1.3 ejecutó la suite completa (**72 passed**), Ruff check,
+Ruff format check y mypy estricto en Python 3.12.10. La capa CSRF protege también
+las rutas de autenticación; TLS/firewall siguen siendo decisiones operativas del
+comercio.
