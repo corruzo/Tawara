@@ -7,12 +7,14 @@ from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from tawar.application.services.auth import AuthService
+from tawar.application.services.user_admin import UserService
 from tawar.domain.auth import Permission, User
 from tawar.domain.errors import AuthenticationError, ValidationError
 from tawar.infrastructure.db.migrator import Migrator
 from tawar.interfaces.web.cookies import clear_csrf_seed_cookie, clear_session_cookie
 from tawar.interfaces.web.deps import (
     get_auth_service,
+    get_user_service,
     get_current_user,
     get_db_connection,
 )
@@ -50,6 +52,32 @@ def home_dashboard(
             "permission_manage_users": Permission.MANAGE_USERS,
             "permission_view_audit": Permission.VIEW_AUDIT,
         },
+    )
+
+
+@router.get("/account/profile", response_class=HTMLResponse)
+def profile_page(
+    request: Request,
+    user: User = Depends(get_current_user),
+) -> Any:
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="profile.html",
+        context={"user": user},
+    )
+
+
+@router.post("/account/profile")
+def profile_submit(
+    request: Request,
+    display_name: str = Form(...),
+    user: User = Depends(get_current_user),
+    user_svc: UserService = Depends(get_user_service),
+) -> Any:
+    user_svc.update_display_name(user, user.id, display_name)
+    return RedirectResponse(
+        url="/account/profile?toast=profile-saved",
+        status_code=status.HTTP_303_SEE_OTHER,
     )
 
 
@@ -92,7 +120,7 @@ def change_secret_submit(
         )
 
     # Reautenticar o redirigir con mensaje de éxito
-    response = RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/login?toast=secret-updated", status_code=status.HTTP_303_SEE_OTHER)
     clear_session_cookie(response, request.app.state.config)
     clear_csrf_seed_cookie(response, request.app.state.config)
     return response
