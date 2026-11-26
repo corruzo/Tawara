@@ -800,3 +800,33 @@ h2 { font-size: clamp(19px, 2vw, 25px); font-weight: 700; }
     .sidebar-link.active { box-shadow: inset 0 -3px var(--orange-600); }
     .sidebar-link:hover .sidebar-icon, .sidebar-link.active .sidebar-icon { color: var(--orange-600); }
 }
+
+/* Sidebar expandible estilo portal corporativo */
+:root{--navy-950:#172f84;--navy-900:#20388f;--navy-800:#2b469d;--navy-700:#3858b4;--navy-100:#e9edfb;--orange-600:#f36b16;--orange-100:#fff0e4;--bg:#f5f2ed;--surface:#fff;--surface-soft:#faf8f5;--text:#18294b;--muted:#73819a;--line:#e7e1d8}
+body{background:var(--bg);color:var(--text)}
+.app-header{background:#fff;color:var(--navy-950);border-bottom:1px solid var(--line)}
+.app-shell{min-height:100dvh;background:var(--bg)}
+.app-sidebar{position:sticky;top:0;height:100dvh;width:78px;flex:0 0 78px;overflow:hidden;padding:22px 11px 16px;background:#fff;color:var(--text);border-right:1px solid var(--line);transition:width .24s ease,flex-basis .24s ease,box-shadow .24s ease}
+.app-sidebar:hover,.app-sidebar:focus-within{width:258px;flex-basis:258px;box-shadow:12px 0 28px rgba(23,47,132,.07)}
+.sidebar-brand{height:58px;min-width:230px;display:flex;align-items:center;gap:12px;padding:0 9px 18px;margin:0 0 22px;border-bottom:1px solid var(--line);color:var(--navy-950);text-decoration:none}
+.sidebar-brand-symbol{width:40px;height:40px;flex:0 0 40px}
+.sidebar-brand-copy,.sidebar-user-copy{opacity:0;transition:opacity .15s ease}
+.app-sidebar:hover .sidebar-brand-copy,.app-sidebar:focus-within .sidebar-brand-copy,.app-sidebar:hover .sidebar-user-copy,.app-sidebar:focus-within .sidebar-user-copy{opacity:1}
+.sidebar-brand-copy strong{font-size:17px;letter-spacing:.14em}.sidebar-brand-copy small{display:block;font-size:9px;letter-spacing:.13em;color:var(--muted);font-weight:750}
+.sidebar-user{height:64px;min-width:230px;display:flex;align-items:center;gap:11px;padding:8px 7px;margin:0 0 24px;border:0;border-radius:13px}
+.sidebar-user-mark{width:42px;height:42px;flex:0 0 42px;border-radius:50%;background:var(--navy-950);color:#fff;font-size:14px}
+.sidebar-user-copy{display:flex;flex-direction:column;min-width:0}.sidebar-user-copy strong{max-width:165px;color:var(--text);font-size:13px}.sidebar-user-copy>span{color:var(--muted);font-size:11px}
+.sidebar-nav{gap:7px}.sidebar-section-label{opacity:0;white-space:nowrap}.app-sidebar:hover .sidebar-section-label,.app-sidebar:focus-within .sidebar-section-label{opacity:1}
+.sidebar-link{height:50px;min-height:50px;gap:15px;padding:10px 13px;border-radius:12px;color:var(--text);font-weight:650;white-space:nowrap}
+.sidebar-icon{width:22px;height:22px;flex:0 0 22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:var(--navy-950)}
+.sidebar-label{opacity:0;transition:opacity .15s ease}.app-sidebar:hover .sidebar-label,.app-sidebar:focus-within .sidebar-label{opacity:1}
+.sidebar-link:hover,.sidebar-link.active{background:#f4f1ec;color:var(--navy-950)}.sidebar-link.active{box-shadow:inset 3px 0 var(--orange-600)}
+.sidebar-link:hover .sidebar-icon,.sidebar-link.active .sidebar-icon{color:var(--orange-600)}
+.sidebar-footer{min-width:220px;border-top:1px solid var(--line);color:var(--muted)}
+.sidebar-status-dot{background:#28a36a}
+.app-main--authenticated{padding:clamp(26px,3.5vw,50px)}
+h1,h2,h3{color:var(--navy-950)}
+.btn-primary{border-color:var(--orange-600);background:var(--orange-600);color:#fff}.btn-primary:hover{background:#d85a0d}
+.feature-icon,.dashboard-user-mark{background:var(--orange-100);color:var(--orange-600)}
+.role-chip{background:var(--orange-100);color:#b84d08}
+@media(max-width:720px){.app-shell{flex-direction:column}.app-sidebar{position:sticky;top:0;width:100%;height:auto;min-height:62px;flex:0 0 auto;display:flex;flex-direction:row;align-items:center;overflow-x:auto;padding:7px 10px}.app-sidebar:hover,.app-sidebar:focus-within{width:100%;flex-basis:auto}.sidebar-brand{width:48px;min-width:48px;height:46px;margin:0 8px 0 0;padding:0;border:0}.sidebar-brand-copy,.sidebar-user-copy,.sidebar-section-label,.sidebar-label,.sidebar-footer{display:none!important}.sidebar-user{width:44px;min-width:44px;height:46px;margin:0 8px 0 0;padding:0}.sidebar-nav{flex:1 0 auto;flex-direction:row;gap:4px}.sidebar-link{width:46px;min-width:46px;height:44px;min-height:44px;justify-content:center;padding:8px}.sidebar-logout-form{margin:0}.app-main--authenticated{padding:22px 16px}}
