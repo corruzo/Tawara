@@ -100,6 +100,30 @@ class UserService:
                 {"target_user_id": target.id},
             )
 
+    def update_user_profile(
+        self, actor: User, target_user_id: int, display_name: str, new_role: Role
+    ) -> None:
+        """Actualiza nombre y rol del usuario en una única transacción."""
+        if not actor.has_permission(Permission.MANAGE_USERS):
+            raise AuthorizationError("Permiso insuficiente para editar usuarios.")
+        clean_name = " ".join(display_name.split())
+        if not clean_name or len(clean_name) > 120:
+            raise ValidationError("Indique nombre y apellido (máximo 120 caracteres).")
+        with self._uow.transaction(immediate=True):
+            target = self._user_repo.get_by_id(target_user_id)
+            if target is None:
+                raise NotFoundError("Usuario no encontrado.")
+            if target.role == Role.OWNER and new_role != Role.OWNER and target.active:
+                if self._user_repo.count_active_owners() <= 1:
+                    raise ConflictError("No se puede degradar al único dueño activo del sistema.")
+            self._user_repo.update_display_name(target.id, clean_name)
+            self._user_repo.update_role(target.id, new_role)
+            self._audit.record(
+                "user_profile_updated",
+                actor.id,
+                {"target_user_id": target.id, "new_role": new_role.value},
+            )
+
     def update_user_role(self, actor: User, target_user_id: int, new_role: Role) -> None:
         if not actor.has_permission(Permission.MANAGE_USERS):
             raise AuthorizationError("Permiso insuficiente para cambiar roles.")
