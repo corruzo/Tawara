@@ -36,7 +36,7 @@ def setup_submit(
     request: Request,
     venue_name: str = Form(...),
     owner_username: str = Form(...),
-    owner_display_name: str = Form(...),
+    owner_display_name: str = Form(""),
     password: str = Form(...),
     password_confirm: str = Form(...),
     setup_svc: SetupService = Depends(get_setup_service),
