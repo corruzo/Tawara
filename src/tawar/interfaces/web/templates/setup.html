@@ -21,7 +21,7 @@
             </div>
 
             <div class="form-field">
-                <label for="owner-username">Usuario dueño (Owner)</label>
+                <label for="owner-display-name">Nombre y apellido del propietario</label><input id="owner-display-name" type="text" name="owner_display_name" value="{{ owner_display_name|default('') }}" required maxlength="120" autocomplete="name" placeholder="Ej. María González"><label for="owner-username">Usuario dueño (Owner)</label>
                 <input id="owner-username" type="text" name="owner_username" value="{{ owner_username|default('') }}" required autocomplete="username">
             </div>
 
