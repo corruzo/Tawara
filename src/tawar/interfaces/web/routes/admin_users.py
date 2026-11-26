@@ -34,6 +34,7 @@ def list_users(
 def create_user(
     request: Request,
     username: str = Form(...),
+    display_name: str = Form(...),
     role: str = Form(...),
     secret: str = Form(...),
     actor: User = Depends(require_permission(Permission.MANAGE_USERS)),
@@ -43,6 +44,7 @@ def create_user(
     user_svc.create_user(
         actor=actor,
         username=username,
+        display_name=display_name,
         role=target_role,
         secret=secret,
     )
