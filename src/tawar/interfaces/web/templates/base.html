@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ request.state.csrf_token }}">
     <title>{% block title %}TAWAR - Sistema Offline{% endblock %}</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=2">
+    <link rel="stylesheet" href="/static/css/style.css?v=3">
     <script src="/static/vendor/htmx.min.js" defer></script>
     <script src="/static/js/security.js" defer></script>
     {% block head %}{% endblock %}
 </head>
 <body>
+    {% set nav_user = request.state.current_user|default(none) %}
     <header class="app-header">
         <a class="brand-lockup" href="/" aria-label="TAWAR, inicio">
             <span class="brand-mark" aria-hidden="true">t.</span>
@@ -22,10 +23,58 @@
         </div>
     </header>
 
-    <main class="app-main">
+    {% if nav_user %}<div class="app-shell">
+        <aside class="app-sidebar">
+            <div class="sidebar-user">
+                <span class="sidebar-user-mark" aria-hidden="true">{{ nav_user.username[0]|upper }}</span>
+                <span class="sidebar-user-copy">
+                    <strong>{{ nav_user.username }}</strong>
+                    <span>{{ "Propietario" if nav_user.role.value == "owner" else ("Supervisor" if nav_user.role.value == "supervisor" else "Cajero") }}</span>
+                </span>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Navegación principal">
+                <span class="sidebar-section-label">Espacio de trabajo</span>
+                <a href="/" class="sidebar-link{% if request.url.path == '/' %} active{% endif %}"
+                   {% if request.url.path == '/' %}aria-current="page"{% endif %}>
+                    <span class="sidebar-icon" aria-hidden="true">⌂</span><span class="sidebar-label">Inicio</span>
+                </a>
+                {% if nav_user.has_permission(Permission.MANAGE_USERS) %}
+                <a href="/admin/users" class="sidebar-link{% if request.url.path.startswith('/admin/users') %} active{% endif %}"
+                   {% if request.url.path.startswith('/admin/users') %}aria-current="page"{% endif %}>
+                    <span class="sidebar-icon" aria-hidden="true">◎</span><span class="sidebar-label">Personal</span>
+                </a>
+                {% endif %}
+                {% if nav_user.has_permission(Permission.VIEW_AUDIT) %}
+                <a href="/admin/audit" class="sidebar-link{% if request.url.path.startswith('/admin/audit') %} active{% endif %}"
+                   {% if request.url.path.startswith('/admin/audit') %}aria-current="page"{% endif %}>
+                    <span class="sidebar-icon" aria-hidden="true">≡</span><span class="sidebar-label">Auditoría</span>
+                </a>
+                {% endif %}
+                <a href="/account/secret" class="sidebar-link{% if request.url.path.startswith('/account/') %} active{% endif %}"
+                   {% if request.url.path.startswith('/account/') %}aria-current="page"{% endif %}>
+                    <span class="sidebar-icon" aria-hidden="true">◇</span><span class="sidebar-label">Mi cuenta</span>
+                </a>
+                <form method="POST" action="/logout" class="sidebar-logout-form">
+                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                    <button type="submit" class="sidebar-link sidebar-logout">
+                        <span class="sidebar-icon" aria-hidden="true">↪</span><span class="sidebar-label">Cerrar sesión</span>
+                    </button>
+                </form>
+            </nav>
+
+            <div class="sidebar-footer">
+                <span class="sidebar-status-dot" aria-hidden="true"></span>
+                <span>Operación local</span>
+            </div>
+        </aside>
+    {% endif %}
+
+    <main class="app-main{% if nav_user %} app-main--authenticated{% endif %}">
         <div id="csrf-error" class="alert alert-error" role="alert" aria-live="assertive" hidden></div>
         {% block content %}{% endblock %}
     </main>
+    {% if nav_user %}</div>{% endif %}
 
     <footer class="app-footer">
         TAWAR &bull; Sistema local &bull; Modo autónomo

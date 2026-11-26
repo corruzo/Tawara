@@ -78,6 +78,12 @@ def test_csrf_rejects_missing_invalid_and_foreign_origins_without_side_effects(
         data=login_data,
         follow_redirects=False,
     )
+    null_origin_and_token = client.post(
+        "/login/owner",
+        data=login_data,
+        headers={"Origin": "null"},
+        follow_redirects=False,
+    )
 
     for response in (
         missing,
@@ -86,6 +92,7 @@ def test_csrf_rejects_missing_invalid_and_foreign_origins_without_side_effects(
         untrusted_host,
         malformed_origin,
         missing_origin_and_token,
+        null_origin_and_token,
     ):
         assert response.status_code == 403
         assert "Solicitud inválida" in response.text
@@ -100,6 +107,26 @@ def test_csrf_rejects_missing_invalid_and_foreign_origins_without_side_effects(
         follow_redirects=False,
     )
     assert accepted_without_origin.status_code == 303
+
+    refreshed_token = csrf_token_for(client)
+    accepted_null_origin = client.post(
+        "/login/owner",
+        data={**login_data, "csrf_token": refreshed_token},
+        headers={"Origin": "null"},
+        follow_redirects=False,
+    )
+    assert accepted_null_origin.status_code == 303
+
+    rejected_null_foreign_referer = client.post(
+        "/login/owner",
+        data={**login_data, "csrf_token": csrf_token_for(client)},
+        headers={
+            "Origin": "null",
+            "Referer": "http://attacker.invalid/login",
+        },
+        follow_redirects=False,
+    )
+    assert rejected_null_foreign_referer.status_code == 403
 
 
 def test_empty_session_cookie_can_bootstrap_pre_auth_csrf(

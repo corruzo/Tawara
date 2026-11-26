@@ -113,6 +113,10 @@ def test_dashboard_permission_navigation_and_server_status(
     assert owner_page.status_code == 200
     assert "Gestión de personal" in owner_page.text
     assert "Libro de auditoría" in owner_page.text
+    assert 'class="app-sidebar"' in owner_page.text
+    assert 'href="/admin/users" class="sidebar-link' in owner_page.text
+    assert 'href="/admin/audit" class="sidebar-link' in owner_page.text
+    assert 'action="/logout" class="sidebar-logout-form"' in owner_page.text
     assert "Servidor operativo" in owner_page.text
     assert "Cerrar sesión" in owner_page.text
 
@@ -128,8 +132,10 @@ def test_dashboard_permission_navigation_and_server_status(
     client.cookies.set("tawar_session", cashier_login.cookies["tawar_session"])
     cashier_page = client.get("/")
     assert cashier_page.status_code == 200
+    assert 'class="app-sidebar"' in cashier_page.text
     assert "Gestión de personal" not in cashier_page.text
     assert "Libro de auditoría" not in cashier_page.text
+    assert 'href="/account/secret" class="sidebar-link' in cashier_page.text
 
 
 def test_lockout_after_five_failed_attempts(

@@ -54,9 +54,9 @@ def origin_is_trusted(request: Request, config: Config) -> bool:
 
     origin = request.headers.get("origin")
     referer = request.headers.get("referer")
-    source = origin if origin is not None else referer
+    source = referer if origin == "null" else origin if origin is not None else referer
     if source is None:
-        return True
+        return origin in {None, "null"}
 
     try:
         parsed = urlsplit(source)

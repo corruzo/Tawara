@@ -3,19 +3,7 @@
 {% block title %}Panel Principal - TAWAR{% endblock %}
 
 {% block content %}
-<section class="dashboard-shell">
-    <nav class="dashboard-nav" aria-label="Navegación principal">
-        <a href="/" class="dashboard-nav-link active" aria-current="page"><span aria-hidden="true">⌂</span> Inicio</a>
-        {% if user.has_permission(permission_manage_users) %}
-        <a href="/admin/users" class="dashboard-nav-link"><span aria-hidden="true">◎</span> Personal</a>
-        {% endif %}
-        {% if user.has_permission(permission_view_audit) %}
-        <a href="/admin/audit" class="dashboard-nav-link"><span aria-hidden="true">≡</span> Auditoría</a>
-        {% endif %}
-        <a href="/account/secret" class="dashboard-nav-link"><span aria-hidden="true">◇</span> Mi cuenta</a>
-    </nav>
-
-    <div class="dashboard-main">
+<section class="dashboard-content">
     <div class="dashboard-header">
         <div class="dashboard-user">
             <span class="dashboard-user-mark" aria-hidden="true">{{ user.username[0]|upper }}</span>
@@ -25,10 +13,6 @@
                 <span class="role-chip">{{ "Propietario" if user.role.value == "owner" else ("Supervisor" if user.role.value == "supervisor" else "Cajero") }}</span>
             </div>
         </div>
-        <form method="POST" action="/logout">
-            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-            <button type="submit" class="btn btn-dark">Cerrar sesión</button>
-        </form>
     </div>
 
     <div class="dashboard-status">
@@ -60,7 +44,6 @@
             <span class="feature-copy"><h2>Mi cuenta</h2><p>Cambiar PIN o contraseña.</p></span>
             <span class="feature-action" aria-hidden="true">→</span>
         </a>
-    </div>
     </div>
 </section>
 {% endblock %}

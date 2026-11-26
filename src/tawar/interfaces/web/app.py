@@ -15,6 +15,7 @@ from fastapi.templating import Jinja2Templates
 
 from tawar.application.ports import ClockPort
 from tawar.config import Config
+from tawar.domain.auth import Permission
 from tawar.domain.errors import AuthenticationError
 from tawar.infrastructure.clock import SystemClock
 from tawar.infrastructure.db.connection import connection_scope
@@ -142,6 +143,7 @@ def create_app(
     static_dir = web_dir / "static"
 
     templates = Jinja2Templates(directory=str(templates_dir))
+    templates.env.globals["Permission"] = Permission
     app.state.templates = templates
 
     if static_dir.exists():
