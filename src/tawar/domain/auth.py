@@ -6,47 +6,30 @@ from enum import StrEnum
 
 
 class Role(StrEnum):
-    """Roles válidos en el sistema TAWAR."""
-
     CASHIER = "cashier"
     SUPERVISOR = "supervisor"
     OWNER = "owner"
 
 
 class Permission(StrEnum):
-    """Permisos granulares del sistema.
-
-    Las rutas y servicios exigen permisos, nunca comparan nombres de rol.
-    """
-
     MANAGE_USERS = "manage_users"
     VIEW_AUDIT = "view_audit"
     UNLOCK_USER = "unlock_user"
 
 
-# Mapeo único de Rol -> Permisos
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.CASHIER: frozenset(),
     Role.SUPERVISOR: frozenset(),
-    Role.OWNER: frozenset(
-        {
-            Permission.MANAGE_USERS,
-            Permission.VIEW_AUDIT,
-            Permission.UNLOCK_USER,
-        }
-    ),
+    Role.OWNER: frozenset({Permission.MANAGE_USERS, Permission.VIEW_AUDIT, Permission.UNLOCK_USER}),
 }
 
 
 def get_role_permissions(role: Role) -> set[Permission]:
-    """Retorna el conjunto inmutable de permisos asociados al rol."""
     return set(ROLE_PERMISSIONS.get(role, frozenset()))
 
 
 @dataclass(frozen=True)
 class User:
-    """Entidad de usuario del sistema."""
-
     id: int
     username: str
     role: Role
@@ -55,6 +38,7 @@ class User:
     failed_count: int
     locked_until_utc: datetime | None
     created_at_utc: datetime
+    display_name: str = ""
 
     @property
     def permissions(self) -> set[Permission]:
@@ -66,8 +50,6 @@ class User:
 
 @dataclass(frozen=True)
 class Session:
-    """Entidad de sesión persistida."""
-
     token_hash: str
     user_id: int
     device_id: str
@@ -79,8 +61,6 @@ class Session:
 
 @dataclass(frozen=True)
 class LoginFailureCounts:
-    """Fallos recientes agrupados por identidad, dispositivo y dirección de origen."""
-
     account: int
     device: int
     ip: int
