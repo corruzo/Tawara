@@ -29,6 +29,7 @@ class SqliteUserRepository(UserRepositoryPort):
             failed_count=int(row["failed_count"]),
             locked_until_utc=locked_until,
             created_at_utc=created_at,
+            display_name=str(row['display_name']),
         )
 
     def count_active_owners(self) -> int:
@@ -76,18 +77,18 @@ class SqliteUserRepository(UserRepositoryPort):
         cursor.close()
         return [self._row_to_user(r) for r in rows]
 
-    def create(self, username: str, role: Role, secret_hash: str) -> User:
+    def create(self, username: str, role: Role, secret_hash: str, display_name: str = '') -> User:
         now_iso = datetime.now(UTC).isoformat()
         cursor = self._conn.cursor()
         cursor.execute(
             """
             INSERT INTO user (
-                username, role, secret_hash,
+                username, display_name, role, secret_hash,
                 active, failed_count, locked_until_utc, created_at_utc
             )
-            VALUES (?, ?, ?, 1, 0, NULL, ?)
+            VALUES (?, ?, ?, ?, 1, 0, NULL, ?)
             """,
-            (username.strip(), role.value, secret_hash, now_iso),
+            (username.strip(), display_name.strip() or username.strip(), role.value, secret_hash, now_iso),
         )
         new_id = cursor.lastrowid
         cursor.close()
