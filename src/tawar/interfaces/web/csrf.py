@@ -33,7 +33,7 @@ def _request_form_token(form: FormData) -> str | None:
     return token if isinstance(token, str) else None
 
 
-def _origin_is_trusted(request: Request, config: Config) -> bool:
+def origin_is_trusted(request: Request, config: Config) -> bool:
     request_host = request.headers.get("host", "")
     try:
         parsed_host = urlsplit(f"//{request_host}")
@@ -96,7 +96,7 @@ async def require_csrf(request: Request) -> None:
 
     config: Config = request.app.state.config
     expected = getattr(request.state, "csrf_token", "")
-    if not expected or not _origin_is_trusted(request, config):
+    if not expected or not origin_is_trusted(request, config):
         raise CsrfValidationError
 
     header_token = request.headers.get(CSRF_HEADER)

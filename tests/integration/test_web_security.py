@@ -1,5 +1,6 @@
 """CSRF, XSS, transport mode, headers, and safe error-page regressions."""
 
+import re
 import sqlite3
 from dataclasses import replace
 
@@ -111,6 +112,54 @@ def test_empty_session_cookie_can_bootstrap_pre_auth_csrf(
         response = pre_auth_client.get("/setup")
         assert response.status_code == 200
         assert pre_auth_client.cookies.get("tawar_csrf_seed")
+
+
+def test_stale_login_csrf_refreshes_form_without_authenticating(
+    client: TestClient,
+    db_connection: sqlite3.Connection,
+) -> None:
+    _create_owner(db_connection)
+    foreign_origin = client.post(
+        "/login",
+        data={"username": "owner", "secret": "strongOwnerPassword!"},
+        headers={"Origin": "http://attacker.invalid"},
+        follow_redirects=False,
+    )
+    assert foreign_origin.status_code == 403
+    assert "La página de acceso expiró" not in foreign_origin.text
+
+    response = client.post(
+        "/login",
+        data={
+            "username": "owner",
+            "secret": "strongOwnerPassword!",
+            "csrf_token": "0" * 64,
+        },
+        headers={"Origin": _origin(client)},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 403
+    assert "La página de acceso expiró" in response.text
+    assert client.cookies.get("tawar_csrf_seed")
+    assert db_connection.execute("SELECT COUNT(*) FROM session").fetchone()[0] == 0
+    assert db_connection.execute("SELECT COUNT(*) FROM login_attempt").fetchone()[0] == 0
+
+    match = re.search(r'<meta name="csrf-token" content="([a-f0-9]{64})"', response.text)
+    assert match is not None
+    retry = client.post(
+        "/login",
+        data={
+            "username": "owner",
+            "secret": "strongOwnerPassword!",
+            "csrf_token": match.group(1),
+        },
+        headers={"Origin": _origin(client)},
+        follow_redirects=False,
+    )
+
+    assert retry.status_code == 303
+    assert "tawar_session" in retry.cookies
 
 
 def test_csrf_tokens_rotate_at_login_and_are_bound_to_the_session(

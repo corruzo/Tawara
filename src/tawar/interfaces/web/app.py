@@ -30,7 +30,12 @@ from tawar.interfaces.web.cookies import (
     set_csrf_seed_cookie,
     set_device_cookie,
 )
-from tawar.interfaces.web.csrf import CsrfValidationError, create_csrf_token, require_csrf
+from tawar.interfaces.web.csrf import (
+    CsrfValidationError,
+    create_csrf_token,
+    origin_is_trusted,
+    require_csrf,
+)
 from tawar.interfaces.web.errors import register_error_handlers
 from tawar.interfaces.web.routes.account import router as account_router
 from tawar.interfaces.web.routes.admin_audit import router as admin_audit_router
@@ -96,19 +101,16 @@ def create_app(
             device_id = str(uuid.uuid4())
             new_device_cookie = True
         request.state.device_id = device_id
+        path = request.url.path
         session_token = request.cookies.get(SESSION_COOKIE) or None
         csrf_seed = request.cookies.get(CSRF_SEED_COOKIE) or None
         csrf_seed_to_set: str | None = None
         if session_token is None and csrf_seed is None:
             csrf_seed = secrets.token_urlsafe(32)
             csrf_seed_to_set = csrf_seed
-        request.state.csrf_token = create_csrf_token(
-            session_token,
-            csrf_seed,
-        )
+        request.state.csrf_token = create_csrf_token(session_token, csrf_seed)
 
         # Cada request tiene una conexión exclusiva, cerrada al terminar la respuesta.
-        path = request.url.path
         if path.startswith("/static"):
             response: Response = await call_next(request)  # type: ignore[misc]
         else:
@@ -167,6 +169,18 @@ def create_app(
 
     @app.exception_handler(CsrfValidationError)
     async def csrf_error_handler(request: Request, exc: CsrfValidationError) -> Response:
+        if request.method.upper() == "POST" and request.url.path == "/login":
+            if origin_is_trusted(request, config):
+                response = templates.TemplateResponse(
+                    request=request,
+                    name="login_staff.html",
+                    context={
+                        "error": "La página de acceso expiró. Vuelve a ingresar tus credenciales."
+                    },
+                    status_code=403,
+                )
+                return response
+
         message = "Solicitud inválida o vencida. Recargue la página e intente de nuevo."
         if request.headers.get("HX-Request"):
             return PlainTextResponse(
