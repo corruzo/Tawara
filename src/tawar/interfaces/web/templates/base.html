@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ request.state.csrf_token }}">
     <title>{% block title %}TAWAR - Sistema Offline{% endblock %}</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=4">
+    <link rel="stylesheet" href="/static/css/style.css?v=5">
     <script src="/static/vendor/htmx.min.js" defer></script>
     <script src="/static/js/security.js" defer></script>
     {% block head %}{% endblock %}
@@ -24,11 +24,14 @@
     </header>
 
     {% if nav_user %}<div class="app-shell">
-        <aside class="app-sidebar">
+        <aside class="app-sidebar" aria-label="Menú principal">
+            <a class="sidebar-brand" href="/" aria-label="TAWAR, inicio"><svg class="sidebar-brand-symbol" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 12h32M24 12v26" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="m24 29 10 9" fill="none" stroke="#F36B16" stroke-width="5" stroke-linecap="round"/></svg><span class="sidebar-brand-copy"><strong>TAWAR</strong><small>GESTIÓN COMERCIAL</small></span></a>
+            {% set profile_name = nav_user.display_name or nav_user.username %}
+            {% set name_parts = profile_name.split() %}
             <div class="sidebar-user">
-                <span class="sidebar-user-mark" aria-hidden="true">{{ nav_user.username[0]|upper }}</span>
+                <span class="sidebar-user-mark" aria-hidden="true">{% if name_parts|length > 1 %}{{ name_parts[0][0]|upper }}{{ name_parts[-1][0]|upper }}{% else %}{{ profile_name[:2]|upper }}{% endif %}</span>
                 <span class="sidebar-user-copy">
-                    <strong>{{ nav_user.username }}</strong>
+                    <strong>{{ profile_name }}</strong>
                     <span>{{ "Propietario" if nav_user.role.value == "owner" else ("Supervisor" if nav_user.role.value == "supervisor" else "Cajero") }}</span>
                 </span>
             </div>
