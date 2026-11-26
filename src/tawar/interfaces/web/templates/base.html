@@ -12,7 +12,7 @@
 </head>
 <body>
     {% set nav_user = request.state.current_user|default(none) %}
-    <header class="app-header">
+    {% if not nav_user %}<header class="app-header">
         <a class="brand-lockup" href="/" aria-label="TAWAR, inicio">
             <span class="brand-mark" aria-hidden="true">t.</span>
             <span class="brand-name">TAWAR<span class="brand-caption">Gestión local</span></span>
@@ -21,7 +21,7 @@
             <span class="header-label">Servidor local</span>
             <span class="status-badge">Sistema local</span>
         </div>
-    </header>
+    </header>{% endif %}
 
     {% if nav_user %}<div class="app-shell">
         <aside class="app-sidebar" aria-label="Menú principal">
