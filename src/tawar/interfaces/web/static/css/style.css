@@ -1020,3 +1020,14 @@ html{overflow-x:clip}body{overflow-x:clip;background:var(--bg);color:var(--text)
 .app-sidebar:hover .sidebar-user-copy,.app-sidebar:focus-within .sidebar-user-copy,
 .app-sidebar:hover .sidebar-label,.app-sidebar:focus-within .sidebar-label{display:flex}
 .app-sidebar:hover .profile-chevron,.app-sidebar:focus-within .profile-chevron{display:block}
+
+
+@media(max-width:720px){
+ .app-sidebar:hover .sidebar-brand,.app-sidebar:focus-within .sidebar-brand{width:42px;min-width:42px;height:44px;justify-content:center;margin:0;padding:0;border:0}
+ .app-sidebar:hover .sidebar-brand-copy,.app-sidebar:focus-within .sidebar-brand-copy,
+ .app-sidebar:hover .sidebar-user-copy,.app-sidebar:focus-within .sidebar-user-copy,
+ .app-sidebar:hover .sidebar-label,.app-sidebar:focus-within .sidebar-label,
+ .app-sidebar:hover .profile-chevron,.app-sidebar:focus-within .profile-chevron{display:none!important}
+ .app-sidebar:hover .sidebar-user,.app-sidebar:focus-within .sidebar-user{width:42px;justify-content:center;padding:2px}
+ .app-sidebar:hover .sidebar-link,.app-sidebar:focus-within .sidebar-link{width:44px;min-width:44px;justify-content:center;padding:8px}
+}
