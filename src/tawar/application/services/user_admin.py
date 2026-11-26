@@ -54,8 +54,8 @@ class UserService:
             raise AuthorizationError("Permiso insuficiente para crear usuarios.")
 
         clean_username = username.strip()
-        clean_display_name = display_name.strip()
-        if not clean_display_name or len(clean_display_name) > 120:
+        clean_display_name = display_name.strip() or clean_username
+        if len(clean_display_name) > 120:
             raise ValidationError('Indique nombre y apellido (máximo 120 caracteres).')
         if not clean_username:
             raise ValidationError("El nombre de usuario no puede estar vacío.")
