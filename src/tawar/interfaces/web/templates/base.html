@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ request.state.csrf_token }}">
     <title>{% block title %}TAWAR - Sistema Offline{% endblock %}</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=5">
+    <link rel="stylesheet" href="/static/css/style.css?v=6">
     <script src="/static/vendor/htmx.min.js" defer></script>
     <script src="/static/js/security.js" defer></script>
     {% block head %}{% endblock %}
@@ -28,12 +28,32 @@
             <a class="sidebar-brand" href="/" aria-label="TAWAR, inicio"><svg class="sidebar-brand-symbol" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 12h32M24 12v26" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="m24 29 10 9" fill="none" stroke="#F36B16" stroke-width="5" stroke-linecap="round"/></svg><span class="sidebar-brand-copy"><strong>TAWAR</strong><small>GESTIÓN COMERCIAL</small></span></a>
             {% set profile_name = nav_user.display_name or nav_user.username %}
             {% set name_parts = profile_name.split() %}
-            <div class="sidebar-user">
-                <span class="sidebar-user-mark" aria-hidden="true">{% if name_parts|length > 1 %}{{ name_parts[0][0]|upper }}{{ name_parts[-1][0]|upper }}{% else %}{{ profile_name[:2]|upper }}{% endif %}</span>
-                <span class="sidebar-user-copy">
-                    <strong>{{ profile_name }}</strong>
-                    <span>{{ "Propietario" if nav_user.role.value == "owner" else ("Supervisor" if nav_user.role.value == "supervisor" else "Cajero") }}</span>
-                </span>
+            <div class="profile-menu" data-profile-menu>
+                <button class="sidebar-user profile-trigger" type="button" data-profile-toggle aria-expanded="false" aria-controls="profile-dropdown">
+                    <span class="sidebar-user-mark" aria-hidden="true">{% if name_parts|length > 1 %}{{ name_parts[0][0]|upper }}{{ name_parts[-1][0]|upper }}{% else %}{{ profile_name[:2]|upper }}{% endif %}</span>
+                    <span class="sidebar-user-copy">
+                        <strong>{{ profile_name }}</strong>
+                        <span>{{ "Propietario" if nav_user.role.value == "owner" else ("Supervisor" if nav_user.role.value == "supervisor" else "Cajero") }}</span>
+                    </span>
+                    <svg class="profile-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg>
+                </button>
+                <div class="profile-dropdown" id="profile-dropdown" hidden>
+                    <a href="/account/profile" class="profile-dropdown-link">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+                        <span>Mi perfil</span>
+                    </a>
+                    <a href="/account/secret" class="profile-dropdown-link">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                        <span>Cambiar contraseña o PIN</span>
+                    </a>
+                    <form method="POST" action="/logout">
+                        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                        <button type="submit" class="profile-dropdown-link profile-dropdown-logout">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m10-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+                            <span>Cerrar sesión</span>
+                        </button>
+                    </form>
+                </div>
             </div>
 
             <nav class="sidebar-nav" aria-label="Navegación principal">
@@ -58,12 +78,7 @@
                    {% if request.url.path.startswith('/account/') %}aria-current="page"{% endif %}>
                     <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span class="sidebar-label">Mi cuenta</span>
                 </a>
-                <form method="POST" action="/logout" class="sidebar-logout-form">
-                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-                    <button type="submit" class="sidebar-link sidebar-logout">
-                        <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m10-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span class="sidebar-label">Cerrar sesión</span>
-                    </button>
-                </form>
+         </form>
             </nav>
 
             <div class="sidebar-footer">
@@ -75,6 +90,7 @@
 
     <main class="app-main{% if nav_user %} app-main--authenticated{% endif %}">
         <div id="csrf-error" class="alert alert-error" role="alert" aria-live="assertive" hidden></div>
+        <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
         {% block content %}{% endblock %}
     </main>
     {% if nav_user %}</div>{% endif %}
