@@ -1001,3 +1001,22 @@ html{overflow-x:clip}body{overflow-x:clip;background:var(--bg);color:var(--text)
 .audit-integrity{padding:11px 14px;border:1px solid var(--line);border-radius:9px;background:#f7faf8;color:#23734a;font-size:13px;font-weight:650}
 .audit-integrity--invalid{background:#fff4f2;color:#b42318}
 @media(max-width:720px){.app-shell{min-height:calc(100dvh - 28px)}.app-sidebar,.app-sidebar:hover,.app-sidebar:focus-within{height:auto;min-height:60px}.audit-filter{padding:12px;align-items:stretch}.audit-filter .form-field{flex-basis:100%}.audit-filter>.btn{flex:1}.audit-toolbar{justify-content:flex-start}}
+
+
+/* Estado compacto real: sin texto invisible ocupando o invadiendo el contenido */
+.app-sidebar:not(:hover):not(:focus-within) .sidebar-brand{width:58px;min-width:0;justify-content:center;padding-left:0;padding-right:0}
+.app-sidebar:not(:hover):not(:focus-within) .sidebar-brand-copy,
+.app-sidebar:not(:hover):not(:focus-within) .sidebar-user-copy,
+.app-sidebar:not(:hover):not(:focus-within) .profile-chevron,
+.app-sidebar:not(:hover):not(:focus-within) .sidebar-section-label,
+.app-sidebar:not(:hover):not(:focus-within) .sidebar-label,
+.app-sidebar:not(:hover):not(:focus-within) .sidebar-footer>span:last-child{display:none}
+.app-sidebar:not(:hover):not(:focus-within) .profile-menu{width:58px}
+.app-sidebar:not(:hover):not(:focus-within) .sidebar-user{width:58px;justify-content:center;gap:0;padding:6px 3px}
+.app-sidebar:not(:hover):not(:focus-within) .sidebar-link{justify-content:center;gap:0;padding:10px 8px}
+.app-sidebar:not(:hover):not(:focus-within) .sidebar-section-label{height:0;margin:0}
+.app-sidebar:hover .sidebar-brand,.app-sidebar:focus-within .sidebar-brand{width:auto;min-width:230px;justify-content:flex-start}
+.app-sidebar:hover .sidebar-brand-copy,.app-sidebar:focus-within .sidebar-brand-copy,
+.app-sidebar:hover .sidebar-user-copy,.app-sidebar:focus-within .sidebar-user-copy,
+.app-sidebar:hover .sidebar-label,.app-sidebar:focus-within .sidebar-label{display:flex}
+.app-sidebar:hover .profile-chevron,.app-sidebar:focus-within .profile-chevron{display:block}
