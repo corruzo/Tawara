@@ -99,6 +99,11 @@ class SqliteUserRepository(UserRepositoryPort):
             raise RuntimeError("Usuario creado no encontrado.")
         return user
 
+    def update_display_name(self, user_id: int, display_name: str) -> None:
+        cursor = self._conn.cursor()
+        cursor.execute("UPDATE user SET display_name = ? WHERE id = ?", (display_name.strip(), user_id))
+        cursor.close()
+
     def update_role(self, user_id: int, new_role: Role) -> None:
         cursor = self._conn.cursor()
         cursor.execute("UPDATE user SET role = ? WHERE id = ?", (new_role.value, user_id))
