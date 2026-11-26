@@ -42,16 +42,16 @@ class SetupService:
         self,
         venue_name: str,
         owner_username: str,
-        owner_display_name: str,
         password: str,
         password_confirm: str,
         device_id: str,
         ip: str,
+        owner_display_name: str = '',
     ) -> User:
         """Configura el local y crea el dueño inicial atómicamente."""
         venue = venue_name.strip()
         username = owner_username.strip()
-        display_name = owner_display_name.strip()
+        display_name = owner_display_name.strip() or username
 
         if not venue:
             raise ValidationError("El nombre del local no puede estar vacío.")
