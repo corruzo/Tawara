@@ -42,6 +42,7 @@ class SetupService:
         self,
         venue_name: str,
         owner_username: str,
+        owner_display_name: str,
         password: str,
         password_confirm: str,
         device_id: str,
@@ -50,11 +51,14 @@ class SetupService:
         """Configura el local y crea el dueño inicial atómicamente."""
         venue = venue_name.strip()
         username = owner_username.strip()
+        display_name = owner_display_name.strip()
 
         if not venue:
             raise ValidationError("El nombre del local no puede estar vacío.")
         if not username:
             raise ValidationError("El nombre de usuario no puede estar vacío.")
+        if not display_name or len(display_name) > 120:
+            raise ValidationError("Indique nombre y apellido del propietario (máximo 120 caracteres).")
         if password != password_confirm:
             raise ValidationError("La contraseña y su confirmación no coinciden.")
 
@@ -73,6 +77,7 @@ class SetupService:
                 username=username,
                 role=Role.OWNER,
                 secret_hash=secret_h,
+                display_name=display_name,
             )
 
             self._meta_repo.set("venue_name", venue)
