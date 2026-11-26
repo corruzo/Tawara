@@ -116,8 +116,9 @@ def test_dashboard_permission_navigation_and_server_status(
     assert 'class="app-sidebar"' in owner_page.text
     assert 'href="/admin/users" class="sidebar-link' in owner_page.text
     assert 'href="/admin/audit" class="sidebar-link' in owner_page.text
-    assert 'action="/logout" class="sidebar-logout-form"' in owner_page.text
-    assert "Servidor operativo" in owner_page.text
+    assert 'id="profile-dropdown"' in owner_page.text
+    assert 'action="/logout"' in owner_page.text
+    assert "Mi perfil" in owner_page.text
     assert "Cerrar sesión" in owner_page.text
 
     client.cookies.clear()
