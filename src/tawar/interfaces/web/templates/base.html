@@ -40,28 +40,28 @@
                 <span class="sidebar-section-label">Espacio de trabajo</span>
                 <a href="/" class="sidebar-link{% if request.url.path == '/' %} active{% endif %}"
                    {% if request.url.path == '/' %}aria-current="page"{% endif %}>
-                    <span class="sidebar-icon" aria-hidden="true">⌂</span><span class="sidebar-label">Inicio</span>
+                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span class="sidebar-label">Inicio</span>
                 </a>
                 {% if nav_user.has_permission(Permission.MANAGE_USERS) %}
                 <a href="/admin/users" class="sidebar-link{% if request.url.path.startswith('/admin/users') %} active{% endif %}"
                    {% if request.url.path.startswith('/admin/users') %}aria-current="page"{% endif %}>
-                    <span class="sidebar-icon" aria-hidden="true">◎</span><span class="sidebar-label">Personal</span>
+                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m-3-3h6"/></svg><span class="sidebar-label">Personal</span>
                 </a>
                 {% endif %}
                 {% if nav_user.has_permission(Permission.VIEW_AUDIT) %}
                 <a href="/admin/audit" class="sidebar-link{% if request.url.path.startswith('/admin/audit') %} active{% endif %}"
                    {% if request.url.path.startswith('/admin/audit') %}aria-current="page"{% endif %}>
-                    <span class="sidebar-icon" aria-hidden="true">≡</span><span class="sidebar-label">Auditoría</span>
+                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="sidebar-label">Auditoría</span>
                 </a>
                 {% endif %}
                 <a href="/account/secret" class="sidebar-link{% if request.url.path.startswith('/account/') %} active{% endif %}"
                    {% if request.url.path.startswith('/account/') %}aria-current="page"{% endif %}>
-                    <span class="sidebar-icon" aria-hidden="true">◇</span><span class="sidebar-label">Mi cuenta</span>
+                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span class="sidebar-label">Mi cuenta</span>
                 </a>
                 <form method="POST" action="/logout" class="sidebar-logout-form">
                     <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
                     <button type="submit" class="sidebar-link sidebar-logout">
-                        <span class="sidebar-icon" aria-hidden="true">↪</span><span class="sidebar-label">Cerrar sesión</span>
+                        <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m10-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span class="sidebar-label">Cerrar sesión</span>
                     </button>
                 </form>
             </nav>
