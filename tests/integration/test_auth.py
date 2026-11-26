@@ -136,7 +136,7 @@ def test_dashboard_permission_navigation_and_server_status(
     assert 'class="app-sidebar"' in cashier_page.text
     assert "Gestión de personal" not in cashier_page.text
     assert "Libro de auditoría" not in cashier_page.text
-    assert 'href="/account/secret" class="sidebar-link' in cashier_page.text
+    assert 'href="/account/profile" class="sidebar-link' in cashier_page.text
 
 
 def test_lockout_after_five_failed_attempts(
