@@ -27,7 +27,10 @@ def audit_list_page(
     audit_repo: SqliteAuditLog = Depends(get_audit_log),
     user_repo: UserRepositoryPort = Depends(get_user_repo),
 ) -> Any:
-    limit = 30
+    limit = 25
+    total_records = audit_repo.count_records(event_type=event_type, user_id=user_id)
+    total_pages = max(1, (total_records + limit - 1) // limit)
+    page = min(page, total_pages)
     offset = (page - 1) * limit
     records = audit_repo.list_records(
         event_type=event_type,
@@ -46,6 +49,9 @@ def audit_list_page(
             "selected_event": event_type or "",
             "selected_user": user_id,
             "page": page,
+            "page_size": limit,
+            "total_records": total_records,
+            "total_pages": total_pages,
         },
     )
 
