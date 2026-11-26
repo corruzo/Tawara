@@ -82,6 +82,24 @@ class UserService:
             )
             return user
 
+    def update_display_name(self, actor: User, target_user_id: int, display_name: str) -> None:
+        """Actualiza el nombre visible sin modificar el identificador de acceso."""
+        if not actor.has_permission(Permission.MANAGE_USERS) and actor.id != target_user_id:
+            raise AuthorizationError("No puede modificar el perfil de otro usuario.")
+        clean_name = " ".join(display_name.split())
+        if not clean_name or len(clean_name) > 120:
+            raise ValidationError("Indique nombre y apellido (máximo 120 caracteres).")
+        with self._uow.transaction(immediate=True):
+            target = self._user_repo.get_by_id(target_user_id)
+            if target is None:
+                raise NotFoundError("Usuario no encontrado.")
+            self._user_repo.update_display_name(target.id, clean_name)
+            self._audit.record(
+                "user_display_name_updated",
+                actor.id,
+                {"target_user_id": target.id},
+            )
+
     def update_user_role(self, actor: User, target_user_id: int, new_role: Role) -> None:
         if not actor.has_permission(Permission.MANAGE_USERS):
             raise AuthorizationError("Permiso insuficiente para cambiar roles.")
