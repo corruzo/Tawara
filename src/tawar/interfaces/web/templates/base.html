@@ -74,7 +74,7 @@
                     <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="sidebar-label">Auditoría</span>
                 </a>
                 {% endif %}
-                <a href="/account/secret" class="sidebar-link{% if request.url.path.startswith('/account/') %} active{% endif %}"
+                <a href="/account/profile" class="sidebar-link{% if request.url.path.startswith('/account/') %} active{% endif %}"
                    {% if request.url.path.startswith('/account/') %}aria-current="page"{% endif %}>
                     <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span class="sidebar-label">Mi cuenta</span>
                 </a>
