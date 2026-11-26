@@ -23,7 +23,7 @@
                 <input id="username" type="text" name="username" required>
             </div>
             <div class="form-field">
-                <label for="role">Rol</label>
+                <label for="display-name">Nombre y apellido</label><input id="display-name" type="text" name="display_name" required maxlength="120" autocomplete="name" placeholder="Ej. Carlos Pérez"><label for="role">Rol</label>
                 <select id="role" name="role">
                     {% for r in roles %}
                     <option value="{{ r.value }}">{{ r.value }}</option>
@@ -48,7 +48,7 @@
         <table class="data-table">
             <thead>
                 <tr>
-                    <th>Usuario</th>
+                    <th>Persona / usuario</th>
                     <th>Rol</th>
                     <th>Estado</th>
                     <th>Intentos</th>
@@ -58,7 +58,7 @@
             <tbody>
                 {% for u in users %}
                 <tr>
-                    <td><strong>{{ u.username }}</strong></td>
+                    <td><strong>{{ u.display_name or u.username }}</strong><br><small class="text-muted">@{{ u.username }}</small></td>
                     <td><span class="role-chip">{{ u.role }}</span></td>
                     <td>
                         {% if u.active %}
