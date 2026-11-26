@@ -29,13 +29,14 @@
                 <label for="username">Usuario</label>
                 <input id="username" type="text" name="username"
                        value="{{ username|default('') }}" required
-                       autocomplete="username" autocapitalize="none" spellcheck="false">
+                       autocomplete="username" autocapitalize="none" spellcheck="false"
+                       maxlength="100">
             </div>
             <div class="form-field">
                 <label for="secret">Contraseña o PIN</label>
                 <div class="password-field">
                     <input id="secret" type="password" name="secret" required
-                           autocomplete="current-password" inputmode="text">
+                           autocomplete="current-password" inputmode="text" maxlength="512">
                     <button type="button" class="password-toggle"
                             data-password-toggle="secret"
                             aria-label="Mostrar contraseña o PIN">Mostrar</button>

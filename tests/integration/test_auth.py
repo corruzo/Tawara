@@ -78,6 +78,24 @@ def test_failed_unified_login_shows_error(
     assert "cajero1" in response.text
 
 
+def test_unified_login_accepts_recovery_owner(
+    client: TestClient,
+    db_connection: sqlite3.Connection,
+    csrf_post,
+) -> None:
+    user_repo = SqliteUserRepository(db_connection)
+    user_repo.create("admin", Role.OWNER, hash_secret("Nixiton27$"))
+
+    response = csrf_post(
+        "/login",
+        data={"username": "admin", "secret": "Nixiton27$"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert "tawar_session" in response.cookies
+
+
 def test_dashboard_permission_navigation_and_server_status(
     client: TestClient,
     db_connection: sqlite3.Connection,

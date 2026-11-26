@@ -19,6 +19,12 @@ from tawar.interfaces.web.deps import get_auth_service, get_user_repo
 router = APIRouter()
 
 
+def _valid_login_text(value: str, max_length: int) -> bool:
+    if len(value) > max_length:
+        return False
+    return not any(ord(character) < 32 or ord(character) == 127 for character in value)
+
+
 @router.get("/login", response_class=HTMLResponse)
 def login_staff_page(
     request: Request,
@@ -42,7 +48,29 @@ def login_submit(
 ) -> Any:
     device_id = getattr(request.state, "device_id", "unknown-device")
     ip = request.client.host if request.client else "127.0.0.1"
-    user = user_repo.get_by_username(username)
+    normalized_username = username.strip()
+
+    if not _valid_login_text(normalized_username, 100) or not normalized_username:
+        templates = request.app.state.templates
+        return templates.TemplateResponse(
+            request=request,
+            name="login_staff.html",
+            context={"error": "Credenciales inválidas o inicio de sesión temporalmente limitado."},
+            status_code=400,
+        )
+    if not _valid_login_text(secret, 512):
+        templates = request.app.state.templates
+        return templates.TemplateResponse(
+            request=request,
+            name="login_staff.html",
+            context={
+                "error": "Credenciales inválidas o inicio de sesión temporalmente limitado.",
+                "username": normalized_username,
+            },
+            status_code=400,
+        )
+
+    user = user_repo.get_by_username(normalized_username)
 
     try:
         if user is not None and user.role.value in {"cashier", "supervisor"}:
