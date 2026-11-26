@@ -1,71 +1,53 @@
 {% extends "base.html" %}
-
-{% block title %}Libro de Auditoría - TAWAR{% endblock %}
-
+{% block title %}Auditoría · TAWAR{% endblock %}
 {% block content %}
-<section class="card">
-    <div class="section-heading">
-        <div>
-            <span class="eyebrow"><span class="eyebrow-mark"></span>Administración</span>
-            <h1>Libro de auditoría</h1>
-            <p class="text-muted">Registro criptográfico inmutable solo-agregar (SHA-256).</p>
-        </div>
-        <div class="table-actions">
-            <button class="btn btn-primary" hx-get="/admin/audit/verify" hx-target="#verify-result">
-                Verificar integridad
-            </button>
-            <a href="/" class="btn">← Volver</a>
-        </div>
-    </div>
-
-    <div id="verify-result" class="alert" aria-live="polite"></div>
-
-    <form method="GET" action="/admin/audit" class="filter-bar form-row">
-        <div class="form-field">
-            <label for="event-type">Tipo de evento</label>
-            <input id="event-type" type="text" name="event_type" value="{{ selected_event }}" placeholder="Ej. user_login_success">
-        </div>
-        <div class="form-field">
-            <label for="user-id">Usuario (actor/destino)</label>
-            <select id="user-id" name="user_id">
-                <option value="">Todos los usuarios</option>
-                {% for u in all_users %}
-                <option value="{{ u.id }}" {% if selected_user == u.id %}selected{% endif %}>{{ u.username }} ({{ u.role }})</option>
-                {% endfor %}
-            </select>
-        </div>
-        <button type="submit" class="btn btn-primary">Filtrar</button>
-    </form>
-
-    <div class="table-wrap">
-        <table class="data-table audit-table">
-            <thead>
-                <tr>
-                    <th>Seq</th>
-                    <th>Fecha (UTC)</th>
-                    <th>Evento</th>
-                    <th>Actor</th>
-                    <th>Detalles</th>
-                    <th>Hash</th>
-                </tr>
-            </thead>
-            <tbody>
+<section class="page-content">
+    <header class="page-header">
+        <div><span class="eyebrow"><span class="eyebrow-mark"></span>Seguridad</span><h1>Auditoría</h1><p class="text-muted">Historial de acciones y trazabilidad del sistema.</p></div>
+        <button class="btn btn-quiet" type="button" hx-get="/admin/audit/verify" hx-target="#verify-result" hx-swap="innerHTML">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 16 4v5c0 4-2.5 7-6 9-3.5-2-6-5-6-9V4l6-2Z"/><path d="m7 10 2 2 4-4"/></svg>
+            Verificar integridad
+        </button>
+    </header>
+    <div id="verify-result" class="audit-result" aria-live="polite"></div>
+    <section class="table-panel">
+        <form method="GET" action="/admin/audit" class="audit-filter">
+            <div class="form-field"><label for="event-type">Evento</label><input id="event-type" type="text" name="event_type" value="{{ selected_event }}" placeholder="Todos los eventos"></div>
+            <div class="form-field"><label for="user-id">Usuario</label><select id="user-id" name="user_id"><option value="">Todos</option>{% for u in all_users %}<option value="{{ u.id }}" {% if selected_user == u.id %}selected{% endif %}>{{ u.display_name or u.username }} · {{ u.username }}</option>{% endfor %}</select></div>
+            <button type="submit" class="btn btn-primary">Aplicar filtros</button>
+            {% if selected_event or selected_user %}<a class="btn btn-quiet" href="/admin/audit">Limpiar</a>{% endif %}
+        </form>
+        <div class="table-toolbar audit-toolbar"><span class="table-count">{{ total_records }} registros</span><span class="table-count">Página {{ page }} de {{ total_pages }}</span></div>
+        <div class="table-wrap">
+            <table class="data-table audit-table">
+                <thead><tr><th>Fecha (UTC)</th><th>Evento</th><th>Usuario</th><th>Detalle</th><th>Verificación</th></tr></thead>
+                <tbody>
                 {% for r in records %}
-                <tr>
-                    <td><strong>#{{ r.seq }}</strong></td>
-                    <td>{{ r.created_at_utc[:19] }}</td>
-                    <td><strong>{{ r.event_type }}</strong></td>
-                    <td>{{ r.actor_user_id or '-' }}</td>
-                    <td class="audit-detail" title="{{ r.detail_json }}">{{ r.detail_json }}</td>
-                    <td class="audit-hash" title="Prev: {{ r.prev_hash }}&#10;Hash: {{ r.hash }}">{{ r.hash[:12] }}...</td>
-                </tr>
-                {% else %}
-                <tr>
-                    <td colspan="6" class="empty-state">No se encontraron registros de auditoría.</td>
-                </tr>
+                    <tr>
+                        <td class="audit-date">{{ r.created_at_utc[:19].replace("T", " ") }}</td>
+                        <td><strong>{{ r.event_type }}</strong></td>
+                        <td>{{ r.actor_user_id or "Sistema" }}</td>
+                        <td class="audit-detail" title="{{ r.detail_json }}">{{ r.detail_json }}</td>
+                        <td><span class="audit-hash" title="Hash SHA-256: {{ r.hash }}&#10;Hash anterior: {{ r.prev_hash }}">{{ r.hash[:10] }}…</span></td>
+                    </tr>
+                {% else %}<tr><td colspan="5" class="empty-state">No hay registros para estos filtros.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if total_pages > 1 %}
+        <nav class="pagination" aria-label="Paginación de auditoría">
+            <span class="pagination-summary">Mostrando {{ records|length }} de {{ total_records }}</span>
+            <div class="pagination-controls">
+                {% if page > 1 %}<a class="pagination-link" href="/admin/audit?page={{ page - 1 }}&event_type={{ selected_event|urlencode }}&user_id={{ selected_user or '' }}" aria-label="Página anterior">‹</a>{% else %}<span class="pagination-link is-disabled">‹</span>{% endif %}
+                {% for pnum in range(1, total_pages + 1) %}
+                    {% if pnum == page %}<span class="pagination-link is-current" aria-current="page">{{ pnum }}</span>
+                    {% elif pnum == 1 or pnum == total_pages or (pnum >= page - 1 and pnum <= page + 1) %}<a class="pagination-link" href="/admin/audit?page={{ pnum }}&event_type={{ selected_event|urlencode }}&user_id={{ selected_user or '' }}">{{ pnum }}</a>
+                    {% elif pnum == page - 2 or pnum == page + 2 %}<span class="pagination-ellipsis">…</span>{% endif %}
                 {% endfor %}
-            </tbody>
-        </table>
-    </div>
+                {% if page < total_pages %}<a class="pagination-link" href="/admin/audit?page={{ page + 1 }}&event_type={{ selected_event|urlencode }}&user_id={{ selected_user or '' }}" aria-label="Página siguiente">›</a>{% else %}<span class="pagination-link is-disabled">›</span>{% endif %}
+            </div>
+        </nav>
+        {% endif %}
+    </section>
 </section>
 {% endblock %}
