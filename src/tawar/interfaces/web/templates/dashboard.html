@@ -15,14 +15,6 @@
         </div>
     </div>
 
-    <div class="dashboard-status">
-        <span class="status-badge status-badge--dark">
-            <span class="status-dot {% if server_status != 'ok' %}status-dot--error{% endif %}"></span>
-            {{ "Servidor operativo" if server_status == "ok" else "Servidor con inconvenientes" }}
-        </span>
-        <span class="status-meta">SQLite · esquema {{ schema_version }}</span>
-    </div>
-
     <div class="dashboard-grid">
         {% if user.has_permission(permission_manage_users) %}
         <a href="/admin/users" class="feature-card feature-card--lime">
@@ -39,11 +31,7 @@
         </a>
         {% endif %}
 
-        <a href="/account/secret" class="feature-card">
-            <span class="feature-icon" aria-hidden="true">◎</span>
-            <span class="feature-copy"><h2>Mi cuenta</h2><p>Cambiar PIN o contraseña.</p></span>
-            <span class="feature-action" aria-hidden="true">→</span>
-        </a>
+    </a>
     </div>
 </section>
 {% endblock %}
