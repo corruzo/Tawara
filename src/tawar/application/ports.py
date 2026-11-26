@@ -79,6 +79,10 @@ class UserRepositoryPort(Protocol):
         """Crea un nuevo usuario."""
         ...
 
+    def update_display_name(self, user_id: int, display_name: str) -> None:
+        """Actualiza el nombre visible del usuario."""
+        ...
+
     def update_role(self, user_id: int, new_role: Role) -> None:
         """Actualiza el rol del usuario."""
         ...
