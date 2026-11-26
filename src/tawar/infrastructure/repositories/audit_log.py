@@ -147,6 +147,22 @@ class SqliteAuditLog(AuditLogPort):
             return (int(row["seq"]), str(row["hash"]))
         return None
 
+    def count_records(self, event_type: str | None = None, user_id: int | None = None) -> int:
+        """Cuenta los registros que coinciden con los filtros para paginación."""
+        query = "SELECT COUNT(*) AS total FROM audit_log WHERE 1=1"
+        params: list[object] = []
+        if event_type:
+            query += " AND event_type = ?"
+            params.append(event_type)
+        if user_id is not None:
+            query += " AND (actor_user_id = ? OR target_user_id = ?)"
+            params.extend([user_id, user_id])
+        cursor = self._conn.cursor()
+        cursor.execute(query, params)
+        row = cursor.fetchone()
+        cursor.close()
+        return int(row["total"]) if row else 0
+
     def list_records(
         self,
         event_type: str | None = None,
