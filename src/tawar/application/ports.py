@@ -75,7 +75,7 @@ class UserRepositoryPort(Protocol):
         """Lista usuarios activos con rol cajero o supervisor."""
         ...
 
-    def create(self, username: str, role: Role, secret_hash: str) -> User:
+    def create(self, username: str, role: Role, secret_hash: str, display_name: str = '') -> User:
         """Crea un nuevo usuario."""
         ...
 
