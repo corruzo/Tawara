@@ -264,3 +264,68 @@ def test_last_owner_cannot_be_deactivated(
     )
     assert resp_deactivate.status_code == 409
     assert "No se puede desactivar al único dueño" in resp_deactivate.text
+
+
+def test_profile_name_can_be_updated(
+    client: TestClient, db_connection: sqlite3.Connection, csrf_post
+) -> None:
+    setup_users(db_connection)
+    login = csrf_post(
+        "/login",
+        data={"username": "el_dueno", "secret": "claveDueño12345"},
+        follow_redirects=False,
+    )
+    client.cookies.set("tawar_session", login.cookies["tawar_session"])
+
+    page = client.get("/account/profile")
+    assert page.status_code == 200
+    assert "Mi perfil" in page.text
+    assert 'name="display_name"' in page.text
+
+    response = csrf_post(
+        "/account/profile",
+        data={"display_name": "Elena García"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert "profile-saved" in response.headers["location"]
+
+    user = SqliteUserRepository(db_connection).get_by_username("el_dueno")
+    assert user is not None
+    assert user.display_name == "Elena García"
+
+
+def test_user_creation_uses_modal_and_table_actions(
+    client: TestClient, db_connection: sqlite3.Connection, csrf_post
+) -> None:
+    setup_users(db_connection)
+    login = csrf_post(
+        "/login",
+        data={"username": "el_dueno", "secret": "claveDueño12345"},
+        follow_redirects=False,
+    )
+    client.cookies.set("tawar_session", login.cookies["tawar_session"])
+
+    page = client.get("/admin/users")
+    assert page.status_code == 200
+    assert 'id="create-user-modal"' in page.text
+    assert 'data-modal-open="create-user-modal"' in page.text
+    assert "Editar" in page.text
+    assert "Desactivar" in page.text
+    assert "Restablecer acceso" in page.text
+
+    response = csrf_post(
+        "/admin/users/create",
+        data={
+            "username": "cajero2",
+            "display_name": "Carlos Pérez",
+            "role": "cashier",
+            "secret": "4826",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert "user-created" in response.headers["location"]
+    user = SqliteUserRepository(db_connection).get_by_username("cajero2")
+    assert user is not None
+    assert user.display_name == "Carlos Pérez"
