@@ -70,8 +70,7 @@ def update_user(
     actor: User = Depends(require_permission(Permission.MANAGE_USERS)),
     user_svc: UserService = Depends(get_user_service),
 ) -> Any:
-    user_svc.update_display_name(actor, user_id, display_name)
-    user_svc.update_user_role(actor, user_id, Role(role))
+    user_svc.update_user_profile(actor, user_id, display_name, Role(role))
     return RedirectResponse(url="/admin/users?toast=user-updated", status_code=status.HTTP_303_SEE_OTHER)
 
 
