@@ -39,3 +39,10 @@ Windows: `uv sync`, luego doble clic en `TAWAR_Iniciar.bat` (raíz del repo).
 .venv/Scripts/python -m tawar
 # (o con uv si está sincronizado: uv run python -m tawar)
 ```
+
+
+### Corrección Windows timezone (2026-11-27)
+- Se añade `tzdata` como dependencia explícita para que `zoneinfo.ZoneInfo` pueda resolver zonas IANA en Windows sin depender de la base de zonas del sistema.
+- Se conserva `America/Caracas` como zona predeterminada válida; no cambiar a zona de EE.UU. ni a UTC.
+- `uv sync` actualizará `uv.lock` al resolver la nueva dependencia. El lock se debe validar/actualizar en la instalación local y CI.
+- Añadida prueba explícita de configuración de Caracas y mensaje de error más orientativo.

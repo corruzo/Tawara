@@ -74,7 +74,8 @@ class Config:
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ValueError(
                 f"Zona horaria inválida: '{self.timezone}'. "
-                "Debe ser una zona IANA válida (ej. America/Caracas)."
+                "Debe ser una zona IANA válida (ej. America/Caracas). "
+                "En Windows, verifique que tzdata esté instalado (uv sync)."
             ) from exc
 
         if self.idle_timeout_staff_seconds <= 0:

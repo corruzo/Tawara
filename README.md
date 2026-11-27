@@ -5,6 +5,7 @@ Sistema OFFLINE para licorerías y expendios de licor que reemplaza el papel don
 ## Requisitos
 
 - Python 3.12+
+- `tzdata` (incluido como dependencia para disponibilidad de zonas IANA en Windows)
 - `uv` (recomendado) o entorno virtual estándar
 
 ## Instalación

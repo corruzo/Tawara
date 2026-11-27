@@ -34,6 +34,20 @@ def test_invalid_port_fails(tmp_path: Path) -> None:
         )
 
 
+def test_caracas_timezone_is_valid(tmp_path: Path) -> None:
+    """Venezuela timezone must work on supported platforms (tzdata supplies Windows)."""
+    config = Config(
+        db_path=tmp_path / "app.db",
+        host="127.0.0.1",
+        port=8000,
+        timezone="America/Caracas",
+        idle_timeout_staff_seconds=120,
+        idle_timeout_owner_seconds=300,
+        log_dir=tmp_path / "logs",
+    )
+    assert config.timezone == "America/Caracas"
+
+
 def test_invalid_timezone_fails(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Zona horaria inválida"):
         Config(
