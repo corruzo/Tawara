@@ -4,6 +4,7 @@ import sqlite3
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
 
 from tawar.application.ports import ClockPort
 from tawar.infrastructure.db.migrator import Migrator
@@ -18,7 +19,7 @@ def health_check(
     conn: sqlite3.Connection = Depends(get_db_connection),
     clock: ClockPort = Depends(get_clock),
 ) -> Any:
-    """Verifica el estado del servicio y la versión del esquema de base de datos."""
+    """Health: estado degradado de DB se comunica con HTTP 503."""
     db_status = "ok"
     schema_version = 0
 
@@ -35,9 +36,10 @@ def health_check(
 
     now_utc = clock.now_utc().isoformat()
 
-    return {
+    payload = {
         "status": "ok" if db_status == "ok" else "degraded",
         "database": db_status,
         "schema_version": schema_version,
         "timestamp_utc": now_utc,
     }
+    return JSONResponse(content=payload, status_code=200 if db_status == "ok" else 503)

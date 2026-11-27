@@ -17,6 +17,11 @@ Sistema OFFLINE para licorerías y expendios de licor que reemplaza el papel don
 
 ## Arranque del servidor
 
+### Inicio rápido en Windows
+
+Después de `git pull` y `uv sync`, haga doble clic en `TAWAR_Iniciar.bat` en la raíz del repositorio. Abre una ventana dedicada, espera un health check y abre el navegador. Si detecta una instancia saludable en el puerto 8000, no duplica el servidor. Detenga con `Ctrl+C` en la ventana `TAWAR - Servidor`. El launcher asume el puerto predeterminado 8000.
+
+
 Para aplicar migraciones pendientes y levantar el servidor:
 
 ```bash

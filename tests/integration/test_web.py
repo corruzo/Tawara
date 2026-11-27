@@ -16,6 +16,23 @@ def test_health_check_endpoint(client: TestClient) -> None:
     assert "X-Request-ID" in response.headers
 
 
+def test_health_endpoint_returns_503_if_db_dependency_fails(client: TestClient) -> None:
+    from tawar.interfaces.web.deps import get_db_connection
+
+    class BrokenConnection:
+        def cursor(self) -> object:
+            raise sqlite3.OperationalError("database unavailable")
+
+    client.app.dependency_overrides[get_db_connection] = lambda: BrokenConnection()  # type: ignore[assignment]
+    try:
+        response = client.get("/health")
+    finally:
+        client.app.dependency_overrides.pop(get_db_connection, None)
+    assert response.status_code == 503
+    assert response.json()["status"] == "degraded"
+    assert response.json()["database"] == "error"
+
+
 def test_custom_404_page(client: TestClient, db_connection: sqlite3.Connection) -> None:
     from tawar.domain.auth import Role
     from tawar.infrastructure.repositories.user import SqliteUserRepository
