@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ request.state.csrf_token }}">
     <title>{% block title %}TAWAR - Sistema Offline{% endblock %}</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=9">
+    <link rel="stylesheet" href="/static/css/style.css?v=10">
     <script src="/static/vendor/htmx.min.js" defer></script>
-    <link rel="stylesheet" href="/static/css/components.css?v=3">
+    <link rel="stylesheet" href="/static/css/components.css?v=4">
     <script src="/static/js/components.js" defer></script>
     <script src="/static/js/security.js" defer></script>
     {% block head %}{% endblock %}
@@ -30,6 +30,32 @@
             <a class="sidebar-brand" href="/" aria-label="TAWAR, inicio"><svg class="sidebar-brand-symbol" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 12h32M24 12v26" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="m24 29 10 9" fill="none" stroke="#F36B16" stroke-width="5" stroke-linecap="round"/></svg><span class="sidebar-brand-copy"><strong>TAWAR</strong><small>GESTIÓN COMERCIAL</small></span></a>
             {% set profile_name = nav_user.display_name or nav_user.username %}
             {% set name_parts = profile_name.split() %}
+            <nav class="sidebar-nav" aria-label="Navegación principal">
+                <span class="sidebar-section-label">Espacio de trabajo</span>
+                <a href="/" class="sidebar-link{% if request.url.path == '/' %} active{% endif %}"
+                   {% if request.url.path == '/' %}aria-current="page"{% endif %}>
+                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span class="sidebar-label">Inicio</span>
+                </a>
+                {% if nav_user.has_permission(Permission.MANAGE_USERS) %}
+                <a href="/admin/users" class="sidebar-link{% if request.url.path.startswith('/admin/users') %} active{% endif %}"
+                   {% if request.url.path.startswith('/admin/users') %}aria-current="page"{% endif %}>
+                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m-3-3h6"/></svg><span class="sidebar-label">Personal</span>
+                </a>
+                {% endif %}
+                {% if nav_user.has_permission(Permission.VIEW_AUDIT) %}
+                <a href="/admin/audit" class="sidebar-link{% if request.url.path.startswith('/admin/audit') %} active{% endif %}"
+                   {% if request.url.path.startswith('/admin/audit') %}aria-current="page"{% endif %}>
+                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="sidebar-label">Auditoría</span>
+                </a>
+                {% endif %}
+                <a href="/account/profile" class="sidebar-link{% if request.url.path.startswith('/account/') %} active{% endif %}"
+                   {% if request.url.path.startswith('/account/') %}aria-current="page"{% endif %}>
+                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span class="sidebar-label">Mi cuenta</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-local-status"><span class="sidebar-status-dot" aria-hidden="true"></span><span>Operación local</span></div>
             <div class="profile-menu" data-profile-menu>
                 <button class="sidebar-user profile-trigger" type="button" data-profile-toggle aria-expanded="false" aria-controls="profile-dropdown">
                     <span class="sidebar-user-mark" aria-hidden="true">{% if name_parts|length > 1 %}{{ name_parts[0][0]|upper }}{{ name_parts[-1][0]|upper }}{% else %}{{ profile_name[:2]|upper }}{% endif %}</span>
@@ -58,34 +84,6 @@
                 </div>
             </div>
 
-            <nav class="sidebar-nav" aria-label="Navegación principal">
-                <span class="sidebar-section-label">Espacio de trabajo</span>
-                <a href="/" class="sidebar-link{% if request.url.path == '/' %} active{% endif %}"
-                   {% if request.url.path == '/' %}aria-current="page"{% endif %}>
-                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span class="sidebar-label">Inicio</span>
-                </a>
-                {% if nav_user.has_permission(Permission.MANAGE_USERS) %}
-                <a href="/admin/users" class="sidebar-link{% if request.url.path.startswith('/admin/users') %} active{% endif %}"
-                   {% if request.url.path.startswith('/admin/users') %}aria-current="page"{% endif %}>
-                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m-3-3h6"/></svg><span class="sidebar-label">Personal</span>
-                </a>
-                {% endif %}
-                {% if nav_user.has_permission(Permission.VIEW_AUDIT) %}
-                <a href="/admin/audit" class="sidebar-link{% if request.url.path.startswith('/admin/audit') %} active{% endif %}"
-                   {% if request.url.path.startswith('/admin/audit') %}aria-current="page"{% endif %}>
-                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="sidebar-label">Auditoría</span>
-                </a>
-                {% endif %}
-                <a href="/account/profile" class="sidebar-link{% if request.url.path.startswith('/account/') %} active{% endif %}"
-                   {% if request.url.path.startswith('/account/') %}aria-current="page"{% endif %}>
-                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span class="sidebar-label">Mi cuenta</span>
-                </a>
-         </form>
-            </nav>
-
-            <div class="sidebar-footer">
-                <span class="sidebar-status-dot" aria-hidden="true"></span>
-                <span>Operación local</span>
             </div>
         </aside>
     {% endif %}
