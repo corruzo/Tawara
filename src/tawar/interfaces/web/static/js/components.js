@@ -23,7 +23,7 @@
       closeMenus(menu);
       menu.hidden = !open;
       menuToggle.setAttribute("aria-expanded",String(open));
-    } else if (!event.target.closest("[data-ui-menu]")) closeMenus();
+    } else if (event.target.closest("[data-ui-menu-item]")) closeMenus();\n    else if (!event.target.closest("[data-ui-menu]")) closeMenus();
     const popToggle = event.target.closest("[data-ui-popover-toggle]");
     if (popToggle) {
       const panel = document.getElementById(popToggle.dataset.uiPopoverToggle);
@@ -54,10 +54,10 @@
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
     closeMenus();
-    document.querySelectorAll("[data-ui-popover-panel]").forEach(panel => panel.hidden = true);
+    document.querySelectorAll("[data-ui-popover-panel]").forEach(panel => panel.hidden = true);\n    document.querySelectorAll(".ui-popover[open]").forEach(popover => popover.open = false);
   });
   document.addEventListener("click", event => {
-    if (!event.target.closest("[data-ui-popover-toggle]")) document.querySelectorAll("[data-ui-popover-panel]").forEach(panel => panel.hidden = true);
+    if (!event.target.closest("[data-ui-popover-toggle]")) document.querySelectorAll("[data-ui-popover-panel]").forEach(panel => panel.hidden = true);\n    if (!event.target.closest(".ui-popover")) document.querySelectorAll(".ui-popover[open]").forEach(popover => popover.open = false);
   });
   const toast = (message,{type="info",duration=4200}={}) => {
     const host = document.getElementById("toast-container") || document.body;
