@@ -12,8 +12,8 @@ from tawar.domain.errors import AuthenticationError, ValidationError
 from tawar.interfaces.web.cookies import clear_csrf_seed_cookie, clear_session_cookie
 from tawar.interfaces.web.deps import (
     get_auth_service,
-    get_user_service,
     get_current_user,
+    get_user_service,
 )
 
 router = APIRouter()
