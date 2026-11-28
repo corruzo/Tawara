@@ -27,7 +27,6 @@ def home_dashboard(
     """Pantalla principal personalizada según los permisos del rol del usuario."""
     templates = request.app.state.templates
 
-
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
