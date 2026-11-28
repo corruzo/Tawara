@@ -16,7 +16,7 @@
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
         <div class="form-field">
             <label for="secret">PIN o contraseña</label>
-            <input id="secret" type="password" name="secret" required autofocus autocomplete="current-password">
+            <div class="password-field"><input id="secret" type="password" name="secret" required autofocus autocomplete="current-password"><button type="button" class="password-toggle" data-password-toggle="secret">Mostrar</button></div>
         </div>
         <button type="submit" class="btn btn-primary btn-block">Desbloquear</button>
     </form>
