@@ -66,7 +66,7 @@ Preferir input nativo por formularios/teclado:
 <dialog class="ui-dialog" id="example-dialog"><header class="ui-dialog__header"><h2>Confirmar</h2><button class="ui-dialog__close" data-dialog-close aria-label="Cerrar">×</button></header><div class="ui-dialog__body">Contenido</div><footer class="ui-dialog__footer"><button class="btn" data-dialog-close>Cancelar</button></footer></dialog>
 <details class="ui-popover"><summary class="btn">Ayuda</summary><div class="ui-popover__panel">Texto de ayuda</div></details>
 <button class="btn" data-tooltip="Explicación breve">Con tooltip</button>
-<button class="btn" data-ui-menu-toggle="example-menu" aria-controls="example-menu" aria-expanded="false">Opciones</button><div class="ui-menu" id="example-menu" data-ui-menu hidden><a class="ui-menu-item" href="#">Ver</a><div class="ui-menu-separator"></div><button class="ui-menu-item ui-menu-item--danger">Eliminar</button></div>
+<div class="ui-menu-wrap"><button class="btn" data-ui-menu-toggle="example-menu" aria-controls="example-menu" aria-expanded="false">Opciones</button><div class="ui-menu" id="example-menu" data-ui-menu hidden><a class="ui-menu-item" href="#">Ver</a><div class="ui-menu-separator"></div><button class="ui-menu-item ui-menu-item--danger">Eliminar</button></div></div>
 <div class="ui-alert ui-alert--warning" role="alert"><span class="ui-alert__icon" aria-hidden="true">!</span><div class="ui-alert__content"><strong class="ui-alert__title">Atención</strong> Mensaje claro y accionable.</div></div>
 <script>window.TawarUI.toast("Guardado",{type:"success"});</script>
 ```
