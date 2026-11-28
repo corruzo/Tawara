@@ -113,7 +113,7 @@ class DatabaseFileLock:
                 del self._held[self._key]
                 try:
                     if os.name == "nt":
-                        import msvcrt
+                        msvcrt = cast(_WindowsLockApi, importlib.import_module("msvcrt"))
 
                         handle.seek(0)
                         msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
