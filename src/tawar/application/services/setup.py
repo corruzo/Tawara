@@ -46,7 +46,7 @@ class SetupService:
         password_confirm: str,
         device_id: str,
         ip: str,
-        owner_display_name: str = '',
+        owner_display_name: str = "",
     ) -> User:
         """Configura el local y crea el dueño inicial atómicamente."""
         venue = venue_name.strip()
