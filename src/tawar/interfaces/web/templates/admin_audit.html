@@ -9,7 +9,7 @@
             Verificar integridad
         </button>
     </header>
-    <div id="verify-result" class="audit-result" aria-live="polite"></div>
+    <div id="verify-loading" class="ui-loading-message htmx-indicator" role="status">Verificando integridad…</div>\n    <div id="verify-result" class="audit-result" aria-live="polite"></div>
     <section class="table-panel">
         <form method="GET" action="/admin/audit" class="audit-filter">
             <div class="form-field"><label for="event-type">Evento</label><input id="event-type" type="text" name="event_type" value="{{ selected_event }}" placeholder="Todos los eventos"></div>
