@@ -19,30 +19,13 @@
         "user-unlocked": ["Acceso desbloqueado", "success"]
     };
 
-    const toastContainer = document.getElementById("toast-container");
     const showToast = (message, type = "success") => {
-        if (!toastContainer) return;
-        const toast = document.createElement("div");
-        toast.className = "app-toast app-toast--" + type;
-        toast.setAttribute("role", "status");
-        const icon = document.createElement("span");
-        icon.className = "toast-icon";
-        icon.setAttribute("aria-hidden", "true");
-        icon.textContent = type === "success" ? "✓" : "!";
-        const text = document.createElement("span");
-        text.textContent = message;
-        const close = document.createElement("button");
-        close.type = "button";
-        close.className = "toast-close";
-        close.setAttribute("aria-label", "Cerrar notificación");
-        close.textContent = "×";
-        close.addEventListener("click", () => toast.remove());
-        toast.append(icon, text, close);
-        toastContainer.append(toast);
-        window.setTimeout(() => {
-            toast.classList.add("is-leaving");
-            window.setTimeout(() => toast.remove(), 220);
-        }, 3800);
+        if (window.TawarUI?.toast) {
+            window.TawarUI.toast(message, {
+                type: type === "error" ? "danger" : type,
+                duration: 3800
+            });
+        }
     };
 
     const params = new URLSearchParams(window.location.search);
