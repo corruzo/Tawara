@@ -297,7 +297,12 @@ def test_htmx_uses_csrf_header_and_rejected_admin_form_has_no_effect(
 
     admin_page = client.get("/admin/users")
     assert 'name="csrf_token"' in admin_page.text
-    form = {"username": "htmx-user", "role": "cashier", "secret": "8492"}
+    form = {
+        "username": "htmx-user",
+        "display_name": "HTMX Test User",
+        "role": "cashier",
+        "secret": "8492",
+    }
     rejected = client.post(
         "/admin/users/create",
         data=form,

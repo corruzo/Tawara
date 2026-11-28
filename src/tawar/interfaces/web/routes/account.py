@@ -12,8 +12,8 @@ from tawar.domain.errors import AuthenticationError, ValidationError
 from tawar.interfaces.web.cookies import clear_csrf_seed_cookie, clear_session_cookie
 from tawar.interfaces.web.deps import (
     get_auth_service,
-    get_user_service,
     get_current_user,
+    get_user_service,
 )
 
 router = APIRouter()
@@ -26,7 +26,6 @@ def home_dashboard(
 ) -> Any:
     """Pantalla principal personalizada según los permisos del rol del usuario."""
     templates = request.app.state.templates
-
 
     return templates.TemplateResponse(
         request=request,
@@ -104,7 +103,10 @@ def change_secret_submit(
         )
 
     # Reautenticar o redirigir con mensaje de éxito
-    response = RedirectResponse(url="/login?toast=secret-updated", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(
+        url="/login?toast=secret-updated",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
     clear_session_cookie(response, request.app.state.config)
     clear_csrf_seed_cookie(response, request.app.state.config)
     return response

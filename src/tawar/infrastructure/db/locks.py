@@ -13,6 +13,13 @@ class DatabaseBusyError(RuntimeError):
     """Indica que otra instancia u operación mantiene un lock de base de datos."""
 
 
+class _WindowsLockApi(Protocol):
+    LK_NBLCK: int
+    LK_UNLCK: int
+
+    def locking(self, file_descriptor: int, mode: int, nbytes: int) -> None: ...
+
+
 class _PosixLockApi(Protocol):
     LOCK_EX: int
     LOCK_NB: int
@@ -67,7 +74,7 @@ class DatabaseFileLock:
             handle = self._path.open("a+b")
             try:
                 if os.name == "nt":
-                    import msvcrt
+                    msvcrt = cast(_WindowsLockApi, importlib.import_module("msvcrt"))
 
                     handle.seek(0, os.SEEK_END)
                     if handle.tell() == 0:
@@ -106,7 +113,7 @@ class DatabaseFileLock:
                 del self._held[self._key]
                 try:
                     if os.name == "nt":
-                        import msvcrt
+                        msvcrt = cast(_WindowsLockApi, importlib.import_module("msvcrt"))
 
                         handle.seek(0)
                         msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
