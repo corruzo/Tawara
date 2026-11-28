@@ -29,7 +29,7 @@ class SqliteUserRepository(UserRepositoryPort):
             failed_count=int(row["failed_count"]),
             locked_until_utc=locked_until,
             created_at_utc=created_at,
-            display_name=str(row['display_name']),
+            display_name=str(row["display_name"]),
         )
 
     def count_active_owners(self) -> int:
@@ -77,7 +77,7 @@ class SqliteUserRepository(UserRepositoryPort):
         cursor.close()
         return [self._row_to_user(r) for r in rows]
 
-    def create(self, username: str, role: Role, secret_hash: str, display_name: str = '') -> User:
+    def create(self, username: str, role: Role, secret_hash: str, display_name: str = "") -> User:
         now_iso = datetime.now(UTC).isoformat()
         cursor = self._conn.cursor()
         cursor.execute(
