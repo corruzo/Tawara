@@ -58,7 +58,9 @@ class SetupService:
         if not username:
             raise ValidationError("El nombre de usuario no puede estar vacío.")
         if not display_name or len(display_name) > 120:
-            raise ValidationError(\n                "Indique nombre y apellido del propietario (máximo 120 caracteres)."\n            )
+            raise ValidationError(
+                "Indique nombre y apellido del propietario (máximo 120 caracteres)."
+            )
         if password != password_confirm:
             raise ValidationError("La contraseña y su confirmación no coinciden.")
 
