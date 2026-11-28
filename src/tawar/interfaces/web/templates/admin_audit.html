@@ -4,7 +4,7 @@
 <section class="page-content">
     <header class="page-header">
         <div><span class="eyebrow"><span class="eyebrow-mark"></span>Seguridad</span><h1>Auditoría</h1><p class="text-muted">Historial de acciones y trazabilidad del sistema.</p></div>
-        <button class="btn btn-quiet" type="button" hx-get="/admin/audit/verify" hx-target="#verify-result" hx-swap="innerHTML">
+        <button class="btn btn-quiet" type="button" hx-get="/admin/audit/verify" hx-target="#verify-result" hx-swap="innerHTML" hx-indicator="#verify-loading" aria-describedby="verify-loading">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 16 4v5c0 4-2.5 7-6 9-3.5-2-6-5-6-9V4l6-2Z"/><path d="m7 10 2 2 4-4"/></svg>
             Verificar integridad
         </button>
@@ -17,7 +17,7 @@
             <button type="submit" class="btn btn-primary">Aplicar filtros</button>
             {% if selected_event or selected_user %}<a class="btn btn-quiet" href="/admin/audit">Limpiar</a>{% endif %}
         </form>
-        <div class="table-toolbar audit-toolbar"><span class="table-count">{{ total_records }} registros</span><span class="table-count">Página {{ page }} de {{ total_pages }}</span></div>
+        <div class="table-toolbar audit-toolbar"><span class="table-count" aria-live="polite">{{ total_records }} registros</span><span class="table-count">Página {{ page }} de {{ total_pages }}</span></div>
         <div class="table-wrap">
             <table class="data-table audit-table">
                 <thead><tr><th>Fecha (UTC)</th><th>Evento</th><th>Usuario</th><th>Detalle</th><th>Verificación</th></tr></thead>
@@ -25,12 +25,12 @@
                 {% for r in records %}
                     <tr>
                         <td class="audit-date">{{ r.created_at_utc[:19].replace("T", " ") }}</td>
-                        <td><strong>{{ r.event_type }}</strong></td>
-                        <td>{{ r.actor_user_id or "Sistema" }}</td>
+                        <td><span class="ui-badge ui-badge--neutral"><strong>{{ r.event_type }}</strong></span></td>
+                        <td>{% if r.actor_user_id %}{% for audit_user in all_users %}{% if audit_user.id == r.actor_user_id %}{{ audit_user.display_name or audit_user.username }}<small class="audit-user-handle">@{{ audit_user.username }}</small>{% endif %}{% endfor %}{% else %}Sistema{% endif %}</td>
                         <td class="audit-detail" title="{{ r.detail_json }}">{{ r.detail_json }}</td>
                         <td><span class="audit-hash" title="Hash SHA-256: {{ r.hash }}&#10;Hash anterior: {{ r.prev_hash }}">{{ r.hash[:10] }}…</span></td>
                     </tr>
-                {% else %}<tr><td colspan="5" class="empty-state">No hay registros para estos filtros.</td></tr>{% endfor %}
+                {% else %}<tr><td colspan="5"><div class="ui-empty ui-empty--table"><span class="ui-empty__icon" aria-hidden="true">⌕</span><h3>No hay registros</h3><p>Modifica los filtros para consultar otros eventos.</p></div></td></tr>{% endfor %}
                 </tbody>
             </table>
         </div>
