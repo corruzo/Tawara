@@ -24,7 +24,7 @@
                 <input id="user-search" type="search" name="search" value="{{ search }}" placeholder="Buscar por nombre o usuario">
                 <button class="btn btn-quiet" type="submit">Buscar</button>
             </form>
-            <span class="table-count">{{ total_users }} {{ "personas" if total_users != 1 else "persona" }}</span>
+            <span class="table-count" aria-live="polite">{{ total_users }} {{ "personas" if total_users != 1 else "persona" }}</span>{% if search %}<a class="btn btn-quiet btn-sm" href="/admin/users" aria-label="Limpiar búsqueda">Limpiar</a>{% endif}
         </div>
 
         <div class="table-wrap">
@@ -41,7 +41,7 @@
                                 <span class="user-cell-copy"><strong>{{ person_name }}</strong><small>@{{ u.username }}</small></span>
                             </div>
                         </td>
-                        <td><span class="role-chip">{{ "Propietario" if u.role.value == "owner" else ("Supervisor" if u.role.value == "supervisor" else "Cajero") }}</span></td>
+                        <td><span class="ui-badge ui-badge--info">{{ "Propietario" if u.role.value == "owner" else ("Supervisor" if u.role.value == "supervisor" else "Cajero") }}</span></td>
                         <td>
                             {% if u.active %}<span class="state-pill state-pill--active">Activo</span>{% else %}<span class="state-pill state-pill--inactive">Inactivo</span>{% endif %}
                             {% if u.locked_until_utc %}<span class="state-pill state-pill--locked">Bloqueado</span>{% endif %}
@@ -75,7 +75,7 @@
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="4" class="empty-state">No hay usuarios que coincidan con la búsqueda.</td></tr>
+                    <tr><td colspan="4"><div class="ui-empty ui-empty--table"><span class="ui-empty__icon" aria-hidden="true">⌕</span><h3>No encontramos usuarios</h3><p>Prueba con otro nombre o usuario, o limpia el filtro.</p>{% if search %}<a class="btn btn-quiet" href="/admin/users">Limpiar búsqueda</a>{% endif %}</div></td></tr>
                 {% endfor %}
                 </tbody>
             </table>
@@ -105,8 +105,8 @@
         <div class="modal-body">
             <div class="form-field"><label for="new-display-name">Nombre y apellido</label><input id="new-display-name" type="text" name="display_name" required maxlength="120" autocomplete="name" placeholder="Ej. Carlos Pérez"></div>
             <div class="form-field"><label for="new-username">Usuario de acceso</label><input id="new-username" type="text" name="username" required maxlength="100" autocomplete="off"></div>
-            <div class="form-field"><label for="new-role">Rol</label><select id="new-role" name="role" required>{% for r in roles %}<option value="{{ r.value }}">{{ "Propietario" if r.value == "owner" else ("Supervisor" if r.value == "supervisor" else "Cajero") }}</option>{% endfor %}</select></div>
-            <div class="form-field"><label for="new-secret">PIN o contraseña inicial</label><input id="new-secret" type="password" name="secret" required autocomplete="new-password"></div>
+            <fieldset class="form-field role-choice-field"><legend>Rol de acceso</legend><div class="role-choice-grid">{% for r in roles %}<label class="ui-choice role-choice"><input type="radio" name="role" value="{{ r.value }}" {% if loop.first %}checked{% endif %} required><span><strong>{{ "Propietario" if r.value == "owner" else ("Supervisor" if r.value == "supervisor" else "Cajero") }}</strong><small>{{ "Acceso completo y administración" if r.value == "owner" else ("Supervisión y control" if r.value == "supervisor" else "Operación diaria") }}</small></span></label>{% endfor %}</div></fieldset>
+            <div class="form-field"><label for="new-secret">PIN o contraseña inicial</label><div class="password-field"><input id="new-secret" type="password" name="secret" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle="new-secret">Mostrar</button></div></div>
         </div>
         <footer class="modal-footer"><button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">Crear usuario</button></footer>
     </form>
@@ -119,7 +119,7 @@
         <header class="modal-header"><div><span class="eyebrow">Personal</span><h2 id="edit-user-title-{{ u.id }}">Editar usuario</h2></div><button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button></header>
         <div class="modal-body">
             <div class="form-field"><label for="edit-name-{{ u.id }}">Nombre y apellido</label><input id="edit-name-{{ u.id }}" type="text" name="display_name" value="{{ u.display_name or u.username }}" required maxlength="120"></div>
-            <div class="form-field"><label for="edit-role-{{ u.id }}">Rol</label><select id="edit-role-{{ u.id }}" name="role" required>{% for r in roles %}<option value="{{ r.value }}" {% if r == u.role %}selected{% endif %}>{{ "Propietario" if r.value == "owner" else ("Supervisor" if r.value == "supervisor" else "Cajero") }}</option>{% endfor %}</select></div>
+            <fieldset class="form-field role-choice-field"><legend>Rol de acceso</legend><div class="role-choice-grid">{% for r in roles %}<label class="ui-choice role-choice"><input type="radio" name="role" value="{{ r.value }}" {% if r == u.role %}checked{% endif %} required><span><strong>{{ "Propietario" if r.value == "owner" else ("Supervisor" if r.value == "supervisor" else "Cajero") }}</strong><small>{{ "Acceso completo y administración" if r.value == "owner" else ("Supervisión y control" if r.value == "supervisor" else "Operación diaria") }}</small></span></label>{% endfor %}</div></fieldset>
             <p class="modal-note">El usuario de acceso <strong>@{{ u.username }}</strong> se mantiene sin cambios.</p>
         </div>
         <footer class="modal-footer"><button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">Guardar cambios</button></footer>
@@ -129,7 +129,7 @@
     <form method="POST" action="/admin/users/{{ u.id }}/reset-secret" class="modal-card">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
         <header class="modal-header"><div><span class="eyebrow">Seguridad</span><h2 id="reset-user-title-{{ u.id }}">Restablecer acceso</h2></div><button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button></header>
-        <div class="modal-body"><p class="text-muted">Define un nuevo PIN o contraseña para <strong>{{ u.display_name or u.username }}</strong>. Sus sesiones actuales serán cerradas.</p><div class="form-field"><label for="reset-secret-{{ u.id }}">Nuevo PIN o contraseña</label><input id="reset-secret-{{ u.id }}" type="password" name="new_secret" required autocomplete="new-password"></div></div>
+        <div class="modal-body"><p class="text-muted">Define un nuevo PIN o contraseña para <strong>{{ u.display_name or u.username }}</strong>. Sus sesiones actuales serán cerradas.</p><div class="form-field"><label for="reset-secret-{{ u.id }}">Nuevo PIN o contraseña</label><div class="password-field"><input id="reset-secret-{{ u.id }}" type="password" name="new_secret" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle="reset-secret-{{ u.id }}">Mostrar</button></div></div></div>
         <footer class="modal-footer"><button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">Restablecer acceso</button></footer>
     </form>
 </dialog>
