@@ -13,7 +13,14 @@ class DatabaseBusyError(RuntimeError):
     """Indica que otra instancia u operación mantiene un lock de base de datos."""
 
 
-class _WindowsLockApi(Protocol):\n    LK_NBLCK: int\n    LK_UNLCK: int\n\n    def locking(self, file_descriptor: int, mode: int, nbytes: int) -> None: ...\n\n\nclass _PosixLockApi(Protocol):
+class _WindowsLockApi(Protocol):
+    LK_NBLCK: int
+    LK_UNLCK: int
+
+    def locking(self, file_descriptor: int, mode: int, nbytes: int) -> None: ...
+
+
+class _PosixLockApi(Protocol):
     LOCK_EX: int
     LOCK_NB: int
     LOCK_UN: int
