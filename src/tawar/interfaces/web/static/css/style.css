@@ -1040,7 +1040,7 @@ body:has(.app-shell){min-height:100dvh;display:flex;flex-direction:column}
 .sidebar-brand-copy{display:flex!important}
 .sidebar-user-copy,.profile-chevron,.sidebar-label,.sidebar-section-label{display:initial}
 .sidebar-nav{flex:1 1 auto;min-height:0}
-.sidebar-footer{margin: auto 0 0;padding:12px 4px 0;display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.sidebar-footer{margin: auto 0 0;padding:12px 4px 0;display:flex;flex-direction:column;align-items:stretch;gap:12px}.profile-menu{margin:0;flex:0 0 auto}.sidebar-user-copy{display:flex!important}.sidebar-section-label,.sidebar-label{display:block!important}
 .sidebar-local-status{display:flex;align-items:center;gap:8px;padding:0 8px;color:#aebdd0;font-size:11px}
 .profile-menu{width:100%;position:relative}
 .sidebar-user{width:100%;margin:0;padding:10px 8px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.04);cursor:pointer;text-align:left}
@@ -1050,7 +1050,7 @@ body:has(.app-shell){min-height:100dvh;display:flex;flex-direction:column}
 .app-main--authenticated{min-height:100dvh}
 body:has(.app-shell)>.app-footer{display:none}
 .app-sidebar:not(:hover):not(:focus-within) .sidebar-brand{width:100%;min-width:0;justify-content:flex-start;padding:0 10px}
-.app-sidebar:not(:hover):not(:focus-within) .sidebar-brand-copy,.app-sidebar:not(:hover):not(:focus-within) .sidebar-user-copy,.app-sidebar:not(:hover):not(:focus-within) .profile-chevron,.app-sidebar:not(:hover):not(:focus-within) .sidebar-section-label,.app-sidebar:not(:hover):not(:focus-within) .sidebar-label{display:initial}
+.app-sidebar:not(:hover):not(:focus-within) .sidebar-brand-copy{display:flex!important}.app-sidebar:not(:hover):not(:focus-within) .sidebar-user-copy{display:flex!important}.app-sidebar:not(:hover):not(:focus-within) .profile-chevron{display:block!important}.app-sidebar:not(:hover):not(:focus-within) .sidebar-section-label,.app-sidebar:not(:hover):not(:focus-within) .sidebar-label{display:block!important}
 .app-sidebar:not(:hover):not(:focus-within) .sidebar-user{width:100%;justify-content:flex-start;gap:10px;padding:10px 8px}
 .app-sidebar:not(:hover):not(:focus-within) .sidebar-link{justify-content:flex-start;gap:11px;padding:9px 11px}
 .app-sidebar:hover .sidebar-brand,.app-sidebar:focus-within .sidebar-brand{width:100%;min-width:0;justify-content:flex-start}
