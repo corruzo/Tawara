@@ -30,13 +30,13 @@
             {% if user.has_permission(permission_manage_users) %}
             <a href="/admin/users" class="feature-card feature-card--modern">
                 <span class="feature-icon feature-icon--navy" aria-hidden="true">♙</span>
-                <span class="feature-copy"><h2>Gestión de personal</h2><p>Crear usuarios, asignar roles, activar accesos y administrar cuentas del equipo.</p><span class="feature-card__link">Administrar equipo <span aria-hidden="true">→</span></span></span>
+                <span class="feature-copy"><h2>Gestión de personal</h2><p>Crear usuarios, asignar roles, activar accesos y administrar cuentas del equipo.</p><span class="feature-card__link">Administrar equipo</span></span>
             </a>
             {% endif %}
             {% if user.has_permission(permission_view_audit) %}
             <a href="/admin/audit" class="feature-card feature-card--modern">
                 <span class="feature-icon feature-icon--orange" aria-hidden="true">⌁</span>
-                <span class="feature-copy"><h2>Libro de auditoría</h2><p>Consultar actividad, filtrar eventos y comprobar la integridad del registro.</p><span class="feature-card__link">Ver auditoría <span aria-hidden="true">→</span></span></span>
+                <span class="feature-copy"><h2>Libro de auditoría</h2><p>Consultar actividad, filtrar eventos y comprobar la integridad del registro.</p><span class="feature-card__link">Ver auditoría</span></span>
             </a>
             {% endif %}
             {% if not user.has_permission(permission_manage_users) and not user.has_permission(permission_view_audit) %}
