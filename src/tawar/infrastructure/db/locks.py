@@ -74,7 +74,7 @@ class DatabaseFileLock:
             handle = self._path.open("a+b")
             try:
                 if os.name == "nt":
-                    import msvcrt
+                    msvcrt = cast(_WindowsLockApi, importlib.import_module("msvcrt"))
 
                     handle.seek(0, os.SEEK_END)
                     if handle.tell() == 0:
