@@ -48,7 +48,7 @@ class UserService:
         username: str,
         role: Role,
         secret: str,
-        display_name: str = '',
+        display_name: str = "",
     ) -> User:
         if not actor.has_permission(Permission.MANAGE_USERS):
             raise AuthorizationError("Permiso insuficiente para crear usuarios.")
@@ -56,7 +56,7 @@ class UserService:
         clean_username = username.strip()
         clean_display_name = display_name.strip() or clean_username
         if len(clean_display_name) > 120:
-            raise ValidationError('Indique nombre y apellido (máximo 120 caracteres).')
+            raise ValidationError("Indique nombre y apellido (máximo 120 caracteres).")
         if not clean_username:
             raise ValidationError("El nombre de usuario no puede estar vacío.")
 
