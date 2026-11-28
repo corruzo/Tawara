@@ -3,7 +3,7 @@
 {% block title %}Sesión Bloqueada - TAWAR{% endblock %}
 
 {% block content %}
-<section class="card form-page form-page--narrow">
+<section class="locked-page"><div class="locked-card">
     <span class="eyebrow"><span class="eyebrow-mark"></span>Seguridad de la cuenta</span>
     <h1>Sesión bloqueada</h1>
     <p class="text-muted">Por inactividad, ingrese su PIN o contraseña para reanudar.</p>
@@ -25,5 +25,5 @@
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
         <button type="submit" class="btn btn-danger btn-block">Cambiar de usuario (cerrar sesión)</button>
     </form>
-</section>
+</div></section>
 {% endblock %}
