@@ -104,7 +104,10 @@ def change_secret_submit(
         )
 
     # Reautenticar o redirigir con mensaje de éxito
-    response = RedirectResponse(\n        url="/login?toast=secret-updated",\n        status_code=status.HTTP_303_SEE_OTHER,\n    )
+    response = RedirectResponse(
+        url="/login?toast=secret-updated",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
     clear_session_cookie(response, request.app.state.config)
     clear_csrf_seed_cookie(response, request.app.state.config)
     return response
