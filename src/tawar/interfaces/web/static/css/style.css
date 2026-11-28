@@ -1075,3 +1075,12 @@ body:has(.app-shell)>.app-footer{display:none}
  .app-main--authenticated{width:100%;padding:20px 13px;min-height:calc(100dvh - 60px)}
 }
 @media(min-width:721px) and (max-width:980px){.app-sidebar{width:220px;flex-basis:220px}}
+
+/* Lock screen and page-start visual stability */
+.locked-page{width:100%;min-height:calc(100dvh - 40px);display:grid;place-items:center;padding:clamp(12px,3vw,32px)}
+.locked-card{width:min(520px,100%);padding:clamp(22px,4vw,36px);border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:0 16px 48px rgba(15,35,65,.09)}
+.locked-card h1{font-size:clamp(28px,5vw,40px)}
+.locked-card .form-stack{gap:16px}
+.locked-card .auth-divider{margin-top:18px}
+.locked-card .auth-divider .btn{width:100%;white-space:normal}
+@media(max-width:420px){.locked-page{padding:10px}.locked-card{padding:20px 16px;border-radius:14px}}
