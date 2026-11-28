@@ -36,7 +36,7 @@ def list_users(
     total_users = len(all_users)
     total_pages = max(1, (total_users + page_size - 1) // page_size)
     page = min(page, total_pages)
-    users = all_users[(page - 1) * page_size:page * page_size]
+    users = all_users[(page - 1) * page_size : page * page_size]
     templates = request.app.state.templates
     return templates.TemplateResponse(
         request=request,
