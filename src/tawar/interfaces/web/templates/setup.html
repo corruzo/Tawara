@@ -21,18 +21,21 @@
             </div>
 
             <div class="form-field">
-                <label for="owner-display-name">Nombre y apellido del propietario</label><input id="owner-display-name" type="text" name="owner_display_name" value="{{ owner_display_name|default('') }}" required maxlength="120" autocomplete="name" placeholder="Ej. María González"><label for="owner-username">Usuario dueño (Owner)</label>
+                <label for="owner-display-name">Nombre y apellido del propietario</label><input id="owner-display-name" type="text" name="owner_display_name" value="{{ owner_display_name|default('') }}" required maxlength="120" autocomplete="name" placeholder="Ej. María González">
+            </div>
+            <div class="form-field">
+                <label for="owner-username">Usuario dueño</label>
                 <input id="owner-username" type="text" name="owner_username" value="{{ owner_username|default('') }}" required autocomplete="username">
             </div>
 
             <div class="form-field">
                 <label for="password">Contraseña (mínimo 10 caracteres)</label>
-                <input id="password" type="password" name="password" required autocomplete="new-password">
+                <div class="password-field"><input id="password" type="password" name="password" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle="password">Mostrar</button></div>
             </div>
 
             <div class="form-field">
                 <label for="password-confirm">Confirmar contraseña</label>
-                <input id="password-confirm" type="password" name="password_confirm" required autocomplete="new-password">
+                <div class="password-field"><input id="password-confirm" type="password" name="password_confirm" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle="password-confirm">Mostrar</button></div>
             </div>
 
             <button type="submit" class="btn btn-primary btn-block">Comenzar a usar TAWAR</button>
