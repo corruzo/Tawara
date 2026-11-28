@@ -88,7 +88,13 @@ class SqliteUserRepository(UserRepositoryPort):
             )
             VALUES (?, ?, ?, ?, 1, 0, NULL, ?)
             """,
-            (\n                username.strip(),\n                display_name.strip() or username.strip(),\n                role.value,\n                secret_hash,\n                now_iso,\n            ),
+            (
+                username.strip(),
+                display_name.strip() or username.strip(),
+                role.value,
+                secret_hash,
+                now_iso,
+            ),
         )
         new_id = cursor.lastrowid
         cursor.close()
@@ -101,7 +107,10 @@ class SqliteUserRepository(UserRepositoryPort):
 
     def update_display_name(self, user_id: int, display_name: str) -> None:
         cursor = self._conn.cursor()
-        cursor.execute(\n            "UPDATE user SET display_name = ? WHERE id = ?",\n            (display_name.strip(), user_id),\n        )
+        cursor.execute(
+            "UPDATE user SET display_name = ? WHERE id = ?",
+            (display_name.strip(), user_id),
+        )
         cursor.close()
 
     def update_role(self, user_id: int, new_role: Role) -> None:
