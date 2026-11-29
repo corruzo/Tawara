@@ -7,20 +7,20 @@ Este orden atiende primero la confiabilidad y seguridad de la base existente; no
 | Prioridad | Trabajo | Resultado / puerta de aceptación |
 |---|---|---|
 | P0 — Resuelto en Fase 1.2 | H-01: el rate limiting de login fue corregido. Se limita por identidad, dispositivo e IP; solicitudes concurrentes revalidan el umbral dentro de `BEGIN IMMEDIATE`; respuestas de fallo son genéricas. | Verificado en Fase 1.2 con suite y pruebas de autenticación/concurrencia. |
-| P0 — Validado en Fase 1.3 | CSRF, escape XSS, cabeceras de seguridad, manejo de errores, modos HTTP/HTTPS y hosts exactos de confianza. | Suite completa y validaciones estáticas pasan en Python 3.12.10. HTMX sigue siendo un placeholder. |
+| P0 - Validado en Fase 1.3 | CSRF, escape XSS, cabeceras de seguridad, manejo de errores, modos HTTP/HTTPS y hosts exactos de confianza. | Suite completa y validaciones estaticas pasaron entonces; HTMX 2.0.8 local se agrego posteriormente. |
 | P0 — Operación pendiente | TLS/firewall por instalación, restricción del backend detrás del proxy HTTPS y configuración de `trusted_hosts`. | Tawara no crea certificados ni instala reglas; HTTP LAN es sin cifrado. |
 | P1 — Fase 1.1 completada | Eliminar conexión SQLite global; conexión contextual por request, migraciones en lifespan, UoW sin transacciones anidadas, registros de auditoría atómicos y respuesta controlada a locks. | Pruebas deterministas de aislamiento HTTP, escrituras, lecturas durante escritura, rollback, cierre, retry tras lock y consistencia de auditoría. |
 | P1 — Fase 1.4 validada por auditoría independiente | Snapshot SQLite online con cierre WAL/SHM, validación estricta de estructura/manifiesto/checksum/integridad/esquema, restore con lock, copia preventiva, migración en staging, reemplazo atómico y limpieza rollback. | 99 pruebas pasaron y 2 quedaron omitidas por plataforma; Ruff, formato, mypy y `git diff --check` pasaron. Ensayar recuperación en una instalación limpia. |
 | P1 pendiente | Prueba de carga en hardware LAN representativo y preparación operativa. | Medir p95/contención antes de afirmar capacidad; definir arranque/parada, restauración de ensayo y copia fuera del equipo. |
 | P1 | Completar preparación operativa: configuración/ruta de datos estable en Windows y Linux, diagnóstico de IP/puerto, arranque/parada y health check con resultado HTTP apropiado. | Reinicio del servidor con datos intactos; health check distingue fallo de DB; acceso desde un cliente LAN documentado. |
-| P2 — HTMX local añadido | HTMX 2.0.8 vendorizado, licencia adjunta y sin CDN. | Verificar SHA-256 e interacciones hx-* sin Internet. |
-| P2 | Acordar contrato de eventos y añadir outbox más SSE solo con pantallas que lo requieran. | Pruebas de autorización, orden, reconexión, `Last-Event-ID`, cliente lento y reinicio; estado final se recupera consultando HTTP. |
+| P2 - HTMX local instalado | HTMX 2.0.8 vendorizado, licencia adjunta, navegador confirma carga y accion HX de auditoria. | Verificar SHA-256 y probar en mas navegadores. |
+| P2 — primera fase implementada | Outbox transaccional y SSE para personal/auditoría; conexión, reconexión y refresco parcial en el navegador. | Ampliar cuando existan operaciones comerciales; falta prueba de carga LAN y ensayo de reinicio/cambios de red. |
 | P3 | Implementar casos de uso comerciales uno por uno, con entidades/reglas, permisos, idempotencia y auditoría transaccional. | Cada operación tiene invariante, autorización y pruebas de concurrencia/recuperación antes de UI. |
 | Futuro | Añadir plataforma de administración y licencias solo con protocolo firmado/offline aprobado. | Ver [LICENSING_ARCHITECTURE.md](./LICENSING_ARCHITECTURE.md); ninguna dependencia cloud de las operaciones locales. |
 
 La operación de backups y recuperación está descrita en [BACKUP_AND_RECOVERY.md](./BACKUP_AND_RECOVERY.md). Quedan pendientes el cifrado con gestión recuperable de claves, un scheduler de copias y una copia externa, no dependencias de red para la operación comercial.
 
-P0/P1 no se deben saltar para habilitar uso comercial con dinero real. P2 de HTMX es independiente de las operaciones financieras; SSE no es requisito para iniciar la primera pantalla comercial, pero sí para cumplir la visión de actualización en tiempo real antes de declarar dicha capacidad.
+P0/P1 no se deben saltar para habilitar uso comercial con dinero real. P2 de HTMX es independiente de las operaciones financieras; el canal SSE actual sincroniza solo las pantallas administrativas existentes y no certifica sincronización comercial.
 
 ## Estado de validación observado en la auditoría inicial (Fase 0)
 
@@ -56,7 +56,7 @@ Fase 1.3 ya pasan, pero esto no equivale a despliegue comercial.
 1. Falta desplegar TLS/firewall y limitar el acceso al backend por instalación; HTTP LAN sigue siendo texto claro.
 2. Los backups todavía no tienen cifrado, programación automática ni copia fuera del equipo; la carpeta predeterminada comparte el disco de la base.
 3. No hay prueba de carga en red/hardware comercial y no se declara un número de clientes soportado.
-4. HTMX está simulado; las acciones `hx-*` no están operativas, aunque la capa local añade CSRF para cuando se instale.
+4. No hay módulo de tareas ni publicación SSE para operaciones comerciales; el canal actual se limita a personal y auditoría.
 
 Fase 1.2 documenta la política de autenticación en [AUTHENTICATION_SECURITY.md](./AUTHENTICATION_SECURITY.md). Fase 1.3 describe CSRF, XSS, cabeceras y transporte en [WEB_SECURITY.md](./WEB_SECURITY.md). Resolver los bloqueantes operativos y repetir validación antes de promover binarios/servicio para una instalación comercial.
 

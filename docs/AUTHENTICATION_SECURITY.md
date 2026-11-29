@@ -141,8 +141,8 @@ del token permanece en la tabla de sesiones, no en el log de auditoría.
 3. Probar restauración de backup y recuperación de sesión/DB en instalaciones reales.
 4. Medir carga LAN y ajustar las cuotas con pruebas; no se afirma un máximo de
    usuarios concurrentes soportados.
-5. Reemplazar el placeholder HTMX antes de declarar funcionales las interacciones
-   `hx-*`; el JavaScript de seguridad adjunta el token, pero no instala HTMX.
+5. Verificar el SHA-256 de HTMX 2.0.8 local y mantener la validacion de interacciones HX en navegador.
+   `hx-*` ya se procesan con la version local; la capa CSRF agrega el token a las solicitudes HX.
 
 ## Validación de Fase 1.2
 

@@ -116,10 +116,19 @@ def test_dashboard_permission_navigation_and_server_status(
     assert 'class="app-sidebar"' in owner_page.text
     assert 'href="/admin/users" class="sidebar-link' in owner_page.text
     assert 'href="/admin/audit" class="sidebar-link' in owner_page.text
+    assert 'id="account-modal"' in owner_page.text
+    sidebar_nav = owner_page.text.split('<nav class="sidebar-nav"', 1)[1].split("</nav>", 1)[0]
+    assert "Mi cuenta" not in sidebar_nav
     assert 'id="profile-dropdown"' in owner_page.text
+    assert owner_page.text.count('data-modal-open="account-modal"') == 1
+    assert 'action="/account/profile" class="form-stack account-form"' in owner_page.text
+    assert 'action="/account/secret" class="form-stack account-form"' in owner_page.text
+    assert 'name="current_secret"' in owner_page.text
+    assert 'name="new_secret"' in owner_page.text
     assert 'action="/logout"' in owner_page.text
-    assert "Mi perfil" in owner_page.text
+    assert 'data-modal-autopen' not in owner_page.text
     assert "Cerrar sesión" in owner_page.text
+    assert "Mi cuenta" in owner_page.text
 
     client.cookies.clear()
     cajero_repo = SqliteUserRepository(db_connection)
@@ -136,7 +145,7 @@ def test_dashboard_permission_navigation_and_server_status(
     assert 'class="app-sidebar"' in cashier_page.text
     assert "Gestión de personal" not in cashier_page.text
     assert "Libro de auditoría" not in cashier_page.text
-    assert 'href="/account/profile" class="sidebar-link' in cashier_page.text
+    assert 'data-modal-open="account-modal"' in cashier_page.text
 
 
 def test_lockout_after_five_failed_attempts(
@@ -277,22 +286,56 @@ def test_profile_name_can_be_updated(
     )
     client.cookies.set("tawar_session", login.cookies["tawar_session"])
 
-    page = client.get("/account/profile")
-    assert page.status_code == 200
-    assert "Mi perfil" in page.text
-    assert 'name="display_name"' in page.text
+    page = client.get("/account/profile", follow_redirects=False)
+    assert page.status_code == 303
+    assert page.headers["location"] == "/?modal=account-modal"
+    modal_page = client.get(page.headers["location"])
+    assert 'action="/account/profile" class="form-stack account-form"' in modal_page.text
 
     response = csrf_post(
         "/account/profile",
-        data={"display_name": "Elena García"},
+        data={"display_name": "Elena García", "return_to": "/"},
         follow_redirects=False,
     )
     assert response.status_code == 303
-    assert "profile-saved" in response.headers["location"]
+    assert response.headers["location"] == "/?modal=account-modal&toast=profile-saved"
+    modal_page = client.get(response.headers["location"])
+    assert 'data-modal-autopen' in modal_page.text
+    assert 'action="/account/secret" class="form-stack account-form"' in modal_page.text
 
     user = SqliteUserRepository(db_connection).get_by_username("el_dueno")
     assert user is not None
     assert user.display_name == "Elena García"
+
+
+def test_invalid_modal_secret_returns_to_open_account_dialog(
+    client: TestClient, db_connection: sqlite3.Connection, csrf_post
+) -> None:
+    setup_users(db_connection)
+    login = csrf_post(
+        "/login",
+        data={"username": "el_dueno", "secret": "claveDueño12345"},
+        follow_redirects=False,
+    )
+    client.cookies.set("tawar_session", login.cookies["tawar_session"])
+
+    response = csrf_post(
+        "/account/secret",
+        data={
+            "current_secret": "claveIncorrecta",
+            "new_secret": "NuevaClave12345",
+            "return_to": "/",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"].startswith(
+        "/?modal=account-modal&account_error="
+    )
+
+    modal_page = client.get(response.headers["location"])
+    assert 'data-modal-autopen' in modal_page.text
+    assert 'class="alert alert-error account-form-error"' in modal_page.text
 
 
 def test_user_creation_uses_modal_and_table_actions(

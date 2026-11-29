@@ -1,0 +1,105 @@
+<div id="users-live-region">
+<section class="table-panel">
+    <div class="table-toolbar">
+        <form method="GET" action="/admin/users" class="table-search">
+            <label class="sr-only" for="user-search">Buscar personal</label>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+            <input id="user-search" type="search" name="search" value="{{ search }}" placeholder="Buscar por nombre o usuario">
+            <button class="btn btn-quiet" type="submit">Buscar</button>
+        </form>
+        <span class="table-count" aria-live="polite">{{ total_users }} persona{% if total_users != 1 %}s{% endif %}</span>
+        {% if search %}<a class="btn btn-quiet btn-sm" href="/admin/users" aria-label="Limpiar búsqueda">Limpiar</a>{% endif %}
+    </div>
+
+    <div class="table-wrap">
+        <table class="data-table user-table">
+            <thead><tr><th>Persona</th><th>Rol</th><th>Acceso</th><th class="actions-heading">Acciones</th></tr></thead>
+            <tbody>
+            {% for u in users %}
+                {% set person_name = u.display_name or u.username %}
+                {% set person_parts = person_name.split() %}
+                <tr>
+                    <td>
+                        <div class="user-cell">
+                            <span class="user-avatar">{% if person_parts|length > 1 %}{{ person_parts[0][0]|upper }}{{ person_parts[-1][0]|upper }}{% else %}{{ person_name[:2]|upper }}{% endif %}</span>
+                            <span class="user-cell-copy"><strong>{{ person_name }}</strong><small>@{{ u.username }}</small></span>
+                        </div>
+                    </td>
+                    <td><span class="ui-badge ui-badge--info">{{ "Propietario" if u.role.value == "owner" else ("Supervisor" if u.role.value == "supervisor" else "Cajero") }}</span></td>
+                    <td>
+                        {% if u.active %}<span class="state-pill state-pill--active">Activo</span>{% else %}<span class="state-pill state-pill--inactive">Inactivo</span>{% endif %}
+                        {% if u.locked_until_utc %}<span class="state-pill state-pill--locked">Bloqueado</span>{% endif %}
+                    </td>
+                    <td>
+                        <div class="row-actions">
+                            <button type="button" class="icon-action" data-modal-open="edit-user-{{ u.id }}" aria-label="Editar {{ person_name }}" title="Editar">
+                                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13.5 3.5 3 3M3 17l3.5-.7L16.3 6.5a2.1 2.1 0 0 0-3-3L3.7 14.3 3 17Z"/></svg>
+                            </button>
+                            <button type="button" class="icon-action" data-modal-open="reset-user-{{ u.id }}" aria-label="Restablecer clave de {{ person_name }}" title="Restablecer clave">
+                                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="8" width="14" height="10" rx="2"/><path d="M6 8V6a4 4 0 0 1 8 0v2m-4 4v2"/></svg>
+                            </button>
+                            {% if u.locked_until_utc %}
+                            <form method="POST" action="/admin/users/{{ u.id }}/unlock">
+                                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                                <button type="submit" class="icon-action" title="Desbloquear" aria-label="Desbloquear {{ person_name }}">
+                                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 9V6a5 5 0 0 1 9.5-2M3 9h14v9H3zM10 12v3"/></svg>
+                                </button>
+                            </form>
+                            {% endif %}
+                            {% if u.id != actor.id %}
+                            <form method="POST" action="/admin/users/{{ u.id }}/toggle-active" data-confirm="{{ '¿Desactivar este acceso? El usuario perderá sus sesiones activas.' if u.active else '¿Reactivar el acceso de este usuario?' }}">
+                                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                                <input type="hidden" name="active" value="{{ 'false' if u.active else 'true' }}">
+                                <button type="submit" class="icon-action{% if u.active %} icon-action--danger{% endif %}" title="{{ 'Desactivar' if u.active else 'Activar' }}" aria-label="{{ 'Desactivar' if u.active else 'Activar' }} {{ person_name }}">
+                                    {% if u.active %}<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M5 15 15 5"/></svg>{% else %}<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v8m-4-4h8"/></svg>{% endif %}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="4"><div class="ui-empty ui-empty--table"><span class="ui-empty__icon" aria-hidden="true">⌕</span><h3>No encontramos usuarios</h3><p>Prueba con otro nombre o usuario, o limpia el filtro.</p>{% if search %}<a class="btn btn-quiet" href="/admin/users">Limpiar búsqueda</a>{% endif %}</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if total_pages > 1 %}
+    <nav class="pagination" aria-label="Paginación de usuarios">
+        <span class="pagination-summary">Página {{ page }} de {{ total_pages }}</span>
+        <div class="pagination-controls">
+            {% if page > 1 %}<a class="pagination-link" href="/admin/users?page={{ page - 1 }}&search={{ search|urlencode }}" aria-label="Página anterior">‹</a>{% else %}<span class="pagination-link is-disabled">‹</span>{% endif %}
+            {% for pnum in range(1, total_pages + 1) %}
+                {% if pnum == page %}<span class="pagination-link is-current" aria-current="page">{{ pnum }}</span>
+                {% elif pnum == 1 or pnum == total_pages or (pnum >= page - 1 and pnum <= page + 1) %}<a class="pagination-link" href="/admin/users?page={{ pnum }}&search={{ search|urlencode }}">{{ pnum }}</a>
+                {% elif pnum == page - 2 or pnum == page + 2 %}<span class="pagination-ellipsis">…</span>{% endif %}
+            {% endfor %}
+            {% if page < total_pages %}<a class="pagination-link" href="/admin/users?page={{ page + 1 }}&search={{ search|urlencode }}" aria-label="Página siguiente">›</a>{% else %}<span class="pagination-link is-disabled">›</span>{% endif %}
+        </div>
+    </nav>
+    {% endif %}
+</section>
+
+{% for u in users %}
+<dialog class="app-modal" id="edit-user-{{ u.id }}" aria-labelledby="edit-user-title-{{ u.id }}">
+    <form method="POST" action="/admin/users/{{ u.id }}/update" class="modal-card">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <header class="modal-header"><div><span class="eyebrow">Personal</span><h2 id="edit-user-title-{{ u.id }}">Editar usuario</h2></div><button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button></header>
+        <div class="modal-body">
+            <div class="form-field"><label for="edit-name-{{ u.id }}">Nombre y apellido</label><input id="edit-name-{{ u.id }}" type="text" name="display_name" value="{{ u.display_name or u.username }}" required maxlength="120"></div>
+            <fieldset class="form-field role-choice-field"><legend>Rol de acceso</legend><div class="role-choice-grid">{% for r in roles %}<label class="ui-choice role-choice"><input type="radio" name="role" value="{{ r.value }}" {% if r == u.role %}checked{% endif %} required><span><strong>{{ "Propietario" if r.value == "owner" else ("Supervisor" if r.value == "supervisor" else "Cajero") }}</strong><small>{{ "Acceso completo y administración" if r.value == "owner" else ("Supervisión y control" if r.value == "supervisor" else "Operación diaria") }}</small></span></label>{% endfor %}</div></fieldset>
+            <p class="modal-note">El usuario de acceso <strong>@{{ u.username }}</strong> se mantiene sin cambios.</p>
+        </div>
+        <footer class="modal-footer"><button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">Guardar cambios</button></footer>
+    </form>
+</dialog>
+<dialog class="app-modal" id="reset-user-{{ u.id }}" aria-labelledby="reset-user-title-{{ u.id }}">
+    <form method="POST" action="/admin/users/{{ u.id }}/reset-secret" class="modal-card">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <header class="modal-header"><div><span class="eyebrow">Seguridad</span><h2 id="reset-user-title-{{ u.id }}">Restablecer acceso</h2></div><button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button></header>
+        <div class="modal-body"><p class="text-muted">Define un nuevo PIN o contraseña para <strong>{{ u.display_name or u.username }}</strong>. Sus sesiones actuales serán cerradas.</p><div class="form-field"><label for="reset-secret-{{ u.id }}">Nuevo PIN o contraseña</label><div class="password-field"><input id="reset-secret-{{ u.id }}" type="password" name="new_secret" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle="reset-secret-{{ u.id }}">Mostrar</button></div></div></div>
+        <footer class="modal-footer"><button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">Restablecer acceso</button></footer>
+    </form>
+</dialog>
+{% endfor %}

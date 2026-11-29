@@ -50,7 +50,7 @@ Las pruebas usan SQLite real, archivos temporales, conexiones independientes, `T
 - `BEGIN IMMEDIATE` reserva el escritor al inicio de la operación; no habilita escritores paralelos, evita que dos operaciones dejen sus lecturas-escrituras intercaladas. Las lecturas de WAL pueden continuar viendo la última versión confirmada.
 - No se ha hecho benchmark en LAN, portátil de menor capacidad ni hardware comercial. Cuatro requests simultáneas de prueba verifican aislamiento funcional, no un número de usuarios soportado, latencia ni throughput.
 - Solo se ha validado en Windows con Python 3.12.10 y SQLite 3.49.1; Linux aún requiere ejecución en CI/hardware objetivo.
-- El middleware mantiene la conexión durante la duración de la respuesta ordinaria. No hay endpoints streaming actuales; futuras respuestas SSE/streaming no deben retener esa conexión/transacción y necesitarán un ciclo de vida dedicado.
+- El middleware mantiene la conexión de cada request ordinario. El endpoint SSE no conserva esa conexión al transmitir: cada lectura de eventos y revalidación de sesión usa una conexión SQLite breve e independiente.
 - El esquema actual no modela operaciones comerciales. Al agregarlas, cada movimiento, saldo derivado, idempotency key, auditoría y evento/outbox deberá estar en la misma transacción; deben añadirse pruebas de invariantes comerciales específicas.
 - La política HTTP 503 permite reintento controlado, no ejecuta reintentos ilimitados en servidor. El cliente debe preservar una clave idempotente para comandos comerciales futuros.
 - Persisten riesgos de etapas previas: H-01 de rate-limit para IDs de personal inexistentes, CSRF/TLS, backups y restore; revisar la hoja [TECHNICAL_ROADMAP.md](./TECHNICAL_ROADMAP.md) antes de uso comercial.

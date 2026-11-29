@@ -42,7 +42,11 @@ def audit_list_page(
     templates = request.app.state.templates
     return templates.TemplateResponse(
         request=request,
-        name="admin_audit.html",
+        name=(
+            "partials/admin_audit_region.html"
+            if request.headers.get("X-Tawar-Live") == "true"
+            else "admin_audit.html"
+        ),
         context={
             "records": records,
             "all_users": all_users,

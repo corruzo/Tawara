@@ -1,6 +1,7 @@
 """Rutas de autoservicio de cuenta y pantalla de inicio por rol."""
 
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -17,6 +18,27 @@ from tawar.interfaces.web.deps import (
 )
 
 router = APIRouter()
+
+
+def _account_modal_url(
+    return_to: str,
+    *,
+    toast: str | None = None,
+    error: str | None = None,
+) -> str:
+    if (
+        not return_to.startswith("/")
+        or return_to.startswith("//")
+        or any(char in return_to for char in "\\?#")
+    ):
+        return_to = "/"
+
+    params = {"modal": "account-modal"}
+    if toast:
+        params["toast"] = toast
+    if error:
+        params["account_error"] = error
+    return f"{return_to}?{urlencode(params)}"
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -38,15 +60,13 @@ def home_dashboard(
     )
 
 
-@router.get("/account/profile", response_class=HTMLResponse)
+@router.get("/account/profile")
 def profile_page(
-    request: Request,
     user: User = Depends(get_current_user),
-) -> Any:
-    return request.app.state.templates.TemplateResponse(
-        request=request,
-        name="profile.html",
-        context={"user": user},
+) -> RedirectResponse:
+    return RedirectResponse(
+        url=_account_modal_url("/"),
+        status_code=status.HTTP_303_SEE_OTHER,
     )
 
 
@@ -54,26 +74,31 @@ def profile_page(
 def profile_submit(
     request: Request,
     display_name: str = Form(...),
+    return_to: str | None = Form(None),
     user: User = Depends(get_current_user),
     user_svc: UserService = Depends(get_user_service),
 ) -> Any:
-    user_svc.update_display_name(user, user.id, display_name)
+    try:
+        user_svc.update_display_name(user, user.id, display_name)
+    except ValidationError as exc:
+        return RedirectResponse(
+            url=_account_modal_url(return_to or "/", error=exc.message),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
     return RedirectResponse(
-        url="/account/profile?toast=profile-saved",
+        url=_account_modal_url(return_to or "/", toast="profile-saved"),
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
 
-@router.get("/account/secret", response_class=HTMLResponse)
+@router.get("/account/secret")
 def change_secret_page(
-    request: Request,
     user: User = Depends(get_current_user),
-) -> Any:
-    templates = request.app.state.templates
-    return templates.TemplateResponse(
-        request=request,
-        name="change_secret.html",
-        context={"user": user},
+) -> RedirectResponse:
+    return RedirectResponse(
+        url=_account_modal_url("/"),
+        status_code=status.HTTP_303_SEE_OTHER,
     )
 
 
@@ -82,10 +107,10 @@ def change_secret_submit(
     request: Request,
     current_secret: str = Form(...),
     new_secret: str = Form(...),
+    return_to: str | None = Form(None),
     user: User = Depends(get_current_user),
     auth_svc: AuthService = Depends(get_auth_service),
 ) -> Any:
-    templates = request.app.state.templates
     try:
         auth_svc.change_own_secret(
             user.id,
@@ -95,11 +120,9 @@ def change_secret_submit(
             ip=request.client.host if request.client else "127.0.0.1",
         )
     except (AuthenticationError, ValidationError) as exc:
-        return templates.TemplateResponse(
-            request=request,
-            name="change_secret.html",
-            context={"user": user, "error": exc.message},
-            status_code=400,
+        return RedirectResponse(
+            url=_account_modal_url(return_to or "/", error=exc.message),
+            status_code=status.HTTP_303_SEE_OTHER,
         )
 
     # Reautenticar o redirigir con mensaje de éxito

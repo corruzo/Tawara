@@ -25,6 +25,7 @@ from tawar.infrastructure.db.connection import connection_scope, create_connecti
 from tawar.infrastructure.db.migrator import Migrator
 from tawar.infrastructure.db.uow import SqliteUnitOfWork
 from tawar.infrastructure.repositories.audit_log import SqliteAuditLog
+from tawar.infrastructure.repositories.realtime_event import SqliteRealtimeEventRepository
 from tawar.infrastructure.repositories.user import SqliteUserRepository
 from tawar.infrastructure.security.hasher import hash_secret
 
@@ -161,7 +162,36 @@ def test_business_op_and_audit_rollback_together(
     cursor = db_connection.cursor()
     cursor.execute("SELECT COUNT(*) as cnt FROM audit_log WHERE event_type = 'user_created'")
     assert cursor.fetchone()["cnt"] == 0
+    cursor.execute("SELECT COUNT(*) as cnt FROM realtime_event")
+    assert cursor.fetchone()["cnt"] == 0
     cursor.close()
+
+
+def test_audit_outbox_emits_only_minimal_authorized_topics(
+    db_connection: sqlite3.Connection,
+) -> None:
+    user = SqliteUserRepository(db_connection).create(
+        "audit_actor",
+        Role.OWNER,
+        hash_secret("strongOwnerPassword!"),
+    )
+    audit = SqliteAuditLog(db_connection)
+    user_record = audit.record(
+        "user_created",
+        user.id,
+        details={"display_name": "Nuevo usuario", "password": "do-not-publish"},
+    )
+    login_record = audit.record("user_login_success", user.id)
+    events = SqliteRealtimeEventRepository(db_connection)
+
+    audit_events = events.list_after(0, ("audit",))
+    user_events = events.list_after(0, ("users",))
+
+    assert [event.audit_seq for event in audit_events] == [user_record.seq, login_record.seq]
+    assert len(user_events) == 1
+    assert user_events[0].event_type == "users.changed"
+    assert user_events[0].audit_seq == user_record.seq
+    assert "do-not-publish" not in repr(audit_events + user_events)
 
 
 def test_200_concurrent_writes(tmp_path: Path) -> None:

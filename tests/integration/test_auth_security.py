@@ -173,6 +173,35 @@ def test_absolute_expiration_revokes_session_and_audits(
     assert len(SqliteAuditLog(db_connection).list_records(event_type="session_expired")) == 1
 
 
+def test_stream_session_checks_do_not_extend_idle_timeout(
+    db_connection, fake_clock: FakeClock
+) -> None:
+    user = SqliteUserRepository(db_connection).create("cashier", Role.CASHIER, hash_secret("8492"))
+    service = _auth_service(db_connection, fake_clock)
+    result = service.authenticate_staff_by_pin(user.id, "8492", "device", "192.168.1.10")
+    original_last_seen = result.session.last_seen_at_utc
+
+    fake_clock.set_time(original_last_seen + timedelta(seconds=60))
+    _, active_session, is_locked = service.validate_session(
+        result.raw_token,
+        touch_last_seen=False,
+    )
+    assert not is_locked
+    assert active_session.last_seen_at_utc == original_last_seen
+
+    fake_clock.set_time(original_last_seen + timedelta(seconds=180))
+    _, idle_session, is_locked = service.validate_session(
+        result.raw_token,
+        touch_last_seen=False,
+    )
+    assert is_locked
+    assert idle_session.last_seen_at_utc == original_last_seen
+    assert idle_session.locked_at_utc == fake_clock.now_utc()
+    assert (
+        len(SqliteAuditLog(db_connection).list_records(event_type="session_locked_inactivity")) == 1
+    )
+
+
 def test_unlock_and_secret_change_failures_are_counted_and_audited(
     db_connection, fake_clock: FakeClock
 ) -> None:

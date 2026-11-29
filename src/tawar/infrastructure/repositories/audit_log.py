@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from tawar.application.ports import AuditLogPort
 from tawar.infrastructure.db.uow import SqliteUnitOfWork
+from tawar.infrastructure.repositories.realtime_event import SqliteRealtimeEventRepository
 from tawar.infrastructure.security.hashchain import (
     GENESIS_HASH,
     AuditRecord,
@@ -120,6 +121,11 @@ class SqliteAuditLog(AuditLogPort):
                 prev_hash,
                 rec_hash,
             ),
+        )
+        SqliteRealtimeEventRepository(self._conn).record_audit_change(
+            next_seq,
+            event_type,
+            now_iso,
         )
         cursor.close()
 

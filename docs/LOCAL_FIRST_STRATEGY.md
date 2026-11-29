@@ -4,16 +4,16 @@
 
 El objetivo de producto es una instalación independiente por comercio: una computadora local mantiene la verdad de los datos y sirve la interfaz a los dispositivos de la LAN. Las operaciones comerciales normales no deben requerir Internet.
 
-- **Implementado:** FastAPI sirve páginas y API desde el equipo local; SQLite usa un archivo local, WAL, `synchronous=FULL`, claves foráneas y `busy_timeout`; cada request no estático posee una conexión exclusiva con cierre contextual; hay autenticación, migraciones y auditoría.
-- **Parcial:** configuración del host/puerto y cookie de dispositivo existen, pero no hay descubrimiento de servidor ni administración de direcciones.
-- **No implementado:** las funciones comerciales, reconexión/sincronización de UI, SSE, copia/restauración y despliegue como servicio.
-- **Riesgos pendientes:** TLS/firewall por instalación, backups, reconexión de UI y prueba de carga LAN. CSRF, cabeceras y configuración de host/transporte están implementados; HTMX real sigue pendiente.
+- **Implementado:** FastAPI sirve páginas y API desde el equipo local; SQLite usa un archivo local, WAL, `synchronous=FULL`, claves foráneas y `busy_timeout`; cada request no estático posee una conexión exclusiva con cierre contextual; hay autenticación, migraciones, auditoría y SSE con outbox para personal/auditoría.
+- **Parcial:** la UI reconecta y refresca secciones de personal/auditoría; las funciones comerciales todavía no existen y no publican eventos. El modal de conexión genera localmente un QR con direcciones IPv4 privadas detectadas; no administra direcciones ni configura el firewall.
+- **No implementado:** funciones comerciales, copia/restauración y despliegue como servicio.
+- **Riesgos pendientes:** TLS/firewall por instalacion, backups, reconexion de UI y prueba de carga LAN. CSRF, cabeceras, config host/transporte y HTMX 2.0.8 local estan implementados; SHA-256 pendiente.
 
 ## Red local: modo operativo
 
 ### Comportamiento actual
 
-El punto de entrada `python -m tawar` aplica migraciones y levanta Uvicorn con valores predeterminados `0.0.0.0:8000`. Los dispositivos acceden con navegador por la IP LAN del servidor, pero Tawara no anuncia esa IP. No hay cliente instalable ni enlace de descubrimiento; la IP debe conocerse externamente. La configuración admite archivo TOML o variables `TAWAR_*`, con rutas relativas al directorio de trabajo actual.
+El punto de entrada `python -m tawar` aplica migraciones y levanta Uvicorn con valores predeterminados `0.0.0.0:8000`. El modal «Conectar teléfono», disponible en el acceso y en el menú de cuenta, detecta direcciones IPv4 privadas compatibles con el enlace del servidor y genera un QR SVG sin servicios externos. Si hay varias, se debe elegir la que comparte la red Wi-Fi del teléfono; interfaces virtuales o VPN pueden no ser accesibles. Si el servidor escucha solo en localhost, no hay una dirección privada compatible o está configurado detrás de un proxy HTTPS, el modal informa que no puede generar un enlace directo. El puerto/firewall no se cambia automáticamente y debe permitirse solo en la red privada. La configuración admite archivo TOML o variables `TAWAR_*`, con rutas relativas al directorio de trabajo actual.
 
 La aplicación no necesita servicios cloud para iniciar ni tiene un flujo de ventas que dependa de ellos. Esto describe el estado técnico, no certifica que el producto comercial terminado opere offline: aún no hay operaciones comerciales implementadas.
 
@@ -68,25 +68,21 @@ No usar una carpeta sincronizada/cloud como la ubicación activa de la base ni c
 
 ## Interfaz y actualización en vivo
 
-### Hallazgo verificado sobre HTMX
+### Estado de la actualización en vivo
 
-El archivo de [HTMX local](../src/tawar/interfaces/web/static/vendor/htmx.min.js) contiene el comentario `HTMX local placeholder` y `console.log`; mide 152 bytes y su SHA-256 es `056a62f31b89fca522c718ff98cee52aa79a367220ab7c5ad0f66f2541f54377`. `base.html` lo carga con `defer`. `admin_audit.html` tiene `hx-get` y `hx-target`, y rutas revisan `HX-Request`, pero el script no implementa HTMX y la interacción no puede funcionar como está. No declarar HTMX instalado hasta sustituirlo por una versión real, fijada y con licencia/hash registrados.
+HTMX 2.0.8 se distribuye localmente en `static/vendor/htmx.min.js` (51,250 bytes; licencia Zero-Clause BSD registrada). El navegador confirmo que la biblioteca carga y que la verificacion de auditoria por HX funciona. Su SHA-256 sigue pendiente de verificar.
 
-La plantilla base tampoco implementa indicación real de conexión: muestra estáticamente «En línea». No se detecta SSE, EventSource o WebSocket.
+El navegador usa `EventSource` contra `/events`. La migración `0006_realtime_events.sql` añade un outbox duradero asociado a filas inmutables de auditoría. Cada cambio publicado comparte la transacción de su auditoría; los mensajes contienen solo el tema y la secuencia de auditoría, nunca nombres, credenciales ni datos de negocio.
 
-### Estrategia propuesta para eventos
+La vista de personal se actualiza al recibir cambios de usuarios y la de auditoría al recibir actividad. El indicador de conexión y las notificaciones de interfaz informan estado y reconexión; si el cursor de replay no es válido o quedó demasiado atrás, la UI vuelve a consultar la sección actual. Los roles sin `MANAGE_USERS`/`VIEW_AUDIT` no reciben esos temas.
 
-Preferir SSE para mensajes del servidor a los navegadores y HTTP para comandos. SSE funciona sobre HTTP y evita un protocolo bidireccional innecesario. Usar un outbox persistente, no solo una cola Python en memoria:
+El flujo abre conexiones SQLite breves e independientes para leer el outbox. Revalida periódicamente sesión y permisos sin actualizar `last_seen_at_utc`, por lo que un stream o su heartbeat no mantiene viva una sesión inactiva. Los comandos continúan por HTTP y conservan la validación CSRF.
 
-1. El caso de uso valida y escribe el cambio, auditoría, clave de idempotencia y evento del outbox en una transacción.
-2. Al commit, el endpoint SSE hace disponible un evento con identificador ordenado, tipo de recurso y versión; evitar incluir datos sensibles.
-3. El navegador recibe eventos para invalidar/refrescar la vista pertinente. No aplicar el mismo evento comercial más de una vez.
-4. Al reconectar tras desconexión/reinicio, el cliente envía `Last-Event-ID`. Si el cursor ya no está disponible o se detecta un salto, volver a consultar el estado autoritativo por HTTP.
-5. Cada flujo valida la sesión/permiso, usa heartbeat y limpieza de suscripción. Los errores se reflejan como desconectado; los comandos no se aceptan como exitosos hasta confirmación del servidor.
+### Alcance pendiente
 
-Los cambios que requieren actualización incluyen, según el dominio futuro: caja/turno y responsable, saldo/movimientos de cuenta, catálogo, actividad crítica y estado de conexión. No refrescar toda la aplicación por cada evento ni enviar el libro completo a todos los dispositivos.
+Ampliar el outbox a ventas, caja, inventario, tareas u otros módulos cuando existan sus modelos y operaciones. No refrescar toda la aplicación por cada evento ni enviar el libro completo a todos los dispositivos.
 
-No agregar todavía una extensión SSE a HTMX: primero obtener y verificar HTMX real. Una implementación nativa `EventSource` evita otra dependencia, pero se elegirá cuando exista una pantalla comercial real que necesite el flujo.
+HTMX sigue limitado a solicitudes parciales; SSE es el canal unidireccional de invalidación. Verificar el SHA-256 de HTMX antes de publicar.
 
 ## Seguridad y sesiones en LAN
 
@@ -97,7 +93,7 @@ No agregar todavía una extensión SSE a HTMX: primero obtener y verificar HTMX 
 - Jinja2 autoescapa los valores; se retiraron interpolaciones HTML inseguras, scripts/estilos inline y se aplica CSP same-origin sin `unsafe-inline`.
 - Las cabeceras centrales incluyen CSP, `nosniff`, política de referrer/permisos, framing denegado y `no-store` en páginas dinámicas. HSTS solo se envía en el modo HTTPS declarado.
 - El límite por cuenta/identificador, dispositivo e IP se comprueba dentro de transacciones; el bypass por identificadores inexistentes de H-01 fue corregido y tiene pruebas de concurrencia.
-- Aunque el JavaScript local adjunta CSRF a solicitudes HX, HTMX está simulado por un placeholder y `hx-*` no funciona realmente.
+- HTMX 2.0.8 procesa hx-*; la configuracion evita que inyecte estilos bloqueados por CSP, y el boton de verificacion de auditoria fue probado en navegador.
 - El id de dispositivo es una cookie aleatoria del navegador, no una identidad fuerte del equipo; el cliente puede perderla o cambiarla. No usarlo como única autenticación.
 - El hashchain detecta cambios locales solo si se verifica contra ancla fiable; no es una firma externa ni impide reemplazar toda la base.
 

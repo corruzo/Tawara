@@ -317,7 +317,9 @@ class AuthService:
             raise AuthenticationError(_GENERIC_AUTH_FAILURE)
         return result
 
-    def validate_session(self, raw_token: str) -> tuple[User, Session, bool]:
+    def validate_session(
+        self, raw_token: str, *, touch_last_seen: bool = True
+    ) -> tuple[User, Session, bool]:
         """Valida una sesión existente por token crudo.
 
         Retorna (User, Session, is_locked).
@@ -371,7 +373,7 @@ class AuthService:
                     current_session.device_id,
                 )
                 is_locked = True
-            elif not is_locked:
+            elif not is_locked and touch_last_seen:
                 self._session_repo.update_last_seen(token_h, now_utc)
 
             current_session = self._session_repo.get_by_token_hash(token_h)

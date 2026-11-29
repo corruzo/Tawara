@@ -1,0 +1,160 @@
+"use strict";
+
+(() => {
+    const status = document.querySelector("[data-live-status]");
+    if (!status) return;
+
+    const statusLabel = status.querySelector("[data-live-status-label]");
+    const setStatus = (state, label) => {
+        status.dataset.liveState = state;
+        if (statusLabel) statusLabel.textContent = label;
+    };
+
+    if (!window.EventSource) {
+        setStatus("unavailable", "En vivo no disponible");
+        return;
+    }
+
+    const showToast = (message, type = "info") => {
+        if (window.TawarUI?.toast) {
+            window.TawarUI.toast(message, {type, duration: 6500});
+        }
+    };
+
+    const deferRefresh = (region, refresh) => {
+        if (region.dataset.liveRefreshPending === "true") return;
+        region.dataset.liveRefreshPending = "true";
+
+        const run = () => {
+            delete region.dataset.liveRefreshPending;
+            refresh();
+        };
+        const openDialog = region.querySelector("dialog[open]");
+        if (openDialog) {
+            openDialog.addEventListener("close", run, {once: true});
+            return;
+        }
+
+        const onFocusOut = (event) => {
+            if (event.relatedTarget instanceof Node && region.contains(event.relatedTarget)) return;
+            region.removeEventListener("focusout", onFocusOut);
+            run();
+        };
+        region.addEventListener("focusout", onFocusOut);
+    };
+
+    const refreshRegion = async (id) => {
+        const currentRegion = document.getElementById(id);
+        if (!currentRegion) return;
+
+        const refresh = () => refreshRegion(id);
+        if (currentRegion.querySelector("dialog[open]")) {
+            deferRefresh(currentRegion, refresh);
+            return;
+        }
+        if (currentRegion.contains(document.activeElement)) {
+            deferRefresh(currentRegion, refresh);
+            return;
+        }
+
+        const currentUrl = new URL(window.location.href);
+        currentUrl.hash = "";
+        let response;
+        let markup;
+        try {
+            response = await fetch(currentUrl.pathname + currentUrl.search, {
+                method: "GET",
+                headers: {
+                    "Accept": "text/html",
+                    "X-Tawar-Live": "true"
+                },
+                credentials: "same-origin",
+                cache: "no-store"
+            });
+            if (response.ok) markup = await response.text();
+        } catch {
+            showToast("No se pudo conectar para actualizar esta sección.", "danger");
+            return;
+        }
+        if (!response.ok) {
+            showToast("El servidor no pudo actualizar esta sección.", "danger");
+            return;
+        }
+
+        const parsed = new DOMParser().parseFromString(markup, "text/html");
+        const replacement = parsed.getElementById(id);
+        const liveRegion = document.getElementById(id);
+        if (!replacement || !liveRegion) {
+            showToast("La respuesta del servidor no contiene la sección esperada.", "danger");
+            return;
+        }
+        liveRegion.replaceWith(document.importNode(replacement, true));
+    };
+
+    const refreshCurrentPage = (topics) => {
+        const path = window.location.pathname;
+        if (path === "/admin/users" && topics.has("users")) {
+            void refreshRegion("users-live-region");
+        } else if (path === "/admin/audit" && topics.has("audit")) {
+            void refreshRegion("audit-live-region");
+        }
+    };
+
+    const source = new EventSource("/events");
+    let disconnected = false;
+    let pendingTopics = new Set();
+    let notificationTimer = 0;
+
+    const queueChange = (topic) => {
+        pendingTopics.add(topic);
+        if (notificationTimer) return;
+        notificationTimer = window.setTimeout(() => {
+            const changedTopics = pendingTopics;
+            pendingTopics = new Set();
+            notificationTimer = 0;
+            refreshCurrentPage(changedTopics);
+            const message = window.location.pathname === "/admin/audit" && changedTopics.has("audit")
+                ? "El historial de actividad se actualizó."
+                : changedTopics.has("users")
+                    ? "El personal se actualizó desde otro dispositivo."
+                    : "Se registró actividad nueva.";
+            showToast(message);
+        }, 180);
+    };
+
+    source.onopen = () => {
+        setStatus("connected", "En vivo");
+        if (disconnected) {
+            showToast("Conexión en vivo restablecida.");
+            disconnected = false;
+        }
+    };
+    source.onerror = () => {
+        setStatus("reconnecting", "Reconectando…");
+        disconnected = true;
+    };
+
+    source.addEventListener("live.connected", () => {
+        setStatus("connected", "En vivo");
+        refreshCurrentPage(new Set(["audit", "users"]));
+    });
+    source.addEventListener("live.reset", () => {
+        refreshCurrentPage(new Set(["audit", "users"]));
+    });
+    source.addEventListener("audit.changed", () => queueChange("audit"));
+    source.addEventListener("users.changed", () => queueChange("users"));
+    source.addEventListener("session.locked", () => {
+        source.close();
+        window.location.replace("/locked");
+    });
+    source.addEventListener("session.expired", () => {
+        source.close();
+        window.location.replace("/login");
+    });
+    source.addEventListener("permissions.changed", () => {
+        source.close();
+        window.location.replace("/");
+    });
+
+    window.addEventListener("pagehide", () => source.close(), {once: true});
+})();

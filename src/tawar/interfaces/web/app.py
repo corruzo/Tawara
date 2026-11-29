@@ -42,7 +42,9 @@ from tawar.interfaces.web.routes.account import router as account_router
 from tawar.interfaces.web.routes.admin_audit import router as admin_audit_router
 from tawar.interfaces.web.routes.admin_users import router as admin_users_router
 from tawar.interfaces.web.routes.auth import router as auth_router
+from tawar.interfaces.web.routes.connection import router as connection_router
 from tawar.interfaces.web.routes.health import router as health_router
+from tawar.interfaces.web.routes.realtime import router as realtime_router
 from tawar.interfaces.web.routes.setup import router as setup_router
 from tawar.interfaces.web.security_headers import apply_security_headers
 
@@ -120,7 +122,9 @@ def create_app(
                 if path != "/health" and path != "/setup":
                     user_repo = SqliteUserRepository(conn)
                     if user_repo.count_active_owners() == 0:
-                        if request.method.upper() in {"GET", "HEAD"}:
+                        if request.method.upper() in {"GET", "HEAD"} and not path.startswith(
+                            "/connect/"
+                        ):
                             response = RedirectResponse(url="/setup", status_code=303)
                         else:
                             response = await call_next(request)  # type: ignore[misc]
@@ -201,8 +205,10 @@ def create_app(
     app.include_router(health_router)
     app.include_router(setup_router)
     app.include_router(auth_router)
+    app.include_router(connection_router)
     app.include_router(admin_users_router)
     app.include_router(admin_audit_router)
     app.include_router(account_router)
+    app.include_router(realtime_router)
 
     return app

@@ -10,7 +10,7 @@ instalación.
 |---|---|---|
 | CSRF en métodos que modifican estado | Implementado | Token HMAC-SHA256 ligado a la cookie de sesión o a una semilla preautenticación; token obligatorio para todo método distinto de GET, HEAD y OPTIONS. |
 | Formularios HTML | Implementado | Campo oculto CSRF en formularios de login, configuración inicial, desbloqueo, cuenta y administración. |
-| Cliente HTMX | Parcial | El JavaScript local adjunta el token y presenta errores CSRF, pero `htmx.min.js` continúa siendo un placeholder y no procesa realmente `hx-*`. |
+| Cliente HTMX | Implementado | HTMX 2.0.8 local procesa hx-*; JavaScript adjunta CSRF y presenta errores. El flujo de auditoria fue probado en navegador; SHA-256 pendiente. |
 | Validación de origen y host | Implementado | Si Origin/Referer está presente, esquema y autoridad deben coincidir con el transporte configurado y Host. Un host no confiable no puede ejecutar solicitudes inseguras. |
 | CSP y cabeceras | Implementado | Política central aplicada a respuestas dinámicas y estáticas; CSP sin `unsafe-inline`; HSTS solo en modo HTTPS declarado. |
 | Escape XSS | Implementado para las plantillas revisadas | Jinja2 autoescapa; el HTML de auditoría usa escape explícito; se retiraron handlers/script/estilos inline que impedían una CSP estricta. |
@@ -124,7 +124,7 @@ Las pruebas de integración cubren tokens ausentes, incorrectos, de otra sesión
 rotación, origen ajeno, Host no confiable, solicitud HTMX, login/logout, ausencia
 de efectos laterales, escape XSS, cabeceras y modos HTTP/HTTPS.
 
-Pendiente: HTMX real, prueba de navegador con recursos CSP, despliegue TLS/firewall
+Pendiente: verificar SHA-256 de HTMX,
 por instalación, rotación/renovación amigable de formularios abiertos por más de
 una hora y revisión de seguridad independiente tras el cierre de cambios. Las
 pruebas no cubren todos los navegadores, proxies o amenazas de un equipo local

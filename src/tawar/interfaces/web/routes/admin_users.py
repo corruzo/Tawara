@@ -40,7 +40,11 @@ def list_users(
     templates = request.app.state.templates
     return templates.TemplateResponse(
         request=request,
-        name="admin_users.html",
+        name=(
+            "partials/admin_users_region.html"
+            if request.headers.get("X-Tawar-Live") == "true"
+            else "admin_users.html"
+        ),
         context={
             "users": users,
             "actor": actor,

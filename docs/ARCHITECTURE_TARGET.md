@@ -20,11 +20,11 @@ Tawara es hoy un monolito modular Python/FastAPI. El proceso de aplicación y la
 | FastAPI y páginas Jinja2 | Implementado | `src/tawar/interfaces/web/`; rutas para configuración inicial, autenticación, cuenta, usuarios, auditoría y salud. |
 | Separación por capas | Parcial | Hay `domain`, `application`, `infrastructure` e `interfaces`, puertos y servicios. Algunas rutas manejan detalles de presentación y el CLI contiene SQL directo; el ensamblado y persistencia siguen acoplados a SQLite. |
 | Base de datos local | Implementado | `sqlite3`, archivo predeterminado `data/tawar.db`, WAL, `synchronous=FULL`, claves foráneas y timeout de espera; una conexión cerrada por request. |
-| Migraciones | Implementado | Cuatro migraciones SQL numeradas, transaccionales y con checksum de migraciones aplicadas. |
+| Migraciones | Implementado | Seis migraciones SQL numeradas, transaccionales y con checksum de migraciones aplicadas. |
 | Acceso de usuarios | Parcial | Hay creación inicial del dueño, login con contraseña/PIN, sesiones almacenadas como hash, permisos, bitácora y defensa CSRF explícita. El modo HTTPS-proxy y las cookies se configuran; Tawara no instala TLS. |
 | Auditoría | Parcial | Cadena SHA-256, triggers que rechazan UPDATE/DELETE, CLI para verificar/exportar ancla y evento `database_restored`. Sin un ancla guardada fuera del equipo, una reescritura completa o truncamiento final no se detecta. |
-| HTMX | No implementado funcionalmente | El archivo `static/vendor/htmx.min.js` es un placeholder de 152 bytes que solo registra un mensaje en consola. `admin_audit.html` incluye atributos `hx-*`, pero no hay una biblioteca HTMX que los procese. |
-| Actualizaciones en vivo | No implementado | No hay endpoint SSE, `EventSource`, WebSocket ni mecanismo de reconexión/sincronización. |
+| HTMX | Implementado | HTMX 2.0.8 local; la verificacion de auditoria usa hx-* y se valido en navegador. SHA-256 pendiente de verificar. |
+| Actualizaciones en vivo | Parcial | SSE con outbox transaccional actualiza personal/auditoría; faltan eventos para módulos comerciales aún no implementados. |
 | Operaciones comerciales | No implementadas | El panel muestra tarjetas «Próximamente». No existen catálogo, cuentas comerciales, turnos, caja, recargas ni despachos. |
 | Licencia | Parcial / no funcional | El migrador crea un UUID `install_id` en `app_meta`; no hay entidad de comercio/licencia, verificación firmada, protocolo remoto ni políticas de bloqueo. |
 | Copia y restauración | Implementadas por CLI | `sqlite3.Connection.backup()` genera snapshots consistentes con WAL; el snapshot cierra WAL/SHM mediante checkpoint y modo DELETE antes de publicarse. El manifiesto incluye versión de Tawara, SQLite, esquema, instalación, tamaño y checksum; valida integridad, claves foráneas y migraciones antes de restaurar. Aún no hay programación automática, cifrado ni recuperación ante pérdida física del disco local. |
@@ -72,7 +72,7 @@ flowchart LR
 3. **La base vive solo en el servidor.** Los navegadores envían comandos y leen datos por HTTP(S); no se comparte el archivo SQLite por SMB, NAS, carpeta sincronizada o acceso de red. WAL requiere acceso local fiable y no es una base multi-host.
 4. **PostgreSQL es una opción de evolución, no una migración inmediata.** Considerarlo si mediciones muestran escrituras en cola incompatibles con el SLA, se requieren varios procesos/hosts coordinados o se necesita operación de base de datos más allá de un equipo local. Antes de cambiar, medir en el equipo más débil y probar restauración, concurrencia, migraciones y semántica transaccional. No asumir que cambiar el driver es suficiente: actualmente los repositorios y el UoW son SQLite específicos.
 5. **Transacciones como frontera de consistencia.** Cada operación comercial futura debe validar reglas y persistir movimiento, idempotency key, auditoría y evento/outbox dentro de la misma transacción. Reintentar una solicitud no debe duplicar un cargo o despacho.
-6. **Actualización en vivo mediante SSE propuesto.** Es un canal servidor-a-cliente suficiente para invalidaciones y cambios de vista; los comandos continúan por HTTP. Un outbox persistente permite ordenar eventos y reconectar desde `Last-Event-ID`; el cliente vuelve a consultar el estado autoritativo si perdió eventos. No publicar secretos ni datos comerciales completos en mensajes de broadcast.
+6. **Actualización en vivo mediante SSE.** El outbox duradero, `Last-Event-ID`, heartbeat y refresco parcial de personal/auditoría están implementados. Los comandos continúan por HTTP. Los mensajes solo exponen tema y secuencia de auditoría; ampliar la publicación al crear módulos comerciales, sin enviar secretos ni datos completos en broadcast.
 7. **La licencia permanece en un módulo separado.** El adaptador de licencias consume o produce un estado local firmado; no debe estar en el camino de inicio de sesión ni de cada operación comercial. Ver [LICENSING_ARCHITECTURE.md](./LICENSING_ARCHITECTURE.md).
 
 ## SQLite y PostgreSQL frente a los requisitos
@@ -104,13 +104,13 @@ flowchart LR
 - **Resuelto en Fase 1.1 — ciclo de vida DB:** migraciones usan una conexión de startup cerrada antes de servir requests; cada request tiene su propia conexión. La ruta de desbloqueo agrupa actualización de sesión y auditoría en una transacción.
 - **Alta — capacidad no medida:** las pruebas de integración concurrente verifican aislamiento y consistencia, no son pruebas de carga ni determinan una cantidad soportada de dispositivos o un SLA.
 - **Media — transacciones de sesión:** `last_seen` y revocación individual son sentencias atómicas, pero aún no hay pruebas de carga de sesiones ni un proceso de streaming. Cualquier futuro stream debe tener ciclo de conexión explícito y no retener una transacción abierta.
-- **Resuelto en Fase 1.3 — XSS y cabeceras:** se mantiene el escape automático de Jinja2, se escapa el HTML HTMX de auditoría, se retiró JavaScript/estilo inline y se aplica CSP central. Falta prueba de navegador con HTMX real, pues su archivo local sigue siendo placeholder.
+- **Resuelto: XSS y cabeceras:** se mantiene el escape automatico de Jinja2, se escapa el HTML HTMX de auditoria, se retiraron scripts/estilos inline y se aplica CSP central. El navegador valido la verificacion HTMX; la hoja CSS local evita estilos inline generados por HTMX.
 - **Media — IP variable y firewall:** no existe descubrimiento LAN, servicio de inicio, reserva DHCP guiada ni procedimiento UI para reconectar tras cambio de IP/reinicio.
 - **Resuelto en Fase 1.4 — falta de backup/restore:** la CLI crea snapshots consistentes con la API nativa de SQLite, valida checksum, integridad, claves foráneas y migraciones, y restaura con copia preventiva y reemplazo atómico. La ubicación predeterminada está junto a la base, por lo que todavía no protege contra pérdida física de todo el equipo; los backups no están cifrados ni programados automáticamente.
 - **Media — señal de salud:** `/health` devuelve el estado degradado en el cuerpo JSON, pero responde con HTTP 200 incluso cuando no puede consultar la base. Los supervisores no deben basarse solo en el código HTTP hasta corregirlo.
 - **Media — ancla de auditoría manual:** la cadena y triggers no protegen contra quien pueda editar/reemplazar la base local. El ancla externa solo sirve si se conserva fuera del equipo y se verifica.
-- **Baja — puerta estática:** HTMX aún no está instalado; el único atributo `hx-*` observado no puede funcionar. El código de compatibilidad CSRF no equivale a instalar la biblioteca.
-- **Calidad — tipos:** la ejecución actual de mypy falla en cuatro errores preexistentes; véase [TECHNICAL_ROADMAP.md](./TECHNICAL_ROADMAP.md).
+- **Media: eventos en vivo:** SSE cubre personal y auditoría; no hay módulo de tareas ni sincronización de operaciones comerciales. Falta prueba de carga LAN y extensión por dominio.
+- **Calidad: tipos:** mypy estricto paso el 2026-11-28 (54 archivos fuente).
 
 ## Seguridad de red objetivo
 

@@ -23,7 +23,7 @@
         if (window.TawarUI?.toast) {
             window.TawarUI.toast(message, {
                 type: type === "error" ? "danger" : type,
-                duration: 3800
+                duration: 6500
             });
         }
     };
@@ -61,37 +61,63 @@
         });
     });
 
-    document.querySelectorAll("[data-modal-open]").forEach((trigger) => {
-        trigger.addEventListener("click", () => {
+    document.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element)) return;
+        const trigger = event.target.closest("[data-modal-open]");
+        if (trigger) {
             const modal = document.getElementById(trigger.dataset.modalOpen);
-            if (modal && typeof modal.showModal === "function") modal.showModal();
-        });
-    });
+            if (modal && !modal.open && typeof modal.showModal === "function") modal.showModal();
+            const menu = trigger.closest("[data-profile-menu]");
+            const dropdown = menu && menu.querySelector(".profile-dropdown");
+            const menuTrigger = menu && menu.querySelector("[data-profile-toggle]");
+            if (dropdown) dropdown.hidden = true;
+            if (menuTrigger) menuTrigger.setAttribute("aria-expanded", "false");
+            if (menu) menu.classList.remove("is-open");
+        }
 
-    document.querySelectorAll(".app-modal").forEach((modal) => {
-        modal.querySelectorAll("[data-modal-close]").forEach((button) => {
-            button.addEventListener("click", () => modal.close());
-        });
-        modal.addEventListener("click", (event) => {
-            if (event.target === modal) modal.close();
-        });
-    });
+        const closeButton = event.target.closest("[data-modal-close]");
+        const modal = closeButton
+            ? closeButton.closest("dialog")
+            : event.target.matches("dialog.app-modal")
+                ? event.target
+                : null;
+        if (modal?.open) modal.close();
 
-    document.querySelectorAll("form[data-confirm]").forEach((form) => {
-        form.addEventListener("submit", (event) => {
-            if (!window.confirm(form.dataset.confirm)) event.preventDefault();
-        });
-    });
-
-    document.querySelectorAll("[data-password-toggle]").forEach((button) => {
-        button.addEventListener("click", () => {
-            const input = document.getElementById(button.dataset.passwordToggle);
+        const passwordToggle = event.target.closest("[data-password-toggle]");
+        if (passwordToggle) {
+            const input = document.getElementById(passwordToggle.dataset.passwordToggle);
             if (!input) return;
             const visible = input.type === "text";
             input.type = visible ? "password" : "text";
-            button.textContent = visible ? "Mostrar" : "Ocultar";
-            button.setAttribute("aria-label", visible ? "Mostrar contraseña" : "Ocultar contraseña");
-        });
+            passwordToggle.textContent = visible ? "Mostrar" : "Ocultar";
+            passwordToggle.setAttribute("aria-label", visible ? "Mostrar contraseña" : "Ocultar contraseña");
+        }
+    });
+
+    document.querySelectorAll(".app-modal").forEach((modal) => {
+        if (modal.hasAttribute("data-modal-autopen") && typeof modal.showModal === "function") {
+            modal.showModal();
+            const params = new URLSearchParams(window.location.search);
+            params.delete("modal");
+            params.delete("account_error");
+            const query = params.toString();
+            window.history.replaceState(
+                {},
+                "",
+                window.location.pathname + (query ? "?" + query : "") + window.location.hash
+            );
+        }
+    });
+
+    document.addEventListener("submit", (event) => {
+        const form = event.target;
+        if (
+            form instanceof HTMLFormElement
+            && form.hasAttribute("data-confirm")
+            && !window.confirm(form.dataset.confirm || "")
+        ) {
+            event.preventDefault();
+        }
     });
 
     document.body.addEventListener("htmx:responseError", (event) => {

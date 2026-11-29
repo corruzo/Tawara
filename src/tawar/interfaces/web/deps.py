@@ -82,16 +82,27 @@ def get_setup_service(request: Request) -> SetupService:
 
 
 def get_auth_service(request: Request) -> AuthService:
-    cfg = get_config(request)
+    return build_auth_service(
+        get_config(request),
+        get_clock(request),
+        get_db_connection(request),
+    )
+
+
+def build_auth_service(
+    config: Config,
+    clock: ClockPort,
+    conn: sqlite3.Connection,
+) -> AuthService:
     return AuthService(
-        uow=get_uow(request),
-        user_repo=get_user_repo(request),
-        session_repo=get_session_repo(request),
-        attempt_repo=get_attempt_repo(request),
-        clock=get_clock(request),
-        audit=get_audit_log(request),
-        idle_timeout_staff_seconds=cfg.idle_timeout_staff_seconds,
-        idle_timeout_owner_seconds=cfg.idle_timeout_owner_seconds,
+        uow=SqliteUnitOfWork(conn),
+        user_repo=SqliteUserRepository(conn),
+        session_repo=SqliteSessionRepository(conn),
+        attempt_repo=SqliteLoginAttemptRepository(conn),
+        clock=clock,
+        audit=SqliteAuditLog(conn),
+        idle_timeout_staff_seconds=config.idle_timeout_staff_seconds,
+        idle_timeout_owner_seconds=config.idle_timeout_owner_seconds,
     )
 
 
@@ -112,7 +123,15 @@ def get_current_user(request: Request) -> User:
         raise AuthenticationError("Sesión no iniciada.")
 
     auth_svc = get_auth_service(request)
-    user, session, is_locked = auth_svc.validate_session(token)
+    is_live_refresh = (
+        request.method.upper() == "GET"
+        and request.headers.get("X-Tawar-Live") == "true"
+        and request.url.path in {"/admin/users", "/admin/audit"}
+    )
+    user, session, is_locked = auth_svc.validate_session(
+        token,
+        touch_last_seen=not is_live_refresh,
+    )
 
     if is_locked:
         # Si la sesión está bloqueada, lanzar error para manejo o redirección a /locked
