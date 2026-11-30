@@ -800,7 +800,6 @@ h2 { font-size: clamp(19px, 2vw, 25px); font-weight: 700; }
     .sidebar-link.active { box-shadow: inset 0 -3px var(--orange-600); }
     .sidebar-link:hover .sidebar-icon, .sidebar-link.active .sidebar-icon { color: var(--orange-600); }
 }
-
 /* Sidebar expandible estilo portal corporativo */
 :root{--navy-950:#172f84;--navy-900:#20388f;--navy-800:#2b469d;--navy-700:#3858b4;--navy-100:#e9edfb;--orange-600:#f36b16;--orange-100:#fff0e4;--bg:#f5f2ed;--surface:#fff;--surface-soft:#faf8f5;--text:#18294b;--muted:#73819a;--line:#e7e1d8}
 body{background:var(--bg);color:var(--text)}
