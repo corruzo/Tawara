@@ -7,6 +7,7 @@ Fase 1.3 (CSRF, XSS, cabeceras y errores web): implementada y validada localment
 Fase 1.4 (backup y recuperación SQLite): completada y validada localmente el 2026-11-25; 97 pruebas pasaron y 1 prueba POSIX quedó omitida en Windows, Ruff, formato y mypy correctos.
 Auditoría independiente posterior: completada el 2026-11-25; se corrigieron snapshots con sidecars, limpieza de staging rollback y estructura estricta del directorio; 99 pruebas pasan y 2 quedan omitidas por plataforma, Ruff, formato, mypy y diff-check correctos.
 Fase 1.5 (preparación operativa): launcher Windows añadido, HTMX 2.0.8 local y health degradado con HTTP 503; validación CI y LAN pendientes.
+Etapa 3 (arquitectura de la primera función comercial): diseño del módulo Consumos y Cuentas de Clientes completado en `FEATURE_CUSTOMER_ACCOUNTS.md`; implementación aún no iniciada.
 Siguen pendientes el despliegue TLS/firewall por instalación, carga LAN y backup externo programado (ver `TECHNICAL_ROADMAP.md` y `WEB_SECURITY.md`).
 
 ## Etapas
@@ -21,6 +22,7 @@ Siguen pendientes el despliegue TLS/firewall por instalación, carga LAN y backu
 | 1.2 | Autenticación, sesiones, rate limiting y autorización | completada | 2026-11-24 | 62 pruebas pasadas; Ruff y mypy OK; H-01 corregido |
 | 1.3 | CSRF, XSS, seguridad HTTP y errores | validada localmente | 2026-11-24 | 72 pruebas pasadas en Python 3.12.10; Ruff, formato y mypy OK |
 | 1.4 | Backup, restauración e integridad SQLite | completada; validada localmente | 2026-11-25 | 97 pasadas, 1 omitida (permisos POSIX no aplicables en Windows), Ruff, formato, mypy y diff-check OK |
+| 3 | Arquitectura primera función: consumos y cuentas de clientes | diseño completado; implementación pendiente | 2026-11-28 | Especificación de dominio, dinero, ledger, schema, permisos, UoW, idempotencia, UI y pruebas documentada; sin código de negocio |
 
 ## Pendientes abiertos
 - Verificar SHA-256 de HTMX 2.0.8 vendorizado; versión y licencia registradas. (D-005).
