@@ -1,6 +1,6 @@
 # Sistema de componentes frontend TAWAR
 
-**Fuente única de estilos y comportamiento.** Las páginas deben consumir los mismos componentes `ui-*` y tokens; no crear variaciones de controles por módulo. Antes de añadir un componente, revisar este catálogo y reutilizar la clase/estructura.
+**Guía de consistencia visual.** Las páginas deben reutilizar los componentes disponibles; no asumir que las propuestas de esta guía ya están implementadas. Antes de usar una clase, comprueba que exista en los estilos y que su interacción esté soportada.
 
 ## Principios
 - Server-rendered HTML/Jinja y progressive enhancement. No introducir frameworks ni dependencias/CDN para controles.
@@ -11,25 +11,24 @@
 - Datos financieros/acciones sensibles requieren confirmación clara y no deben depender solo de toast.
 - El servidor sigue siendo autoridad de permisos, validación, CSRF y estados; frontend no sustituye controles backend.
 
-## Catálogo de uso
-| Familia | Clase/HTML compartido |
+## Catálogo
+### Disponible actualmente
+| Familia | Clase/HTML |
 |---|---|
 | Checkbox / Radio | `.ui-choice` + input nativo |
-| Toggle | `.ui-switch` + input nativo (preferible) |
-| Card | `.ui-card`, `.ui-card__body`, `.ui-card__header`, `.ui-card__footer`; links con `.ui-card--interactive` |
-| List / Feed | `.ui-feed`, `.ui-feed-item`, `.ui-feed-icon`, `.ui-feed-content` |
 | Empty | `.ui-empty` |
-| Skeleton | `.ui-skeleton` y modificadores `--text/title/avatar/card` |
-| Modal / Dialog | `<dialog class="ui-dialog">`, `data-dialog-open`, `data-dialog-close` (los actuales `data-modal-*` siguen soportados) |
-| Popover | `<details class="ui-popover">` + `.ui-popover__panel` (native; no JS) |
-| Tooltip | `data-tooltip="..." ` en controles que también tengan nombre accesible |
 | Toast | `window.TawarUI.toast(text,{type,duration})`; type info/success/warning/danger |
-| Alert / Banner | `.ui-alert` + `--info/success/warning/danger`; dismissible con `data-ui-dismissible` y `data-ui-dismiss` |
-| Dropdown | `data-ui-menu-toggle="menu-id"`, `<div id="menu-id" data-ui-menu hidden>` |
-| Context menu | `data-ui-context="menu-id"` en la superficie; mismo menu reutilizado |
-| Badge / Tag / Chip | `.ui-badge` + variantes; `.ui-chip` (evitar color sin texto/meaning) |
+| Alert / Banner | Variantes `.ui-alert--info/success/warning/danger` |
+| Badge | `.ui-badge` con variantes neutral e info |
+| Loading | `.ui-loading-message` para el indicador de auditoría |
+| Modal | `<dialog class="app-modal">` con `data-modal-open` y `data-modal-close` |
 
-## Ejemplos
+### Propuesto, aún no implementado
+Toggle, cards `ui-card`, feeds, skeletons, `ui-dialog`, popovers, tooltips, menus/context menus, chips y alertas dismissibles.
+
+## Ejemplos de referencia para componentes propuestos
+
+Los siguientes patrones no están activos hasta que sus estilos y comportamiento se implementen y validen.
 
 ### Checkbox y radio
 ```html
@@ -78,4 +77,4 @@ Preferir input nativo por formularios/teclado:
 - Los componentes son base visual/UX; la migración de cada pantalla se hace en tareas pequeñas, validando templates, seguridad, accesibilidad y tests en cada PR.
 
 ## Estado de migración
-Esta entrega añade el catálogo y las primitivas globales. Las pantallas existentes se migrarán gradualmente; no se reescribe de forma masiva la UI ni se cambia el comportamiento backend.
+Las pantallas actuales usan el subconjunto indicado como disponible. Los componentes propuestos se añadirán solo cuando una pantalla los necesite; no se cargan estilos ni JavaScript sin consumidores.
