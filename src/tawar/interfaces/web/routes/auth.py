@@ -219,11 +219,18 @@ def unlock_submit(
             ip=request.client.host if request.client else "127.0.0.1",
         )
     except AuthenticationError as exc:
+        try:
+            user, _, _ = auth_svc.validate_session(token)
+        except AuthenticationError:
+            response = RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+            clear_session_cookie(response, request.app.state.config)
+            clear_csrf_seed_cookie(response, request.app.state.config)
+            return response
         templates = request.app.state.templates
         return templates.TemplateResponse(
             request=request,
             name="locked.html",
-            context={"error": exc.message},
+            context={"error": exc.message, "user": user},
             status_code=400,
         )
 
