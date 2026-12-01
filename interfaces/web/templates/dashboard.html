@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Inicio · TAWAR{% endblock %}
+
+{% block content %}
+<section class="dashboard-content dashboard-home" aria-labelledby="page-title">
+    <header class="dashboard-welcome">
+        <div class="page-heading-copy">
+            <span class="eyebrow">RESUMEN DEL SISTEMA</span>
+            <h1 id="page-title">Inicio</h1>
+        </div>
+
+        <div class="dashboard-local-status" role="status">
+            <span class="dashboard-local-status__dot" aria-hidden="true"></span>
+            <strong>Servidor local activo</strong>
+        </div>
+    </header>
+
+    <section class="dashboard-section" aria-labelledby="workspace-title">
+        <div class="dashboard-section__heading">
+            <h2 id="workspace-title">Administración</h2>
+        </div>
+
+        <div class="dashboard-grid">
+            {% if user.has_permission(permission_manage_users) %}
+            <a href="/admin/users" class="feature-card">
+                <span class="feature-icon feature-icon--navy" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="10" cy="7" r="4" />
+                        <path d="M20 8v6m-3-3h6" />
+                    </svg>
+                </span>
+                <span class="feature-copy">
+                    <span class="dashboard-card-kicker">USUARIOS Y PERMISOS</span>
+                    <h2>Personal</h2>
+                    <p>Gestiona las cuentas, los roles y el acceso al sistema.</p>
+                    <span class="feature-card__link">Administrar personal</span>
+                </span>
+            </a>
+            {% endif %}
+
+            {% if user.has_permission(permission_view_audit) %}
+            <a href="/admin/audit" class="feature-card">
+                <span class="feature-icon feature-icon--orange" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                    </svg>
+                </span>
+                <span class="feature-copy">
+                    <span class="dashboard-card-kicker">TRAZABILIDAD</span>
+                    <h2>Auditoría</h2>
+                    <p>Consulta la actividad registrada y verifica su integridad.</p>
+                    <span class="feature-card__link">Consultar auditoría</span>
+                </span>
+            </a>
+            {% endif %}
+
+            {% if not user.has_permission(permission_manage_users) and not user.has_permission(permission_view_audit) %}
+            <div class="ui-empty">
+                <h2>Sin módulos administrativos</h2>
+                <p>Tu cuenta no tiene permisos para acceder a estas herramientas.</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+</section>
+{% endblock %}
