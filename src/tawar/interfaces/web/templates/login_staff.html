@@ -1,54 +1,18 @@
 {% extends "base.html" %}
-
-{% block title %}Iniciar sesión - TAWAR{% endblock %}
-
+{% block title %}Iniciar sesión · TAWAR{% endblock %}
 {% block content %}
 <section class="login-shell">
-    <div class="login-card">
-        <div class="login-brand">
-            <span class="brand-mark" aria-hidden="true">t.</span>
-            <div>
-                <strong>TAWAR</strong>
-                <span>Acceso al sistema</span>
-            </div>
-        </div>
-
-        <div class="login-heading">
-            <span class="eyebrow">Identificación</span>
-            <h1>Inicia sesión</h1>
-            <p>Ingresa tu usuario y tu contraseña o PIN.</p>
-        </div>
-
-        {% if error %}
-        <div class="alert alert-error" role="alert">{{ error }}</div>
-        {% endif %}
-
-        <form method="POST" action="/login" class="form-stack login-form">
-            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-            <div class="form-field">
-                <label for="username">Usuario</label>
-                <input id="username" type="text" name="username"
-                       value="{{ username|default('') }}" required
-                       autocomplete="username" autocapitalize="none" spellcheck="false"
-                       maxlength="100">
-            </div>
-            <div class="form-field">
-                <label for="secret">Contraseña o PIN</label>
-                <div class="password-field">
-                    <input id="secret" type="password" name="secret" required
-                           autocomplete="current-password" inputmode="text" maxlength="512">
-                    <button type="button" class="password-toggle"
-                            data-password-toggle="secret"
-                            aria-label="Mostrar contraseña o PIN">Mostrar</button>
-                </div>
-            </div>
-            <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
-        </form>
-        <button type="button" class="btn btn-quiet btn-block connection-login-trigger"
-                data-modal-open="connection-modal" aria-haspopup="dialog"
-                aria-controls="connection-modal">
-            Conectar desde mi teléfono
-        </button>
-    </div>
+ <div class="login-card">
+  <div class="login-brand"><span class="brand-mark" aria-hidden="true">t.</span><div><strong>TAWAR</strong><span>Gestión comercial local</span></div></div>
+  <div class="login-heading"><span class="eyebrow">ACCESO AL SISTEMA</span><h1>Bienvenido</h1><p>Identifícate para continuar con tu jornada.</p></div>
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="POST" action="/login" class="form-stack login-form">
+   <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+   <div class="form-field"><label for="username">Usuario</label><input id="username" type="text" name="username" value="{{ username|default('') }}" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="100" placeholder="Tu usuario"></div>
+   <div class="form-field"><label for="secret">Contraseña o PIN</label><div class="password-field"><input id="secret" type="password" name="secret" required autocomplete="current-password" maxlength="512" placeholder="Tu contraseña o PIN"><button type="button" class="password-toggle" data-password-toggle="secret">Mostrar</button></div></div>
+   <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
+  </form>
+  <button type="button" class="btn btn-quiet btn-block connection-login-trigger" data-modal-open="connection-modal" aria-haspopup="dialog" aria-controls="connection-modal">Conectar desde mi teléfono</button>
+ </div>
 </section>
 {% endblock %}
