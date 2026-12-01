@@ -151,13 +151,7 @@
                 </section>
             </div>
             <footer class="modal-footer account-modal-footer">
-                <form method="POST" action="/logout">
-                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-                    <button type="submit" class="account-logout">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m10-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
-                        Cerrar sesión
-                    </button>
-                </form>
+                <span class="account-modal-hint">Puedes gestionar el cierre de sesión desde el menú de tu perfil.</span>
                 <button type="button" class="btn btn-primary" data-modal-close>Listo</button>
             </footer>
         </div>
