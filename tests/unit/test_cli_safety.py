@@ -1,7 +1,11 @@
 """Safety checks for administrative CLI operations."""
 
 from tawar.config import Config
-from tawar.infrastructure.db.locks import DatabaseBusyError, DatabaseFileLock, instance_lock_path
+from tawar.infrastructure.db.locks import (
+    DatabaseBusyError,
+    DatabaseFileLock,
+    instance_lock_path,
+)
 from tawar.interfaces import cli
 
 
