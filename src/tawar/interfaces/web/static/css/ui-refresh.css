@@ -1,0 +1,63 @@
+/* TAWAR UI refresh — shell, responsive navigation and shared visual tokens */
+:root{
+ --color-brand-950:#0B1F3A;--color-brand-900:#102A4C;--color-brand-700:#24558A;
+ --color-accent-600:#F36B16;--color-accent-100:#FFF0E5;--color-bg:#F4F6F8;
+ --color-surface:#FFFFFF;--color-surface-muted:#F8FAFC;--color-text:#152238;
+ --color-muted:#647184;--color-border:#DFE6ED;
+ --ui-page-gutter:clamp(16px,2.4vw,36px);
+}
+html{scroll-behavior:smooth}
+body{background:var(--color-bg);color:var(--color-text)}
+.app-shell{min-height:100dvh;align-items:stretch}
+.app-sidebar{position:sticky;top:0;height:100dvh;min-height:100dvh;align-self:flex-start;z-index:40}
+.app-main--authenticated{padding:clamp(20px,2.5vw,36px) var(--ui-page-gutter);overflow-x:clip}
+.sidebar-footer{margin-top:auto;flex-direction:column;align-items:stretch;gap:12px}
+.sidebar-local-status{min-height:32px}
+.profile-menu{position:relative;width:100%}
+.sidebar-user{width:100%;min-height:54px}
+.profile-dropdown{z-index:80}
+.profile-logout-form{margin:0}
+.profile-dropdown-link--logout{width:100%;color:#b42318}
+.profile-dropdown-link--logout:hover{background:#fff4f2}
+.profile-dropdown-link svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mobile-topbar,.mobile-nav-backdrop{display:none}
+:where(button,a,input,select,textarea):focus-visible{outline:3px solid rgba(243,107,22,.32);outline-offset:2px}
+.btn-primary{background:var(--color-accent-600);border-color:var(--color-accent-600)}
+.btn-primary:hover{background:#d95c10}
+.card,.feature-card--modern,.dashboard-guide-card{box-shadow:none}
+.feature-card--modern{transition:border-color .16s ease,background .16s ease}
+.feature-card--modern:hover{transform:none;box-shadow:none;border-color:#f0a16d;background:#fffaf6}
+.dashboard-content--modern{gap:clamp(22px,3vw,36px)}
+.dashboard-welcome{border-radius:14px;background:var(--color-surface);box-shadow:none}
+.dashboard-welcome .dashboard-user-mark{background:var(--color-accent-100);color:#a8490d;border-radius:12px}
+.dashboard-local-status{background:#f2f8f4;border-color:#d8e9de}
+.dashboard-section__heading h2{letter-spacing:-.03em}
+.feature-card--modern{border-radius:12px}
+.feature-icon--orange{background:var(--color-accent-100);color:#a8490d}
+.feature-card__link{color:#b84f0b}
+.dashboard-guide-card{border-radius:10px}
+@media(max-width:720px){
+ body{display:block}
+ .app-shell{display:block;min-height:100dvh}
+ .mobile-topbar{position:sticky;top:0;z-index:60;height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:var(--color-brand-950);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.08)}
+ .mobile-topbar-brand{color:#fff;text-decoration:none;font-size:15px;font-weight:850;letter-spacing:.13em}
+ .mobile-nav-toggle{width:44px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(255,255,255,.2);border-radius:9px;background:transparent}
+ .mobile-nav-toggle span{width:18px;height:2px;border-radius:2px;background:#fff;transition:transform .16s ease,opacity .16s ease}
+ .mobile-nav-toggle[aria-expanded=true] span:first-child{transform:translateY(7px) rotate(45deg)}
+ .mobile-nav-toggle[aria-expanded=true] span:nth-child(2){opacity:0}
+ .mobile-nav-toggle[aria-expanded=true] span:last-child{transform:translateY(-7px) rotate(-45deg)}
+ .app-sidebar{position:fixed;inset:58px auto 0 0;width:min(300px,86vw);height:calc(100dvh - 58px);min-height:0;overflow-y:auto;transform:translateX(-105%);transition:transform .2s ease;box-shadow:12px 0 32px rgba(11,31,58,.2)}
+ body.mobile-nav-open .app-sidebar{transform:translateX(0)}
+ .mobile-nav-backdrop{position:fixed;inset:58px 0 0;z-index:35;display:block;width:100%;border:0;background:rgba(11,31,58,.42);opacity:0;pointer-events:none;transition:opacity .2s ease}
+ body.mobile-nav-open .mobile-nav-backdrop{opacity:1;pointer-events:auto}
+ .app-main--authenticated{width:100%;padding:20px 16px 32px;margin:0}
+ .sidebar-footer{padding-bottom:18px}
+ .dashboard-welcome{gap:16px;padding:18px}
+ .dashboard-welcome__identity{align-items:center}
+ .dashboard-welcome__copy h1{font-size:clamp(23px,6vw,30px)}
+ .dashboard-local-status{align-self:stretch}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ .mobile-nav-toggle span,.app-sidebar,.mobile-nav-backdrop,.feature-card--modern{transition:none!important}
+}
