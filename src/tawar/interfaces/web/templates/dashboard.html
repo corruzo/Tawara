@@ -5,58 +5,50 @@
 {% block content %}
 {% set profile_name = user.display_name or user.username %}
 {% set name_parts = profile_name.split() %}
-<section class="dashboard-content dashboard-content--modern">
-    <header class="dashboard-welcome">
+<section class="dashboard-content dashboard-content--modern dashboard-home">
+    <header class="dashboard-welcome dashboard-home__hero">
         <div class="dashboard-welcome__identity">
             <span class="dashboard-user-mark" aria-hidden="true">{% if name_parts|length > 1 %}{{ name_parts[0][0]|upper }}{{ name_parts[-1][0]|upper }}{% else %}{{ profile_name[:2]|upper }}{% endif %}</span>
             <div class="dashboard-welcome__copy">
-                <span class="eyebrow"><span class="eyebrow-mark"></span>Espacio de trabajo</span>
+                <span class="eyebrow">Panel de trabajo</span>
                 <h1>Hola, {{ profile_name }}</h1>
-                <p>Tu sistema local está listo. Elige una tarea para continuar.</p>
-                <span class="role-chip">{{ "Propietario" if user.role.value == "owner" else ("Supervisor" if user.role.value == "supervisor" else "Cajero") }}</span>
+                <p>¿Qué necesitas gestionar hoy?</p>
             </div>
         </div>
         <div class="dashboard-local-status" role="status">
             <span class="dashboard-local-status__dot" aria-hidden="true"></span>
-            <span><strong>Operación local</strong><small>Los datos se mantienen en este equipo</small></span>
+            <span><strong>Servidor local activo</strong><small>Tu información permanece en este equipo</small></span>
         </div>
     </header>
 
     <section class="dashboard-section" aria-labelledby="dashboard-actions-title">
         <div class="dashboard-section__heading">
-            <div><span class="eyebrow">Accesos</span><h2 id="dashboard-actions-title">¿Qué necesitas hacer?</h2></div>
+            <div><h2 id="dashboard-actions-title">Accesos directos</h2><p class="dashboard-section__description">Entra directamente a las herramientas disponibles para tu cuenta.</p></div>
         </div>
-        <div class="dashboard-grid dashboard-grid--modern">
+        <div class="dashboard-grid dashboard-grid--modern dashboard-home__grid">
             {% if user.has_permission(permission_manage_users) %}
-            <a href="/admin/users" class="feature-card feature-card--modern">
-                <span class="feature-icon feature-icon--navy" aria-hidden="true">♙</span>
-                <span class="feature-copy"><h2>Gestión de personal</h2><p>Crear usuarios, asignar roles, activar accesos y administrar cuentas del equipo.</p><span class="feature-card__link">Administrar equipo</span></span>
+            <a href="/admin/users" class="feature-card feature-card--modern dashboard-home__card">
+                <span class="feature-icon feature-icon--navy" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m-3-3h6"/></svg>
+                </span>
+                <span class="feature-copy"><span class="dashboard-card-kicker">Equipo</span><h2>Personal</h2><p>Administra usuarios, roles y permisos de acceso.</p><span class="feature-card__link">Gestionar personal <span aria-hidden="true">→</span></span></span>
             </a>
             {% endif %}
             {% if user.has_permission(permission_view_audit) %}
-            <a href="/admin/audit" class="feature-card feature-card--modern">
-                <span class="feature-icon feature-icon--orange" aria-hidden="true">⌁</span>
-                <span class="feature-copy"><h2>Libro de auditoría</h2><p>Consultar actividad, filtrar eventos y comprobar la integridad del registro.</p><span class="feature-card__link">Ver auditoría</span></span>
+            <a href="/admin/audit" class="feature-card feature-card--modern dashboard-home__card">
+                <span class="feature-icon feature-icon--orange" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                </span>
+                <span class="feature-copy"><span class="dashboard-card-kicker">Control</span><h2>Auditoría</h2><p>Revisa la actividad y los eventos registrados en el sistema.</p><span class="feature-card__link">Consultar actividad <span aria-hidden="true">→</span></span></span>
             </a>
             {% endif %}
             {% if not user.has_permission(permission_manage_users) and not user.has_permission(permission_view_audit) %}
             <article class="ui-empty dashboard-empty">
                 <span class="ui-empty__icon" aria-hidden="true">✓</span>
                 <h2>Tu espacio está listo</h2>
-                <p>Cuando se habiliten nuevas funciones comerciales, aparecerán aquí para que puedas acceder sin navegar por menús innecesarios.</p>
+                <p>Las herramientas habilitadas para tu cuenta aparecerán aquí.</p>
             </article>
             {% endif %}
-        </div>
-    </section>
-
-    <section class="dashboard-section dashboard-section--guide" aria-labelledby="dashboard-guide-title">
-        <div class="dashboard-section__heading">
-            <div><span class="eyebrow">Uso sencillo</span><h2 id="dashboard-guide-title">Mantén tu operación en orden</h2></div>
-        </div>
-        <div class="dashboard-guide-grid">
-            <article class="dashboard-guide-card"><span class="dashboard-guide-card__number">01</span><div><h3>Usa tu propio acceso</h3><p>Trabaja con tu cuenta para mantener cada acción asociada a la persona correcta.</p></div></article>
-            <article class="dashboard-guide-card"><span class="dashboard-guide-card__number">02</span><div><h3>Confirma antes de guardar</h3><p>Revisa los datos de cada operación. Las acciones importantes deben ser claras y verificables.</p></div></article>
-            <article class="dashboard-guide-card"><span class="dashboard-guide-card__number">03</span><div><h3>El sistema funciona localmente</h3><p>TAWAR está diseñado para continuar trabajando sin depender de una conexión a Internet.</p></div></article>
         </div>
     </section>
 </section>
