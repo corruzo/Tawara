@@ -3,27 +3,23 @@
 {% block title %}Inicio · TAWAR{% endblock %}
 
 {% block content %}
-{% set profile_name = user.display_name or user.username %}
-{% set name_parts = profile_name.split() %}
 <section class="dashboard-content dashboard-content--modern dashboard-home">
     <header class="dashboard-welcome dashboard-home__hero">
         <div class="dashboard-welcome__identity">
-            <span class="dashboard-user-mark" aria-hidden="true">{% if name_parts|length > 1 %}{{ name_parts[0][0]|upper }}{{ name_parts[-1][0]|upper }}{% else %}{{ profile_name[:2]|upper }}{% endif %}</span>
             <div class="dashboard-welcome__copy">
-                <span class="eyebrow">Panel de trabajo</span>
-                <h1>Hola, {{ profile_name }}</h1>
-                <p>¿Qué necesitas gestionar hoy?</p>
+                <span class="eyebrow">TAWAR / INICIO</span>
+                <h1>Panel de control</h1>
             </div>
         </div>
         <div class="dashboard-local-status" role="status">
             <span class="dashboard-local-status__dot" aria-hidden="true"></span>
-            <span><strong>Servidor local activo</strong><small>Tu información permanece en este equipo</small></span>
+            <span><strong>Servidor local activo</strong></span>
         </div>
     </header>
 
     <section class="dashboard-section" aria-labelledby="dashboard-actions-title">
         <div class="dashboard-section__heading">
-            <div><h2 id="dashboard-actions-title">Accesos directos</h2><p class="dashboard-section__description">Entra directamente a las herramientas disponibles para tu cuenta.</p></div>
+            <h2 id="dashboard-actions-title">Herramientas disponibles</h2>
         </div>
         <div class="dashboard-grid dashboard-grid--modern dashboard-home__grid">
             {% if user.has_permission(permission_manage_users) %}
@@ -31,7 +27,12 @@
                 <span class="feature-icon feature-icon--navy" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m-3-3h6"/></svg>
                 </span>
-                <span class="feature-copy"><span class="dashboard-card-kicker">Equipo</span><h2>Gestión de personal</h2><p>Administra usuarios, roles y permisos de acceso.</p><span class="feature-card__link">Gestionar personal <span aria-hidden="true">→</span></span></span>
+                <span class="feature-copy">
+                    <span class="dashboard-card-kicker">Administración</span>
+                    <h2>Personal</h2>
+                    <p>Usuarios, roles y estado de acceso.</p>
+                    <span class="feature-card__link">Abrir módulo</span>
+                </span>
             </a>
             {% endif %}
             {% if user.has_permission(permission_view_audit) %}
@@ -39,14 +40,18 @@
                 <span class="feature-icon feature-icon--orange" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
                 </span>
-                <span class="feature-copy"><span class="dashboard-card-kicker">Control</span><h2>Libro de auditoría</h2><p>Revisa la actividad y los eventos registrados en el sistema.</p><span class="feature-card__link">Consultar actividad <span aria-hidden="true">→</span></span></span>
+                <span class="feature-copy">
+                    <span class="dashboard-card-kicker">Control</span>
+                    <h2>Auditoría</h2>
+                    <p>Eventos, responsables e integridad del registro.</p>
+                    <span class="feature-card__link">Abrir módulo</span>
+                </span>
             </a>
             {% endif %}
             {% if not user.has_permission(permission_manage_users) and not user.has_permission(permission_view_audit) %}
             <article class="ui-empty dashboard-empty">
-                <span class="ui-empty__icon" aria-hidden="true">✓</span>
-                <h2>Tu espacio está listo</h2>
-                <p>Las herramientas habilitadas para tu cuenta aparecerán aquí.</p>
+                <h2>Sin módulos asignados</h2>
+                <p>Solicita al propietario que revise tus permisos de acceso.</p>
             </article>
             {% endif %}
         </div>
