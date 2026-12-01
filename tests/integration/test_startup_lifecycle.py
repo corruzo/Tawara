@@ -1,5 +1,4 @@
 """Smoke tests for fresh startup, health and clean shutdown/restart."""
-
 from fastapi.testclient import TestClient
 
 from tawar.config import Config
