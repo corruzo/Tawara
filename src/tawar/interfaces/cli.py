@@ -24,11 +24,18 @@ from tawar.infrastructure.security.hasher import hash_secret
 def reset_owner_password() -> None:
     """Restablece la contraseña del dueño desde la consola con acceso físico."""
     config = load_config()
+    # Password resets mutate credentials and revoke sessions. Require the server
+    # to be stopped, then serialize against other maintenance commands.
     with DatabaseFileLock(
-        maintenance_lock_path(config.db_path),
+        instance_lock_path(config.db_path),
         "restablecer la contraseña del dueño",
+        reject_same_process_reentry=True,
     ):
-        _reset_owner_password(config.db_path)
+        with DatabaseFileLock(
+            maintenance_lock_path(config.db_path),
+            "restablecer la contraseña del dueño",
+        ):
+            _reset_owner_password(config.db_path)
 
 
 def _reset_owner_password(db_path: Path) -> None:
