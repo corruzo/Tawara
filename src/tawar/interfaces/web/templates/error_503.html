@@ -1,12 +1,10 @@
 {% extends "base.html" %}
-
-{% block title %}Base de datos ocupada - TAWAR{% endblock %}
-
+{% block title %}Base de datos ocupada · TAWAR{% endblock %}
 {% block content %}
-<section class="card error-container">
-    <div class="error-code error-code--warning">503</div>
-    <h1>Base de datos ocupada</h1>
-    <p>{{ message|default("Otra operación está usando la base de datos. Intente de nuevo.") }}</p>
-    <a href="/" class="btn btn-primary">Volver al Inicio</a>
+<section class="error-container" role="main">
+ <div class="error-code error-code--warning">503</div>
+ <h1>Base de datos ocupada</h1>
+ <p>{{ message|default("Otra operación está utilizando la base de datos. Espera un momento e inténtalo de nuevo.") }}</p>
+ <a href="/" class="btn btn-primary">Volver al inicio</a>
 </section>
 {% endblock %}
