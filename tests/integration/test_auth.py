@@ -126,7 +126,7 @@ def test_dashboard_permission_navigation_and_server_status(
     assert 'name="current_secret"' in owner_page.text
     assert 'name="new_secret"' in owner_page.text
     assert 'action="/logout"' in owner_page.text
-    assert 'data-modal-autopen' not in owner_page.text
+    assert "data-modal-autopen" not in owner_page.text
     assert "Cerrar sesión" in owner_page.text
     assert "Mi cuenta" in owner_page.text
 
@@ -300,7 +300,7 @@ def test_profile_name_can_be_updated(
     assert response.status_code == 303
     assert response.headers["location"] == "/?modal=account-modal&toast=profile-saved"
     modal_page = client.get(response.headers["location"])
-    assert 'data-modal-autopen' in modal_page.text
+    assert "data-modal-autopen" in modal_page.text
     assert 'action="/account/secret" class="form-stack account-form"' in modal_page.text
 
     user = SqliteUserRepository(db_connection).get_by_username("el_dueno")
@@ -329,9 +329,7 @@ def test_invalid_modal_secret_returns_to_open_account_dialog(
         follow_redirects=False,
     )
     assert response.status_code == 303
-    assert response.headers["location"].startswith(
-        "/?modal=account-modal&account_error="
-    )
+    assert response.headers["location"].startswith("/?modal=account-modal&account_error=")
 
     modal_page = client.get(response.headers["location"])
     assert 'data-modal-autopen' in modal_page.text
