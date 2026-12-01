@@ -12,6 +12,7 @@ from tawar.infrastructure.db.connection import create_connection
 from tawar.infrastructure.db.locks import (
     DatabaseBusyError,
     DatabaseFileLock,
+    instance_lock_path,
     maintenance_lock_path,
 )
 from tawar.infrastructure.db.migrator import Migrator
