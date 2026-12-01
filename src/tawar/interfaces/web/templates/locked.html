@@ -1,29 +1,17 @@
 {% extends "base.html" %}
-
-{% block title %}Sesión Bloqueada - TAWAR{% endblock %}
-
+{% block title %}Sesión bloqueada · TAWAR{% endblock %}
 {% block content %}
-<section class="locked-page"><div class="locked-card">
-    <span class="eyebrow"><span class="eyebrow-mark"></span>Seguridad de la cuenta</span>
-    <h1>Sesión bloqueada</h1>
-    <p class="text-muted">Por inactividad, ingrese su PIN o contraseña para reanudar.</p>
-
-    {% if error %}
-    <div class="alert alert-error" role="alert">{{ error }}</div>
-    {% endif %}
-
-    <form method="POST" action="/unlock" class="form-stack">
-        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-        <div class="form-field">
-            <label for="secret">PIN o contraseña</label>
-            <div class="password-field"><input id="secret" type="password" name="secret" required autofocus autocomplete="current-password"><button type="button" class="password-toggle" data-password-toggle="secret">Mostrar</button></div>
-        </div>
-        <button type="submit" class="btn btn-primary btn-block">Desbloquear</button>
-    </form>
-
-    <form method="POST" action="/logout" class="auth-divider">
-        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-        <button type="submit" class="btn btn-danger btn-block">Cambiar de usuario (cerrar sesión)</button>
-    </form>
-</div></section>
+<section class="locked-page">
+ <div class="locked-card">
+  <span class="eyebrow">PROTECCIÓN DE LA CUENTA</span><h1>Vuelve a tu sesión</h1>
+  <p class="text-muted">La sesión se bloqueó por inactividad. Confirma tu clave para continuar.</p>
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="POST" action="/unlock" class="form-stack">
+   <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+   <div class="form-field"><label for="secret">Contraseña o PIN</label><div class="password-field"><input id="secret" type="password" name="secret" required autofocus autocomplete="current-password" placeholder="Ingresa tu clave"><button type="button" class="password-toggle" data-password-toggle="secret">Mostrar</button></div></div>
+   <button type="submit" class="btn btn-primary btn-block">Desbloquear sesión</button>
+  </form>
+  <form method="POST" action="/logout" class="auth-divider"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button type="submit" class="btn btn-quiet btn-block">Cerrar sesión y cambiar de usuario</button></form>
+ </div>
+</section>
 {% endblock %}
