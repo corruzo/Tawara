@@ -1,12 +1,10 @@
 {% extends "base.html" %}
-
-{% block title %}Acceso Denegado - TAWAR{% endblock %}
-
+{% block title %}No tienes acceso · TAWAR{% endblock %}
 {% block content %}
-<section class="card error-container">
-    <div class="error-code error-code--warning">403</div>
-    <h1>Acceso Denegado</h1>
-    <p>{{ message|default("No tienes los permisos necesarios para realizar esta acción.") }}</p>
-    <a href="/" class="btn btn-primary">Volver al Inicio</a>
+<section class="error-container" role="main">
+ <div class="error-code error-code--warning">403</div>
+ <h1>No tienes acceso</h1>
+ <p>{{ message|default("Tu cuenta no tiene permisos para abrir este recurso.") }}</p>
+ <a href="/" class="btn btn-primary">Volver al inicio</a>
 </section>
 {% endblock %}
