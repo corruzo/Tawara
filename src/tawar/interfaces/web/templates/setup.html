@@ -1,20 +1,58 @@
 {% extends "base.html" %}
+
 {% block title %}Configurar TAWAR{% endblock %}
+
 {% block content %}
 <section class="login-shell">
- <div class="auth-card">
-  <div class="login-brand"><span class="brand-mark" aria-hidden="true">t.</span><div><strong>TAWAR</strong><span>Configuración inicial</span></div></div>
-  <div class="login-heading"><span class="eyebrow">PRIMER INICIO</span><h1>Configura tu negocio</h1><p>Crea la cuenta propietaria para empezar a utilizar el sistema.</p></div>
-  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
-  <form method="POST" action="/setup" class="form-stack">
-   <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-   <div class="form-field"><label for="venue-name">Nombre del establecimiento</label><input id="venue-name" type="text" name="venue_name" value="{{ venue_name|default('') }}" required autocomplete="organization" placeholder="Nombre de tu negocio"></div>
-   <div class="form-field"><label for="owner-display-name">Nombre y apellido</label><input id="owner-display-name" type="text" name="owner_display_name" value="{{ owner_display_name|default('') }}" required maxlength="120" autocomplete="name" placeholder="Tu nombre completo"></div>
-   <div class="form-field"><label for="owner-username">Usuario de acceso</label><input id="owner-username" type="text" name="owner_username" value="{{ owner_username|default('') }}" required autocomplete="username" placeholder="Crea tu usuario"></div>
-   <div class="form-field"><label for="password">Contraseña (mínimo 10 caracteres)</label><div class="password-field"><input id="password" type="password" name="password" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle="password">Mostrar</button></div></div>
-   <div class="form-field"><label for="password-confirm">Confirmar contraseña</label><div class="password-field"><input id="password-confirm" type="password" name="password_confirm" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle="password-confirm">Mostrar</button></div></div>
-   <button type="submit" class="btn btn-primary btn-block">Crear cuenta y comenzar</button>
-  </form>
- </div>
+    <div class="auth-card">
+        <div class="login-brand">
+            <span class="brand-mark" aria-hidden="true">t.</span>
+            <div>
+                <strong>TAWAR</strong>
+                <span>Configuración inicial</span>
+            </div>
+        </div>
+
+        <div class="login-heading">
+            <span class="eyebrow">PRIMER INICIO</span>
+            <h1>Configura tu negocio</h1>
+            <p>Crea la cuenta propietaria para empezar a utilizar el sistema.</p>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form method="POST" action="/setup" class="form-stack">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+            <div class="form-field">
+                <label for="venue-name">Nombre del establecimiento</label>
+                <input id="venue-name" type="text" name="venue_name" value="{{ venue_name|default('') }}" required autocomplete="organization" placeholder="Nombre de tu negocio">
+            </div>
+            <div class="form-field">
+                <label for="owner-display-name">Nombre y apellido</label>
+                <input id="owner-display-name" type="text" name="owner_display_name" value="{{ owner_display_name|default('') }}" required maxlength="120" autocomplete="name" placeholder="Tu nombre completo">
+            </div>
+            <div class="form-field">
+                <label for="owner-username">Usuario de acceso</label>
+                <input id="owner-username" type="text" name="owner_username" value="{{ owner_username|default('') }}" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Crea tu usuario">
+            </div>
+            <div class="form-field">
+                <label for="password">Contraseña (mínimo 10 caracteres)</label>
+                <div class="password-field">
+                    <input id="password" type="password" name="password" required autocomplete="new-password">
+                    <button type="button" class="password-toggle" data-password-toggle="password">Mostrar</button>
+                </div>
+            </div>
+            <div class="form-field">
+                <label for="password-confirm">Confirmar contraseña</label>
+                <div class="password-field">
+                    <input id="password-confirm" type="password" name="password_confirm" required autocomplete="new-password">
+                    <button type="button" class="password-toggle" data-password-toggle="password-confirm">Mostrar</button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Crear cuenta y comenzar</button>
+        </form>
+    </div>
 </section>
 {% endblock %}
