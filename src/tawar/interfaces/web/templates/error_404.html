@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}No encontramos esa página · TAWAR{% endblock %}
 {% block content %}
-<section class="error-container" role="main">
+<section class="error-container" aria-labelledby="error-title">
  <div class="error-code">404</div>
- <h1>No encontramos esa página</h1>
+ <h1 id="error-title">No encontramos esa página</h1>
  <p>{{ message|default("La dirección puede haber cambiado o el recurso ya no está disponible.") }}</p>
  <a href="/" class="btn btn-primary">Ir al inicio</a>
 </section>
