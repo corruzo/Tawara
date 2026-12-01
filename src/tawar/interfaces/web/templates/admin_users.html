@@ -3,13 +3,24 @@
 {% block title %}Personal · TAWAR{% endblock %}
 
 {% block content %}
-<section class="page-content">
+<section class="page-content" aria-labelledby="page-title">
     <header class="page-header">
-        <div>
-            <h1>Personal</h1>
+        <div class="page-heading-copy">
+            <span class="eyebrow">ADMINISTRACIÓN</span>
+            <h1 id="page-title">Personal</h1>
+            <p class="page-description">Cuentas de acceso, roles y estado de cada usuario.</p>
         </div>
-        <button type="button" class="btn btn-primary" data-modal-open="create-user-modal">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+
+        <button
+            type="button"
+            class="btn btn-primary"
+            data-modal-open="create-user-modal"
+            aria-haspopup="dialog"
+            aria-controls="create-user-modal"
+        >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 4v12M4 10h12" />
+            </svg>
             Nuevo usuario
         </button>
     </header>
@@ -17,18 +28,100 @@
     {% include "partials/admin_users_region.html" %}
 </section>
 
-<dialog class="app-modal" id="create-user-modal" aria-labelledby="create-user-title">
+<dialog
+    class="app-modal"
+    id="create-user-modal"
+    aria-labelledby="create-user-title"
+>
     <form method="POST" action="/admin/users/create" class="modal-card">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-        <header class="modal-header"><div><span class="eyebrow">Equipo</span><h2 id="create-user-title">Nuevo usuario</h2></div><button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button></header>
+
+        <header class="modal-header">
+            <div>
+                <span class="eyebrow">EQUIPO</span>
+                <h2 id="create-user-title">Crear usuario</h2>
+            </div>
+            <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
+        </header>
+
         <div class="modal-body">
-            <div class="form-field"><label for="new-display-name">Nombre y apellido</label><input id="new-display-name" type="text" name="display_name" required maxlength="120" autocomplete="name" placeholder="Ej. Carlos Pérez"></div>
-            <div class="form-field"><label for="new-username">Usuario de acceso</label><input id="new-username" type="text" name="username" required maxlength="100" autocomplete="off"></div>
-            <fieldset class="form-field role-choice-field"><legend>Rol de acceso</legend><div class="role-choice-grid">{% for r in roles %}<label class="ui-choice role-choice"><input type="radio" name="role" value="{{ r.value }}" {% if r.value == "cashier" %}checked{% endif %} required><span><strong>{{ "Propietario" if r.value == "owner" else ("Supervisor" if r.value == "supervisor" else "Cajero") }}</strong><small>{{ "Acceso completo y administración" if r.value == "owner" else ("Supervisión y control" if r.value == "supervisor" else "Operación diaria") }}</small></span></label>{% endfor %}</div></fieldset>
-            <div class="form-field"><label for="new-secret">PIN o contraseña inicial</label><div class="password-field"><input id="new-secret" type="password" name="secret" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle="new-secret">Mostrar</button></div></div>
+            <div class="form-field">
+                <label for="new-display-name">Nombre y apellido</label>
+                <input
+                    id="new-display-name"
+                    type="text"
+                    name="display_name"
+                    required
+                    maxlength="120"
+                    autocomplete="name"
+                    placeholder="Nombre completo"
+                >
+            </div>
+
+            <div class="form-field">
+                <label for="new-username">Usuario de acceso</label>
+                <input
+                    id="new-username"
+                    type="text"
+                    name="username"
+                    required
+                    maxlength="100"
+                    autocomplete="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    placeholder="Nombre de usuario"
+                >
+            </div>
+
+            <fieldset class="form-field role-choice-field">
+                <legend>Rol y permisos</legend>
+                <div class="role-choice-grid">
+                    {% for role_option in roles %}
+                    <label class="ui-choice role-choice">
+                        <input
+                            type="radio"
+                            name="role"
+                            value="{{ role_option.value }}"
+                            {% if role_option.value == "cashier" %}checked{% endif %}
+                            required
+                        >
+                        <span>
+                            <strong>
+                                {{ "Propietario" if role_option.value == "owner" else ("Supervisor" if role_option.value == "supervisor" else "Cajero") }}
+                            </strong>
+                            <small>
+                                {{ "Administración completa del sistema" if role_option.value == "owner" else ("Supervisión y control de operaciones" if role_option.value == "supervisor" else "Acceso a la operación diaria") }}
+                            </small>
+                        </span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+
+            <div class="form-field">
+                <label for="new-secret">PIN o contraseña inicial</label>
+                <div class="password-field">
+                    <input
+                        id="new-secret"
+                        type="password"
+                        name="secret"
+                        required
+                        autocomplete="new-password"
+                        placeholder="Define una clave de acceso"
+                    >
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-password-toggle="new-secret"
+                    >Mostrar</button>
+                </div>
+            </div>
         </div>
-        <footer class="modal-footer"><button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">Crear usuario</button></footer>
+
+        <footer class="modal-footer">
+            <button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Crear usuario</button>
+        </footer>
     </form>
 </dialog>
-
 {% endblock %}
