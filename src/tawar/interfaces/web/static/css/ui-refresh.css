@@ -61,3 +61,20 @@ body{background:var(--color-bg);color:var(--color-text)}
  html{scroll-behavior:auto}
  .mobile-nav-toggle span,.app-sidebar,.mobile-nav-backdrop,.feature-card--modern{transition:none!important}
 }
+
+/* Dashboard hierarchy and responsive bento layout */
+.dashboard-home{max-width:1440px;margin:0 auto}
+.dashboard-home__hero{align-items:center;min-height:150px;padding:clamp(20px,3vw,32px)}
+.dashboard-home__hero .eyebrow{margin-bottom:8px;color:#b84f0b;letter-spacing:.04em;text-transform:none;font-size:12px}
+.dashboard-home__hero h1{font-size:clamp(26px,3vw,34px);margin-bottom:6px}
+.dashboard-home__hero p{margin:0;color:var(--color-muted);font-size:15px}
+.dashboard-section__description{margin:4px 0 0;color:var(--color-muted);font-size:13px}
+.dashboard-home__grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.dashboard-home__card{min-height:176px;padding:24px}
+.dashboard-home__card .feature-icon svg{width:22px;height:22px}
+.dashboard-card-kicker{color:#8a96a5;font-size:11px;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
+.dashboard-home__card .feature-copy h2{font-size:21px}
+.dashboard-home__card .feature-copy p{max-width:420px;font-size:14px;line-height:1.55}
+.dashboard-home__card .feature-card__link{margin-top:7px}
+@media(min-width:1100px){.dashboard-home__card:first-child{grid-column:span 1}.dashboard-home__card{min-height:190px}}
+@media(max-width:720px){.dashboard-home__hero{align-items:stretch}.dashboard-home__grid{grid-template-columns:1fr;gap:12px}.dashboard-home__card{min-height:0;padding:19px}.dashboard-section__description{max-width:38ch;line-height:1.5}}
