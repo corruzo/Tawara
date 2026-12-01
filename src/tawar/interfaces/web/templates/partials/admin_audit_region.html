@@ -1,11 +1,12 @@
 <section class="table-panel" id="audit-live-region">
     <form method="GET" action="/admin/audit" class="audit-filter">
-        <div class="form-field"><label for="event-type">Evento</label><input id="event-type" type="text" name="event_type" value="{{ selected_event }}" placeholder="Todos los eventos"></div>
+        <div class="form-field"><label for="event-type">Tipo de evento</label><input id="event-type" type="search" name="event_type" value="{{ selected_event }}" placeholder="Ej. user.created" autocomplete="off"></div>
         <div class="form-field"><label for="user-id">Usuario</label><select id="user-id" name="user_id"><option value="">Todos</option>{% for u in all_users %}<option value="{{ u.id }}" {% if selected_user == u.id %}selected{% endif %}>{{ u.display_name or u.username }} · {{ u.username }}</option>{% endfor %}</select></div>
         <button type="submit" class="btn btn-primary">Aplicar filtros</button>
         {% if selected_event or selected_user %}<a class="btn btn-quiet" href="/admin/audit">Limpiar</a>{% endif %}
     </form>
     <div class="table-toolbar audit-toolbar"><span class="table-count" aria-live="polite">{{ total_records }} registros</span><span class="table-count">Página {{ page }} de {{ total_pages }}</span></div>
+    {% if selected_event or selected_user %}<div class="active-filters" aria-label="Filtros activos"><span class="active-filters__label">Filtros:</span>{% if selected_event %}<span class="filter-chip">Evento: {{ selected_event }}</span>{% endif %}{% if selected_user %}<span class="filter-chip">Usuario seleccionado</span>{% endif %}<a class="filter-clear" href="/admin/audit">Limpiar filtros</a></div>{% endif %}
     <div class="table-wrap">
         <table class="data-table audit-table">
             <thead><tr><th>Fecha (UTC)</th><th>Evento</th><th>Usuario</th><th>Detalle</th><th>Verificación</th></tr></thead>
@@ -15,7 +16,7 @@
                     <td class="audit-date">{{ r.created_at_utc[:19].replace("T", " ") }}</td>
                     <td><span class="ui-badge ui-badge--neutral"><strong>{{ r.event_type }}</strong></span></td>
                     <td>{% if r.actor_user_id %}{% for audit_user in all_users %}{% if audit_user.id == r.actor_user_id %}{{ audit_user.display_name or audit_user.username }}<small class="audit-user-handle">@{{ audit_user.username }}</small>{% endif %}{% endfor %}{% else %}Sistema{% endif %}</td>
-                    <td class="audit-detail" title="{{ r.detail_json }}">{{ r.detail_json }}</td>
+                    <td class="audit-detail"><details class="audit-detail-disclosure"><summary>Ver detalle</summary><pre>{{ r.detail_json }}</pre></details></td>
                     <td><span class="audit-hash" title="Hash SHA-256: {{ r.hash }}&#10;Hash anterior: {{ r.prev_hash }}">{{ r.hash[:10] }}…</span></td>
                 </tr>
             {% else %}<tr><td colspan="5"><div class="ui-empty ui-empty--table"><span class="ui-empty__icon" aria-hidden="true">⌕</span><h3>No hay registros</h3><p>Modifica los filtros para consultar otros eventos.</p></div></td></tr>{% endfor %}
