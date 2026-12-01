@@ -9,6 +9,24 @@
         <h1>Vuelve a tu sesión</h1>
         <p class="text-muted">La sesión se bloqueó por inactividad. Confirma tu clave para continuar.</p>
 
+        {% if user %}
+        <div class="locked-identity" aria-label="Cuenta que se va a desbloquear">
+            <span class="locked-identity__avatar" aria-hidden="true">
+                {% set identity_name = user.display_name or user.username %}
+                {% set identity_parts = identity_name.split() %}
+                {% if identity_parts|length > 1 %}
+                    {{ identity_parts[0][0]|upper }}{{ identity_parts[-1][0]|upper }}
+                {% else %}
+                    {{ identity_name[:2]|upper }}
+                {% endif %}
+            </span>
+            <span class="locked-identity__copy">
+                <strong>{{ user.display_name or user.username }}</strong>
+                <span>@{{ user.username }}</span>
+            </span>
+        </div>
+        {% endif %}
+
         {% if error %}
         <div class="alert alert-error" role="alert">{{ error }}</div>
         {% endif %}
@@ -16,7 +34,7 @@
         <form method="POST" action="/unlock" class="form-stack">
             <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
             <div class="form-field">
-                <label for="secret">Contraseña o PIN</label>
+                <label for="secret">Contraseña o PIN de {{ user.display_name or user.username }}</label>
                 <div class="password-field">
                     <input id="secret" type="password" name="secret" required autofocus autocomplete="current-password" placeholder="Ingresa tu clave">
                     <button type="button" class="password-toggle" data-password-toggle="secret">Mostrar</button>
