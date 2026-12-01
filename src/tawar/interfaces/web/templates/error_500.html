@@ -1,12 +1,10 @@
 {% extends "base.html" %}
-
-{% block title %}Error del Servidor - TAWAR{% endblock %}
-
+{% block title %}Ocurrió un error · TAWAR{% endblock %}
 {% block content %}
-<section class="card error-container">
-    <div class="error-code">500</div>
-    <h1>Error Inesperado</h1>
-    <p>{{ message|default("Ocurrió un problema en el servidor local. La operación ha sido revertida.") }}</p>
-    <a href="/" class="btn btn-primary">Volver al Inicio</a>
+<section class="error-container" role="main">
+ <div class="error-code">500</div>
+ <h1>Ocurrió un error</h1>
+ <p>{{ message|default("El servidor local no pudo completar la solicitud. Inténtalo nuevamente.") }}</p>
+ <a href="/" class="btn btn-primary">Volver al inicio</a>
 </section>
 {% endblock %}
