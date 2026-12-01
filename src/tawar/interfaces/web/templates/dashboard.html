@@ -31,7 +31,7 @@
                 <span class="feature-icon feature-icon--navy" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m-3-3h6"/></svg>
                 </span>
-                <span class="feature-copy"><span class="dashboard-card-kicker">Equipo</span><h2>Personal</h2><p>Administra usuarios, roles y permisos de acceso.</p><span class="feature-card__link">Gestionar personal <span aria-hidden="true">→</span></span></span>
+                <span class="feature-copy"><span class="dashboard-card-kicker">Equipo</span><h2>Gestión de personal</h2><p>Administra usuarios, roles y permisos de acceso.</p><span class="feature-card__link">Gestionar personal <span aria-hidden="true">→</span></span></span>
             </a>
             {% endif %}
             {% if user.has_permission(permission_view_audit) %}
@@ -39,7 +39,7 @@
                 <span class="feature-icon feature-icon--orange" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
                 </span>
-                <span class="feature-copy"><span class="dashboard-card-kicker">Control</span><h2>Auditoría</h2><p>Revisa la actividad y los eventos registrados en el sistema.</p><span class="feature-card__link">Consultar actividad <span aria-hidden="true">→</span></span></span>
+                <span class="feature-copy"><span class="dashboard-card-kicker">Control</span><h2>Libro de auditoría</h2><p>Revisa la actividad y los eventos registrados en el sistema.</p><span class="feature-card__link">Consultar actividad <span aria-hidden="true">→</span></span></span>
             </a>
             {% endif %}
             {% if not user.has_permission(permission_manage_users) and not user.has_permission(permission_view_audit) %}
