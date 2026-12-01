@@ -8,6 +8,7 @@
             <button class="btn btn-quiet" type="submit">Buscar</button>
         </form>
         <span class="table-count" aria-live="polite">{{ total_users }} persona{% if total_users != 1 %}s{% endif %}</span>
+        {% if search %}<span class="filter-chip" aria-label="Filtro activo">Búsqueda: {{ search }} <a href="/admin/users" aria-label="Quitar filtro">×</a></span>{% endif %}
         {% if search %}<a class="btn btn-quiet btn-sm" href="/admin/users" aria-label="Limpiar búsqueda">Limpiar</a>{% endif %}
     </div>
 
@@ -31,7 +32,7 @@
                         {% if u.locked_until_utc %}<span class="state-pill state-pill--locked">Bloqueado</span>{% endif %}
                     </td>
                     <td>
-                        <div class="row-actions">
+                        <div class="row-actions" aria-label="Acciones de usuario">
                             <button type="button" class="icon-action" data-modal-open="edit-user-{{ u.id }}" aria-label="Editar {{ person_name }}" title="Editar">
                                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13.5 3.5 3 3M3 17l3.5-.7L16.3 6.5a2.1 2.1 0 0 0-3-3L3.7 14.3 3 17Z"/></svg>
                             </button>
