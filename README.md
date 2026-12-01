@@ -2,6 +2,8 @@
 
 Sistema OFFLINE para licorerías y expendios de licor que reemplaza el papel donde se anotan los despachos y consumos de clientes (cervezas por barra, saldos prepagados, cuentas). Corre en un servidor local (laptop con Windows 10/11 o Linux) y se usa desde tablets o celulares del personal por red de área local (LAN).
 
+Antes de poner una instalación en producción, siga la [guía de operación, recuperación y aceptación](docs/OPERATIONS_RUNBOOK.md). Distingue las pruebas automatizadas de las verificaciones que deben hacerse en el PC y la red del comercio.
+
 ## Requisitos
 
 - Python 3.12+
