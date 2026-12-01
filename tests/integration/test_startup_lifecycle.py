@@ -1,4 +1,7 @@
 """Smoke tests for fresh startup, health and clean shutdown/restart."""
+
+import pytest
+
 from fastapi.testclient import TestClient
 
 from tawar.config import Config
@@ -37,6 +40,3 @@ def test_fresh_install_starts_serves_health_and_restarts(
         assert restarted.status_code == 200
         assert restarted.json()["status"] == "ok"
         assert restarted.json()["schema_version"] == 6
-
-
-import pytest
