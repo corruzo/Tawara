@@ -1,16 +1,42 @@
 {% extends "base.html" %}
+
 {% block title %}Auditoría · TAWAR{% endblock %}
+
 {% block content %}
-<section class="page-content">
+<section class="page-content" aria-labelledby="page-title">
     <header class="page-header">
-        <div><h1>Auditoría</h1></div>
-        <button class="btn btn-quiet" type="button" hx-get="/admin/audit/verify" hx-target="#verify-result" hx-swap="innerHTML" hx-indicator="#verify-loading" aria-describedby="verify-loading">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 16 4v5c0 4-2.5 7-6 9-3.5-2-6-5-6-9V4l6-2Z"/><path d="m7 10 2 2 4-4"/></svg>
+        <div class="page-heading-copy">
+            <span class="eyebrow">SEGURIDAD Y CONTROL</span>
+            <h1 id="page-title">Auditoría</h1>
+            <p class="page-description">Historial de acciones y verificación de integridad del registro.</p>
+        </div>
+
+        <button
+            class="btn btn-quiet"
+            type="button"
+            hx-get="/admin/audit/verify"
+            hx-target="#verify-result"
+            hx-swap="innerHTML"
+            hx-indicator="#verify-loading"
+            aria-describedby="verify-loading"
+        >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 2 16 4v5c0 4-2.5 7-6 9-3.5-2-6-5-6-9V4l6-2Z" />
+                <path d="m7 10 2 2 4-4" />
+            </svg>
             Verificar integridad
         </button>
     </header>
-    <div id="verify-loading" class="ui-loading-message htmx-indicator" role="status">Verificando integridad…</div>
+
+    <div
+        id="verify-loading"
+        class="ui-loading-message htmx-indicator"
+        role="status"
+        aria-live="polite"
+    >Verificando la cadena de auditoría…</div>
+
     <div id="verify-result" class="audit-result" aria-live="polite"></div>
+
     {% include "partials/admin_audit_region.html" %}
 </section>
 {% endblock %}
