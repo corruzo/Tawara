@@ -1,66 +1,126 @@
-# TAWAR — Sistema de Diseño (`DESIGN.md`)
+# TAWAR — Design system y dirección de interfaz
 
-Basado en la estética corporativa sobria de **Empresas Polar · 1.000 Empresas** (`polar1000empresas.com`), adaptado a un sistema de gestión local **100% offline**.
+> Documento rector de UX/UI. La implementación debe seguir este documento y la guía de componentes en `docs/FRONTEND_DESIGN_SYSTEM.md`. Priorizar claridad operativa sobre decoración. Mantener el sistema offline-first y server-rendered.
 
----
+## 1. Dirección visual
 
-## 1. Principios de Diseño
+**TAWAR debe sentirse como un producto de gestión comercial moderno, sólido y ágil.** Referencias de calidad: Anthropic (tipografía y calma visual), Meta (claridad de navegación y patrones familiares), ClickUp (densidad configurable y acciones contextuales), sin copiar marcas, layouts ni assets.
 
-1. **Sobriedad institucional, cero estética genérica de IA**
-   - No usar *eyebrows* con puntos de color encima de los títulos (`● PANEL DE TRABAJO`).
-   - No colocar placas o *badges* de rol redundantes junto al saludo (`PROPIETARIO`).
-   - No duplicar avatares ni iniciales dentro del encabezado de página si ya están en la barra lateral.
-2. **Claridad operativa para el dueño y el personal**
-   - Lenguaje directo, humano y sin jerga técnica.
-   - Jerarquía limpia: título claro, subtítulo breve y acciones directas.
-3. **100% Offline-First**
-   - Sin dependencias obligatorias de fuentes o CDNs externos; toda la tipografía usa pilas locales limpias con respaldo del sistema.
-4. **Adaptabilidad real (Laptop, Tablet y Teléfono)**
-   - En escritorio/laptop: barra lateral fija de `100dvh` sin huecos ni franjas inferiores; el perfil del usuario y sus opciones se ubican abajo y abren hacia la derecha.
-   - En móvil/tablet (`<= 720px`): barra superior compacta a ancho completo (`width: 100%`), navegación centrada y menú de usuario a la derecha.
+- Identidad: navy profundo + naranja TAWAR como acento funcional, fondos neutros cálidos, superficies blancas.
+- No usar gradients decorativos, glassmorphism, sombras pesadas, iconos emoji como iconografía de interfaz, ni animaciones que distraigan.
+- Usar iconos SVG consistentes (stroke), no símbolos improvisados, ni flechas decorativas repetidas.
+- El color indica estado/acción; no debe ser la única señal.
+- Lenguaje breve, humano, directo. Eliminar textos que describen lo obvio, duplican títulos o narran el funcionamiento técnico.
+- La interfaz debe ser usable con teclado, lectores de pantalla, touch y reduced motion.
 
----
+## 2. Tokens
 
-## 2. Tokens de Color
-
-Inspirados directamente en los tokens de `polar1000empresas.com`:
-
+### Colores
 | Token | Valor | Uso |
-| :--- | :--- | :--- |
-| `--color-polar-navy` | `#00338d` | Color institucional principal, títulos y foco |
-| `--color-polar-blue` | `#003b71` | Superficies oscuras de guía / contraste |
-| `--color-polar-sky` | `#009fda` | Acento informativo secundario |
-| `--color-accent` | `#c8a84b` | Acento dorado sobrio para detalles puntuales |
-| `--orange-600` | `#f36b16` | Acción principal (botones primarios e indicador activo) |
-| `--bg` | `#f5f5f7` | Fondo general (`--color-gray-light`) |
-| `--surface` | `#ffffff` | Tarjetas, tablas y barra lateral |
-| `--text` | `#111827` | Texto principal (`--color-near-black`) |
-| `--muted` | `#6b7280` | Texto secundario (`--color-gray-text`) |
-| `--line` | `#e5e7eb` | Bordes y divisores nítidos de `1px` |
+|---|---|---|
+| `--color-brand-950` | `#0B1F3A` | Navegación / marca oscura |
+| `--color-brand-900` | `#102A4C` | Superficie de navegación |
+| `--color-brand-700` | `#24558A` | Enlaces, foco, elementos secundarios |
+| `--color-accent-600` | `#F36B16` | CTA primario, selección, indicador activo |
+| `--color-accent-100` | `#FFF0E5` | Fondo de acento |
+| `--color-bg` | `#F4F6F8` | Fondo de aplicación |
+| `--color-surface` | `#FFFFFF` | Cards, formularios, menús |
+| `--color-surface-muted` | `#F8FAFC` | Superficie secundaria |
+| `--color-text` | `#152238` | Texto primario |
+| `--color-muted` | `#647184` | Texto auxiliar |
+| `--color-border` | `#DFE6ED` | Bordes / divisores |
+| `--color-success` | `#157A55` | Confirmación |
+| `--color-warning` | `#A15C07` | Advertencia |
+| `--color-danger` | `#B42318` | Riesgo / error |
 
----
+Reglas: mantener contraste WCAG AA para texto normal; no usar muted para contenido esencial; estados de éxito/error combinan icono, texto y color.
 
-## 3. Tipografía y Geometría
+### Tipografía y escala
+- Familia local: Inter si está instalada, fallback `Segoe UI, system-ui, sans-serif`. No depender de CDN.
+- Escala: 12 meta, 14 cuerpo compacto, 16 cuerpo, 20 sección, 24–28 título de página, 32 máximo para páginas operativas.
+- Peso: 400 cuerpo, 500 UI, 600 encabezados de componente, 700 títulos/acciones.
+- Line-height: 1.45–1.6 cuerpo, 1.15–1.25 títulos. Evitar mayúsculas largas y letter-spacing excesivo.
 
-- **Interfaz (`--font-ui`)**: `"Outfit", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif`
-- **Display opcional (`--font-display`)**: `"Instrument Serif", Georgia, serif`
-- **Radios**:
-  - Controles, inputs y botones: `8px` (`--radius: 0.5rem`)
-  - Tarjetas y paneles: `12px`
-  - Sin sombras pesadas; separación mediante borde `1px solid var(--line)` y sombra sutil (`0 1px 3px rgba(17, 24, 39, .05)`).
+### Espaciado, bordes y movimiento
+- Escala de espacio de 4px: 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48.
+- Radios: 8px controles; 12px paneles; 16px contenedores destacados; pills sólo para estados/chips.
+- Bordes 1px; sombras sólo para superficies elevadas (popover, dialog, snackbar).
+- Transiciones 120–200ms, únicamente cambios de estado/posición. Respetar `prefers-reduced-motion`.
 
----
+## 3. Layout responsive
 
-## 4. Estructura del Shell Autenticado
+### Desktop (>= 1024px)
+- Sidebar fija/pegajosa, altura viewport (`100dvh`), nunca deja un hueco al fondo.
+- Navegación con icono + texto; perfil, estado local y acciones de cuenta al fondo.
+- Área de trabajo con ancho fluido, max-width contextual, no centrar tablas estrechas dentro de grandes espacios vacíos.
+- Dashboard usa Bento grid sólo cuando los módulos tienen importancia y datos reales distintos.
 
-- **`.app-shell`**: `display: flex; min-height: 100dvh; width: 100%;`
-- **`.app-sidebar`**: `position: sticky; top: 0; height: 100dvh;` en escritorio, con marca arriba, navegación en el centro y `.sidebar-bottom` (`margin-top: auto`) con el perfil y estado operativo.
-- **`.app-main--authenticated`**: `display: flex; flex-direction: column; min-height: 100dvh;` con `.app-footer` al final del flujo dentro del área principal para eliminar cualquier espacio muerto o franja inferior.
+### Tablet (721–1023px)
+- Sidebar compacta o drawer; no sacrificar ancho de contenido.
+- Controles táctiles >=44px.
+- Menús y modales con ancho adaptado; tablas pueden convertirse en tarjetas cuando la información lo justifique.
 
----
+### Mobile (<=720px)
+- Topbar compacta: marca, acción de navegación/menu y perfil/acciones relevantes.
+- Menú de navegación en drawer o bottom-sheet; cerrar al navegar, Escape y al tocar fuera.
+- No mantener navegación desktop reducida a iconos en una franja. Evitar que sidebar hover/focus altere accidentalmente el layout móvil.
+- Formularios en una columna; CTAs primarios accesibles y, cuando proceda, FAB para una única acción principal.
+- Tablas: priorizar tarjetas/resumen por fila; si es imprescindible tabla, scroll horizontal dentro del contenedor, no en toda la página.
+- Bottom sheet para filtros/acciones contextuales, con fallback dialog nativo.
+- Safe areas `env(safe-area-inset-*)`, teclado móvil y alturas dinámicas.
 
-## 5. Reglas de Scroll, Tablas y Tooltips
+## 4. Patrones de interacción
 
-- **Cero scrollbars horizontales visibles**: las tablas (`.table-wrap`, `.user-table`) deben ajustarse al ancho disponible en escritorio/laptop (`min-width: 0; width: 100%; overflow: visible`) sin generar barras de desplazamiento horizontales.
-- **Desplazamiento táctil limpio en móvil (`<= 720px`)**: si una tabla ancha requiere desplazamiento táctil horizontal en pantallas pequeñas, se habilita `overflow-x: auto` pero ocultando la barra nativa (`scrollbar-width: none`, `-ms-overflow-style: none`, `::-webkit-scrollbar { display: none }`).
-- **Tooltips sin desbordamiento**: los `[data-tooltip]` en la columna derecha de acciones (`.row-actions`) se anclan al borde derecho (`right: 0; left: auto`) para no generar desbordamiento horizontal ni cortarse.
+Implementar sólo donde resuelven una necesidad real:
+- **Navbar + menú móvil:** navegación por drawer/bottom-sheet, estado activo y accesibilidad.
+- **Mega menu:** no aplica al sistema pequeño actual. Reconsiderar si se agregan módulos operativos; usar grupos claros, no mega-menu por decoración.
+- **Bento grid:** dashboard con resumen, estado y accesos, priorizando tareas; no tarjetas para cada dato.
+- **Filter chips:** filtros activos/removibles; chips no reemplazan filtros completos ni estados.
+- **Avatar:** único en sidebar/topbar; iniciales derivadas del nombre y menú contextual de perfil.
+- **Timeline/feed:** auditoría, movimientos y actividad, con actor, acción, hora y contexto; no usar en navegación.
+- **Autocomplete:** búsquedas de productos/personas cuando el volumen hace lento el select; debounce, teclado, loading, empty y error, sin filtrar datos sensibles fuera de permisos.
+- **Bottom sheet:** filtros y acciones móviles; no convertir todos los modales.
+- **FAB:** una acción principal en contexto móvil (p. ej. crear registro), nunca múltiples FABs.
+- **Snackbar/toast:** feedback no crítico, con acción opcional y tiempo razonable. Errores críticos quedan visibles en página y requieren resolución.
+- **Pull-to-refresh:** sólo páginas que soportan actualización GET idempotente y que tengan un indicador de frescura; desactivar cuando haya formularios abiertos, scroll nested o datos que podrían sobrescribir cambios. Botón de actualizar accesible como alternativa.
+- **Live updates:** usar SSE existente con estado conectado/reconectando; no lanzar toast por cada evento, agrupar cambios y no reemplazar DOM con foco, modal o edición activa.
+- **Skeleton:** sólo durante carga real, no como animación artificial.
+- **Tooltip:** sólo para iconos/acciones sin label, nunca ocultar información necesaria.
+
+## 5. Componentes y estados
+
+Componentes base: button (primary/secondary/quiet/danger), input, select, checkbox, radio, switch, card, badge, chip, menu, popover, dialog, bottom-sheet, table, list/feed, timeline, empty-state, skeleton, alert/banner, snackbar/toast, pagination, avatar, search/autocomplete.
+
+Cada componente define estados: default, hover, focus-visible, active, disabled, loading, success, error; targets táctiles >=44px; feedback inmediato; manejo de teclado; aria labels; reduced motion.
+
+## 6. Jerarquía por página
+
+- **Dashboard:** saludo mínimo; título y tarea siguiente; estado local discreto; accesos principales; datos sólo si existen y son accionables. Eliminar rol duplicado, avatar duplicado, eyebrow redundante, párrafos de instrucciones genéricas y tarjetas repetidas.
+- **Personal:** título + descripción corta + CTA Nuevo usuario; filtros/contadores sólo si sirven; tabla con nombre/avatar, username, rol, estado, fecha y menú contextual. Crear/editar en modal. Confirmar acciones destructivas; no duplicar acciones en botones y fila.
+- **Auditoría:** resumen de integridad; filtros por periodo, actor y tipo (chips de filtros activos); timeline/listado legible; paginación; refresco live agrupado; verificación con loading/result visible. Evitar metadatos técnicos sin explicación y bloques densos.
+- **Login/locked/setup:** una acción central, copy corto, estados de error cerca del campo, sin paneles duplicados ni saltos de layout al cargar.
+
+## 7. Elementos que evitar / eliminar
+- Eyebrow y punto decorativo repetidos encima de cada heading.
+- Rol en badge cuando ya está presente en perfil/sidebar.
+- Avatar duplicado en sidebar y cabecera de la página.
+- Textos introductorios genéricos («elige una tarea para continuar») si el título ya comunica.
+- «Volver al panel» en páginas accesibles desde navegación global.
+- Cards con bordes, fondos y sombras simultáneos; tarjetas que sólo envuelven una lista.
+- Botones de acción duplicados (toolbar y cada fila) sin motivo.
+- Iconos/arrows decorativos sin función.
+- Scroll vertical/horizontal provocado por padding, min-width o alturas fijas innecesarias.
+- Modales enormes para formularios simples; usar página o sheet según contexto.
+- Toasts para fallos que el usuario necesita corregir; mostrar error persistente.
+- Animaciones, skeletons, refresh y live notifications que simulan actividad o generan ruido.
+
+## 8. Estrategia de implementación
+
+1. **UI audit + shell:** reparar base layout, navegación desktop/mobile, profile, locked screen, overflow, tokens y accesibilidad.
+2. **Component foundation:** componentes globales, dialog/sheet, menus, chips, snackbar, states, focus.
+3. **Dashboard:** Bento grid útil, tareas prioritarias, eliminar redundancia.
+4. **Personal + Auditoría:** patrones uniformes, filtros, tabla/card responsive, timeline, live updates sin sobrescritura de interacción.
+5. **Mobile polish:** touch targets, safe areas, drawer/sheets, keyboard, refresh selectivo, performance.
+6. **Validation:** pruebas de template/route, seguridad/CSRF, Playwright viewports 360×640, 390×844, 768×1024, 1024×768 y 1440×900; teclado, reduced-motion, SSE reconnect; no regresiones backend.
+
+No rediseñar backend ni inventar datos para alimentar widgets. Cualquier funcionalidad visual debe apoyarse en endpoint/estado real y mantener los permisos del servidor.
