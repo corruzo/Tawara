@@ -1490,3 +1490,13 @@ label,legend {
 }
 
 }
+
+
+/* Page heading hierarchy */
+.page-heading-copy { display: grid; gap: 5px; }
+.page-heading-copy .eyebrow { margin-bottom: 2px; }
+.page-description {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+}
