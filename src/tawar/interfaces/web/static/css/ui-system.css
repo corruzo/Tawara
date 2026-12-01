@@ -1500,3 +1500,42 @@ label,legend {
     color: var(--muted);
     font-size: 12px;
 }
+
+
+/* Identidad de la cuenta que debe desbloquear la sesión */
+.locked-identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 22px;
+    padding: 13px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-soft, #f4f6f8);
+}
+.locked-identity__avatar {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--navy);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+}
+.locked-identity__copy {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+}
+.locked-identity__copy strong {
+    overflow-wrap: anywhere;
+    color: var(--text);
+    font-size: 14px;
+}
+.locked-identity__copy span {
+    color: var(--muted);
+    font-size: 12px;
+}
