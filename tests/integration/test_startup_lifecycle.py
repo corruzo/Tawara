@@ -1,7 +1,6 @@
 """Smoke tests for fresh startup, health and clean shutdown/restart."""
 
 import pytest
-
 from fastapi.testclient import TestClient
 
 from tawar.config import Config
