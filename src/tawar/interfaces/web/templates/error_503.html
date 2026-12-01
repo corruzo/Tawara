@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Base de datos ocupada · TAWAR{% endblock %}
 {% block content %}
-<section class="error-container" role="main">
+<section class="error-container" aria-labelledby="error-title">
  <div class="error-code error-code--warning">503</div>
- <h1>Base de datos ocupada</h1>
+ <h1 id="error-title">Base de datos ocupada</h1>
  <p>{{ message|default("Otra operación está utilizando la base de datos. Espera un momento e inténtalo de nuevo.") }}</p>
  <a href="/" class="btn btn-primary">Volver al inicio</a>
 </section>
