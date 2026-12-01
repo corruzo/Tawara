@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Ocurrió un error · TAWAR{% endblock %}
 {% block content %}
-<section class="error-container" role="main">
+<section class="error-container" aria-labelledby="error-title">
  <div class="error-code">500</div>
- <h1>Ocurrió un error</h1>
+ <h1 id="error-title">Ocurrió un error</h1>
  <p>{{ message|default("El servidor local no pudo completar la solicitud. Inténtalo nuevamente.") }}</p>
  <a href="/" class="btn btn-primary">Volver al inicio</a>
 </section>
