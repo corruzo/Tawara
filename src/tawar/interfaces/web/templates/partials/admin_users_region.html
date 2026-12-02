@@ -1,7 +1,7 @@
 <div id="users-live-region">
     <section class="table-panel" aria-label="Listado de personal">
         <div class="table-toolbar">
-            <form method="GET" action="/admin/users" class="table-search">
+            <form method="GET" action="/admin/users" class="table-search" role="search" aria-label="Buscar personal">
                 <label class="sr-only" for="user-search">Buscar por nombre o usuario</label>
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                     <circle cx="8.5" cy="8.5" r="5.5" />
@@ -23,11 +23,7 @@
             </span>
 
             {% if search %}
-            <span class="filter-chip">
-                Búsqueda: {{ search }}
-                <a href="/admin/users" aria-label="Quitar búsqueda">×</a>
-            </span>
-            <a class="btn btn-quiet btn-sm" href="/admin/users">Limpiar</a>
+            <a class="btn btn-quiet btn-sm" href="/admin/users">Limpiar búsqueda</a>
             {% endif %}
         </div>
 
