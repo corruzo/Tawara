@@ -174,24 +174,28 @@ class InventoryService:
                     )
                     if sku:
                         key = sku.casefold()
-                        if key in seen_skus or self._conn.execute(
-                            "SELECT 1 FROM inventory_product WHERE sku = ? COLLATE NOCASE",
-                            (sku,),
-                        ).fetchone():
+                        if (
+                            key in seen_skus
+                            or self._conn.execute(
+                                "SELECT 1 FROM inventory_product WHERE sku = ? COLLATE NOCASE",
+                                (sku,),
+                            ).fetchone()
+                        ):
                             raise ValidationError("código interno duplicado")
                         seen_skus.add(key)
                     if barcode:
                         key = barcode.casefold()
-                        if key in seen_barcodes or self._conn.execute(
-                            "SELECT 1 FROM inventory_product WHERE barcode = ? COLLATE NOCASE",
-                            (barcode,),
-                        ).fetchone():
+                        if (
+                            key in seen_barcodes
+                            or self._conn.execute(
+                                "SELECT 1 FROM inventory_product WHERE barcode = ? COLLATE NOCASE",
+                                (barcode,),
+                            ).fetchone()
+                        ):
                             raise ValidationError("código de barras duplicado")
                         seen_barcodes.add(key)
                     rows.append(
-                        ProductImportRow(
-                            line, name, sku, barcode, category, unit, stock, minimum
-                        )
+                        ProductImportRow(line, name, sku, barcode, category, unit, stock, minimum)
                     )
                 except ValidationError as exc:
                     errors.append(f"Fila {line}: {exc.message}.")
