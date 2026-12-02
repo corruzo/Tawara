@@ -79,6 +79,7 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
     assert "21 botella" in detail.text
     assert "21.000" not in detail.text
     assert 'data-modal-open="edit-product-modal"' in detail.text
+    assert f'name="return_to" value="/inventory/catalog/{product["id"]}"' in detail.text
     assert "Historial de movimientos" in detail.text
     assert "Venta de prueba" in detail.text
     assert "Existencia inicial" in detail.text
