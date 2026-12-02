@@ -39,6 +39,27 @@ def catalog_page(
     )
 
 
+@router.get("/catalog/{product_id}", response_class=HTMLResponse)
+def product_detail(
+    request: Request,
+    product_id: int,
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> Any:
+    product = service.get_product(actor, product_id)
+    movements = service.movements(actor, product_id)
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="inventory_product.html",
+        context={
+            "actor": actor,
+            "product": product,
+            "movements": movements,
+            "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
+        },
+    )
+
+
 @router.post("/catalog/create")
 def create_product(
     request: Request,
