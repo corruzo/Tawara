@@ -1654,3 +1654,20 @@ label,legend {
  .category-create-form input, .category-rename-form input { max-width:none; }
  .category-row-actions { flex-direction:row; justify-content:space-between; align-items:center; }
 }
+
+
+/* Inventory CSV import review */
+.page-header-actions { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; }
+.import-error-list { margin:1rem 1.25rem; padding:1rem 1.1rem; border:1px solid #F2C6C2; border-radius:10px; background:#FFF5F4; color:#7A271A; }
+.import-error-list h3 { margin:0 0 .35rem; font-size:.95rem; }
+.import-error-list p { margin:0 0 .5rem; }
+.import-error-list ul { margin:.4rem 0 0; padding-left:1.25rem; }
+.import-preview-footer { justify-content:space-between; align-items:center; gap:1rem; }
+.import-preview-footer form { margin:0; }
+.import-summary-panel { overflow:hidden; }
+@media (max-width:720px) {
+ .page-header-actions { width:100%; }
+ .page-header-actions .btn { flex:1; }
+ .import-preview-footer { align-items:stretch; flex-direction:column-reverse; }
+ .import-preview-footer > *, .import-preview-footer form, .import-preview-footer form .btn { width:100%; }
+}
