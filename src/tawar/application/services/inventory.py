@@ -111,8 +111,8 @@ class InventoryService:
         self._require(actor, Permission.MANAGE_INVENTORY)
         if not content.strip():
             raise ValidationError("El archivo CSV está vacío.")
-        if len(content.encode("utf-8")) > 1_000_000:
-            raise ValidationError("El archivo supera el límite de 1 MB.")
+        if len(content.encode("utf-8")) > 100_000:
+            raise ValidationError("El archivo supera el límite de 100 KB.")
         try:
             sample = content[:4096]
             try:
