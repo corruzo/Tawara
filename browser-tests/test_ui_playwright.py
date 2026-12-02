@@ -26,8 +26,10 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
         log_dir=tmp_path / "logs",
         trusted_hosts=("127.0.0.1", "localhost"),
     )
-    server = uvicorn.Server(uvicorn.Config(create_app(config), host="127.0.0.1",
-        port=port, log_level="critical", access_log=False))
+    server_config = uvicorn.Config(create_app(config), host="127.0.0.1", port=port)
+    server_config.log_level = "critical"
+    server_config.access_log = False
+    server = uvicorn.Server(server_config)
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     deadline = time.monotonic() + 20
