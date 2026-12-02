@@ -70,7 +70,8 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.get_by_role("tab", name="Categorías").click()
             page.get_by_role("button", name="Ver productos").click()
             expect(page.locator("#category-products-modal")).to_be_visible()
-            expect(page.locator("#category-products-modal").get_by_text("Producto demo", exact=True)).to_be_visible()
+            category_dialog = page.locator("#category-products-modal")
+            expect(category_dialog.get_by_text("Producto demo", exact=True)).to_be_visible()
             page.screenshot(path=str(artifacts / "category-browser-desktop.png"), full_page=True)
             page.get_by_role("button", name="Listo").click()
             page.get_by_role("link", name="Personal", exact=True).click()
@@ -133,7 +134,9 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
                     expect(page.locator("#primary-sidebar")).to_be_hidden()
                 else:
                     expect(page.locator("#primary-sidebar")).to_be_visible()
-                dimensions = page.evaluate("() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]")
+                dimensions = page.evaluate(
+                    "() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]"
+                )
                 assert dimensions[1] <= dimensions[0], {"viewport": width, "dimensions": dimensions}
                 if width == 360:
                     page.screenshot(path=str(artifacts / "catalog-mobile-360.png"), full_page=True)
