@@ -178,7 +178,19 @@ class InventoryService:
         self._require(actor, Permission.MANAGE_INVENTORY)
         if movement_type not in {"in", "out", "adjustment"}:
             raise ValidationError("Seleccione un tipo de movimiento válido.")
-        quantity_milli = quantity_to_milli(quantity)
+        if movement_type == "adjustment":
+            try:
+                target_stock = Decimal(quantity.strip().replace(",", "."))
+            except (InvalidOperation, AttributeError) as exc:
+                raise ValidationError("Indique una existencia final válida.") from exc
+            if not target_stock.is_finite() or target_stock < 0:
+                raise ValidationError("La existencia final no puede ser negativa.")
+            scaled_target = (target_stock * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+            if target_stock != scaled_target / 1000:
+                raise ValidationError("La existencia admite hasta tres decimales.")
+            quantity_milli = int(scaled_target)
+        else:
+            quantity_milli = quantity_to_milli(quantity)
         clean_reason = " ".join(reason.split())
         if not clean_reason or len(clean_reason) > 240:
             raise ValidationError("Indique un motivo (máximo 240 caracteres).")
@@ -198,7 +210,6 @@ class InventoryService:
             elif movement_type == "out":
                 delta = -quantity_milli
             else:
-                delta = quantity_milli if quantity_milli > before else -quantity_milli
                 if quantity_milli == before:
                     raise ValidationError("La nueva existencia debe ser distinta a la actual.")
                 delta = quantity_milli - before
@@ -218,7 +229,7 @@ class InventoryService:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    product_id, movement_type, quantity_milli, delta,
+                    product_id, movement_type, abs(delta), delta,
                     before, after, clean_reason, str(uuid.uuid4()), actor.id, now,
                 ),
             )
