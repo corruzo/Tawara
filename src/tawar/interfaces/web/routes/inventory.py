@@ -55,10 +55,10 @@ async def preview_product_import(
             url="/inventory/catalog?error=Selecciona%20un%20archivo%20CSV.",
             status_code=status.HTTP_303_SEE_OTHER,
         )
-    raw = await file.read(1_000_001)
-    if len(raw) > 1_000_000:
+    raw = await file.read(100_001)
+    if len(raw) > 100_000:
         return RedirectResponse(
-            url="/inventory/catalog?error=El%20archivo%20supera%20el%20l%C3%ADmite%20de%201%20MB.",
+            url="/inventory/catalog?error=El%20archivo%20supera%20el%20l%C3%ADmite%20de%20100%20KB.",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     try:
