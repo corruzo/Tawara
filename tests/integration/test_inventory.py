@@ -445,8 +445,8 @@ def test_catalog_displays_category_product_modal_and_segmented_sections(
     )
     response = client.get("/inventory/catalog")
     assert response.status_code == 200
-    assert "data-inventory-tab=\\"products\\"" in response.text
-    assert "data-inventory-tab=\\"categories\\"" in response.text
+    assert 'data-inventory-tab="products"' in response.text
+    assert 'data-inventory-tab="categories"' in response.text
     assert "category-products-" in response.text
     assert "Agua" in response.text
     assert "9 botella" in response.text
