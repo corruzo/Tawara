@@ -29,6 +29,7 @@ INVENTORY_EVENT_TYPES = frozenset(
     }
 )
 
+
 @dataclass(frozen=True)
 class RealtimeEvent:
     id: int
