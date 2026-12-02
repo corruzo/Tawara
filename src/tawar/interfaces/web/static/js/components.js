@@ -25,7 +25,7 @@
 
     const consumeFlashMessages = () => {
         document.querySelectorAll("[data-toast-message]").forEach((messageNode) => {
-            const message = (messageNode.textContent || "").replace(/\\s+/g, " ").trim();
+            const message = (messageNode.textContent || "").replace(/\s+/g, " ").trim();
             if (message) toast(message, {type: "success", duration: 4800});
             messageNode.remove();
         });
