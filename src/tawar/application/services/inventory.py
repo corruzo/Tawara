@@ -77,6 +77,7 @@ class InventoryService:
         search: str = "",
         status_filter: str = "active",
         stock_filter: str = "all",
+        category_id: int | None = None,
     ) -> Sequence[sqlite3.Row]:
         self._require(actor, Permission.VIEW_INVENTORY)
         clauses: list[str] = []
@@ -87,6 +88,9 @@ class InventoryService:
             clauses.append("p.active = 0")
         if stock_filter == "low":
             clauses.append("p.stock_milli <= p.minimum_stock_milli")
+        if category_id is not None:
+            clauses.append("p.category_id = ?")
+            params.append(category_id)
         if search.strip():
             clauses.append(
                 "(p.name LIKE ? OR COALESCE(p.sku, '') LIKE ? OR COALESCE(p.barcode, '') LIKE ?)"
@@ -104,6 +108,32 @@ class InventoryService:
             """,
             params,
         ).fetchall()
+
+    def inventory_summary(self, actor: User) -> dict[str, int]:
+        """Devuelve indicadores operativos sin mezclar unidades de medida."""
+        self._require(actor, Permission.VIEW_INVENTORY)
+        row = self._conn.execute(
+            """
+            SELECT
+                COUNT(*) AS active_products,
+                COALESCE(SUM(CASE WHEN stock_milli = 0 THEN 1 ELSE 0 END), 0)
+                    AS out_of_stock,
+                COALESCE(SUM(CASE WHEN stock_milli > 0
+                    AND stock_milli <= minimum_stock_milli THEN 1 ELSE 0 END), 0)
+                    AS low_stock,
+                COALESCE(SUM(CASE WHEN minimum_stock_milli = 0 THEN 1 ELSE 0 END), 0)
+                    AS without_minimum
+            FROM inventory_product
+            WHERE active = 1
+            """
+        ).fetchone()
+        assert row is not None
+        return {
+            "active_products": int(row["active_products"]),
+            "out_of_stock": int(row["out_of_stock"]),
+            "low_stock": int(row["low_stock"]),
+            "without_minimum": int(row["without_minimum"]),
+        }
 
     def _parse_product_import(
         self, actor: User, content: str

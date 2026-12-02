@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}{{ product["name"] }} · Catálogo · TAWAR{% if can_manage %}
+{% block title %}{{ product["name"] }} · Catálogo · TAWAR{% endblock %}
+
+{% block content %}
+{% if can_manage %}
 <dialog class="app-modal" id="edit-product-modal" aria-labelledby="edit-product-title">
     <form method="POST" action="/inventory/catalog/{{ product['id'] }}/edit" class="modal-card">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
@@ -37,7 +40,6 @@
 {% endif %}
 {% endblock %}
 
-{% block content %}
 <section class="page-content" aria-labelledby="page-title">
     <nav class="breadcrumb" aria-label="Ruta de navegación">
         <a href="/inventory/catalog">Catálogo</a>

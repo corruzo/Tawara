@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}Catálogo · TAWAR
+{% block title %}Catálogo · TAWAR{% endblock %}
+
+{% block content %}
 <dialog class="app-modal" id="import-products-modal" aria-labelledby="import-products-title">
     <form method="POST" action="/inventory/catalog/import/preview" enctype="multipart/form-data" class="modal-card">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
@@ -25,7 +27,6 @@
 </dialog>
 {% endblock %}
 
-{% block content %}
 <section class="page-content" aria-labelledby="page-title">
     <header class="page-header">
         <div class="page-heading-copy">
@@ -35,6 +36,7 @@
         </div>
         {% if can_manage %}
         <div class="page-header-actions">
+            <a class="btn btn-quiet" href="/inventory/catalog/export?search={{ search|urlencode }}&state={{ state }}&stock={{ stock }}&category_id={{ category_id }}">Exportar CSV</a>
             <button type="button" class="btn btn-quiet" data-modal-open="import-products-modal">Importar CSV</button>
             <button type="button" class="btn btn-primary" data-modal-open="new-product-modal">
                 <span aria-hidden="true">＋</span> Nuevo producto
@@ -58,6 +60,13 @@
     </div>
     {% endif %}
 
+    <div class="dashboard-grid inventory-summary-grid" aria-label="Resumen de existencias">
+        <section class="table-panel"><span class="eyebrow">PRODUCTOS ACTIVOS</span><strong>{{ summary["active_products"] }}</strong></section>
+        <section class="table-panel"><span class="eyebrow">POR REPONER</span><strong>{{ summary["low_stock"] }}</strong></section>
+        <section class="table-panel"><span class="eyebrow">AGOTADOS</span><strong>{{ summary["out_of_stock"] }}</strong></section>
+        <section class="table-panel"><span class="eyebrow">SIN MÍNIMO</span><strong>{{ summary["without_minimum"] }}</strong></section>
+    </div>
+
     <section class="table-panel" aria-label="Catálogo de productos">
         <div class="table-toolbar">
             <form method="GET" action="/inventory/catalog" class="table-search">
@@ -66,10 +75,13 @@
                        placeholder="Buscar por nombre, código o barras" autocomplete="off">
                 <input type="hidden" name="state" value="{{ state }}">
                 <input type="hidden" name="stock" value="{{ stock }}">
+                <input type="hidden" name="category_id" value="{{ category_id }}">
                 <button class="btn btn-quiet" type="submit">Buscar</button>
             </form>
             <form method="GET" action="/inventory/catalog" class="catalog-filter">
                 <input type="hidden" name="search" value="{{ search }}">
+                <input type="hidden" name="category_id" value="{{ category_id }}">
+                <input type="hidden" name="stock" value="{{ stock }}">
                 <label class="sr-only" for="catalog-state">Estado</label>
                 <select id="catalog-state" name="state">
                     <option value="active" {% if state == "active" %}selected{% endif %}>Activos</option>
@@ -78,7 +90,7 @@
                 </select>
                 <button class="btn btn-quiet btn-sm" type="submit">Filtrar</button>
             </form>
-            <form method="GET" action="/inventory/catalog" class="catalog-filter"><input type="hidden" name="search" value="{{ search }}"><input type="hidden" name="state" value="{{ state }}"><label class="sr-only" for="catalog-stock">Existencias</label><select id="catalog-stock" name="stock"><option value="all" {% if stock == "all" %}selected{% endif %}>Todas las existencias</option><option value="low" {% if stock == "low" %}selected{% endif %}>Por reponer</option></select><button class="btn btn-quiet btn-sm" type="submit">Aplicar</button></form><span class="table-count">{{ products|length }} producto{% if products|length != 1 %}s{% endif %}</span>
+            <form method="GET" action="/inventory/catalog" class="catalog-filter"><input type="hidden" name="search" value="{{ search }}"><input type="hidden" name="state" value="{{ state }}"><input type="hidden" name="category_id" value="{{ category_id }}"><label class="sr-only" for="catalog-stock">Existencias</label><select id="catalog-stock" name="stock"><option value="all" {% if stock == "all" %}selected{% endif %}>Todas las existencias</option><option value="low" {% if stock == "low" %}selected{% endif %}>Por reponer</option></select><button class="btn btn-quiet btn-sm" type="submit">Aplicar</button></form><form method="GET" action="/inventory/catalog" class="catalog-filter"><input type="hidden" name="search" value="{{ search }}"><input type="hidden" name="state" value="{{ state }}"><input type="hidden" name="stock" value="{{ stock }}"><label class="sr-only" for="catalog-category">Categoría</label><select id="catalog-category" name="category_id"><option value="0" {% if not category_id %}selected{% endif %}>Todas las categorías</option>{% for category in categories %}<option value="{{ category['id'] }}" {% if category_id == category['id'] %}selected{% endif %}>{{ category['name'] }}</option>{% endfor %}</select><button class="btn btn-quiet btn-sm" type="submit">Aplicar</button></form><span class="table-count">{{ products|length }} producto{% if products|length != 1 %}s{% endif %}</span>
         </div>
         <div class="table-wrap">
             <table class="data-table">
@@ -89,6 +101,7 @@
                         <th scope="col">Categoría</th>
                         <th scope="col">Existencia</th>
                         <th scope="col">Mínimo</th>
+                        <th scope="col">Reposición sugerida</th>
                         <th scope="col">Estado</th>
                         {% if can_manage %}<th scope="col">Acciones</th>{% endif %}
                     </tr>
@@ -114,6 +127,7 @@
                             {% endif %}
                         </td>
                         <td>{{ "%.3f"|format(product["minimum_stock_milli"] / 1000) }} {{ product["unit"] }}</td>
+                        <td>{% if product["minimum_stock_milli"] > product["stock_milli"] %}<strong>{{ "%.3f"|format((product["minimum_stock_milli"] - product["stock_milli"]) / 1000) }}</strong> {{ product["unit"] }}{% else %}—{% endif %}</td>
                         <td>
                             {% if product["active"] %}<span class="state-pill state-pill--active">Activo</span>
                             {% else %}<span class="state-pill state-pill--inactive">Inactivo</span>{% endif %}
@@ -121,16 +135,17 @@
                         {% if can_manage %}
                         <td>
                             <div class="row-actions">
+                                <a class="btn btn-quiet btn-sm" href="/inventory/catalog/{{ product['id'] }}">Editar</a>
                                 {% if product["active"] %}
                                 <button type="button" class="btn btn-quiet btn-sm"
                                         data-modal-open="movement-{{ product['id'] }}">Movimiento</button>
                                 {% endif %}
                                 <form method="POST" action="/inventory/catalog/{{ product['id'] }}/status"
-                                      data-confirm="{{ '¿Desactivar este producto?' if product['active'] else '¿Reactivar este producto?' }}">
+                                      data-confirm="{{ '¿Archivar este producto? Se conservarán sus existencias e historial.' if product['active'] else '¿Reactivar este producto?' }}">
                                     <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
                                     <input type="hidden" name="active" value="{{ 'false' if product['active'] else 'true' }}">
                                     <button type="submit" class="btn btn-quiet btn-sm">
-                                        {{ "Desactivar" if product["active"] else "Activar" }}
+                                        {{ "Archivar" if product["active"] else "Restaurar" }}
                                     </button>
                                 </form>
                             </div>
@@ -139,7 +154,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="{{ 7 if can_manage else 6 }}">
+                        <td colspan="{{ 8 if can_manage else 7 }}">
                             <div class="ui-empty ui-empty--table">
                                 <h3>No hay productos para mostrar</h3>
                                 <p>{% if search %}Prueba con otro término de búsqueda.{% else %}Registra el primer producto para comenzar a controlar las existencias.{% endif %}</p>
@@ -181,10 +196,10 @@
             <div class="category-row-actions">
                 {% if category["active"] %}<span class="state-pill state-pill--active">Activa</span>
                 {% else %}<span class="state-pill state-pill--inactive">Inactiva</span>{% endif %}
-                <form method="POST" action="/inventory/categories/{{ category['id'] }}/status" data-confirm="{{ '¿Desactivar esta categoría? Los productos conservarán su categoría.' if category['active'] else '¿Reactivar esta categoría?' }}">
+                <form method="POST" action="/inventory/categories/{{ category['id'] }}/status" data-confirm="{{ '¿Archivar esta categoría? Los productos conservarán su asociación.' if category['active'] else '¿Reactivar esta categoría?' }}">
                     <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
                     <input type="hidden" name="active" value="{{ 'false' if category['active'] else 'true' }}">
-                    <button type="submit" class="btn btn-quiet btn-sm">{{ "Desactivar" if category["active"] else "Reactivar" }}</button>
+                    <button type="submit" class="btn btn-quiet btn-sm">{{ "Archivar" if category["active"] else "Restaurar" }}</button>
                 </form>
             </div>
         </div>

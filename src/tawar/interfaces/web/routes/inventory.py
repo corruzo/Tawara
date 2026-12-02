@@ -1,10 +1,12 @@
 """Rutas del catálogo y control de existencias."""
 
+import csv
+import io
 from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 
 from tawar.application.services.inventory import UNITS, InventoryService
 from tawar.domain.auth import Permission, User
@@ -22,8 +24,9 @@ def catalog_page(
     search: str = Query("", max_length=100),
     state: str = Query("active", pattern="^(active|inactive|all)$"),
     stock: str = Query("all", pattern="^(all|low)$"),
+    category_id: int = Query(0, ge=0),
 ) -> Any:
-    products = service.list_products(actor, search, state, stock)
+    products = service.list_products(actor, search, state, stock, category_id or None)
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="inventory_catalog.html",
@@ -33,12 +36,56 @@ def catalog_page(
             "search": search,
             "state": state,
             "stock": stock,
+            "category_id": category_id,
+            "summary": service.inventory_summary(actor),
             "categories": service.list_categories(actor),
             "units": UNITS,
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
             "error": request.query_params.get("error", ""),
             "toast": request.query_params.get("toast", ""),
         },
+    )
+
+
+@router.get("/catalog/export")
+def export_catalog_csv(
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+    search: str = Query("", max_length=100),
+    state: str = Query("active", pattern="^(active|inactive|all)$"),
+    stock: str = Query("all", pattern="^(all|low)$"),
+    category_id: int = Query(0, ge=0),
+) -> StreamingResponse:
+    """Exporta el catálogo filtrado; neutraliza fórmulas de hojas de cálculo."""
+    products = service.list_products(actor, search, state, stock, category_id or None)
+    output = io.StringIO(newline="")
+    output.write("\ufeff")
+    writer = csv.writer(output, lineterminator="\r\n")
+    writer.writerow(
+        ["name", "sku", "barcode", "category", "unit", "stock", "minimum_stock", "status"]
+    )
+    for product in products:
+        values = [
+            product["name"],
+            product["sku"] or "",
+            product["barcode"] or "",
+            product["category_name"] or "",
+            product["unit"],
+            f"{int(product['stock_milli']) / 1000:.3f}",
+            f"{int(product['minimum_stock_milli']) / 1000:.3f}",
+            "Activo" if product["active"] else "Inactivo",
+        ]
+        safe_values = [
+            f"'{value}"
+            if isinstance(value, str) and value.startswith(("=", "+", "-", "@"))
+            else value
+            for value in values
+        ]
+        writer.writerow(safe_values)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="tawara-catalogo.csv"'},
     )
 
 

@@ -337,3 +337,87 @@ def test_csv_import_preview_blocks_duplicate_codes_and_import_is_atomic(
     )
     assert rejected.status_code == 303
     assert db_connection.execute("SELECT COUNT(*) FROM inventory_product").fetchone()[0] == 1
+
+
+def test_catalog_category_filter_and_csv_export_are_consistent(
+    client, csrf_post, db_connection
+):
+    _login_owner(client, csrf_post, db_connection)
+    for name, sku, category_name in (
+        ("Agua mineral", "AGUA-TEST", "Bebidas"),
+        ("Papas fritas", "PAPAS-TEST", "Snacks"),
+    ):
+        response = csrf_post(
+            "/inventory/catalog/create",
+            data={
+                "name": name,
+                "sku": sku,
+                "category": category_name,
+                "unit": "unidad",
+                "initial_stock": "8",
+                "minimum_stock": "2",
+            },
+            follow_redirects=False,
+        )
+        assert response.status_code == 303
+
+    category = db_connection.execute(
+        "SELECT id FROM inventory_category WHERE name = 'Bebidas'"
+    ).fetchone()
+    filtered = client.get(f"/inventory/catalog?category_id={category['id']}")
+    assert filtered.status_code == 200
+    assert "Agua mineral" in filtered.text
+    assert "Papas fritas" not in filtered.text
+
+    exported = client.get(f"/inventory/catalog/export?category_id={category['id']}")
+    assert exported.status_code == 200
+    assert "text/csv" in exported.headers["content-type"]
+    assert "Agua mineral" in exported.text
+    assert "Papas fritas" not in exported.text
+    assert "minimum_stock" in exported.text
+
+
+def test_archiving_product_preserves_stock_history_and_can_be_reversed(
+    client, csrf_post, db_connection
+):
+    _login_owner(client, csrf_post, db_connection)
+    csrf_post(
+        "/inventory/catalog/create",
+        data={
+            "name": "Producto para archivar",
+            "sku": "ARCH-01",
+            "unit": "unidad",
+            "initial_stock": "5",
+            "minimum_stock": "1",
+        },
+        follow_redirects=False,
+    )
+    product = db_connection.execute(
+        "SELECT id FROM inventory_product WHERE sku = 'ARCH-01'"
+    ).fetchone()
+    archived = csrf_post(
+        f"/inventory/catalog/{product['id']}/status",
+        data={"active": "false"},
+        follow_redirects=False,
+    )
+    assert archived.status_code == 303
+    stored = db_connection.execute(
+        "SELECT active, stock_milli FROM inventory_product WHERE id = ?",
+        (product["id"],),
+    ).fetchone()
+    assert stored["active"] == 0
+    assert stored["stock_milli"] == 5000
+    assert db_connection.execute(
+        "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?",
+        (product["id"],),
+    ).fetchone()[0] == 1
+
+    restored = csrf_post(
+        f"/inventory/catalog/{product['id']}/status",
+        data={"active": "true"},
+        follow_redirects=False,
+    )
+    assert restored.status_code == 303
+    assert db_connection.execute(
+        "SELECT active FROM inventory_product WHERE id = ?", (product["id"],)
+    ).fetchone()["active"] == 1
