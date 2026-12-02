@@ -6,6 +6,6 @@
     <div class="error-code error-code--warning" aria-hidden="true">503</div>
     <h1 id="error-title">El sistema está ocupado</h1>
     <p>{{ message|default("Otra operación está utilizando la base de datos. Espera unos segundos y vuelve a intentarlo; no cierres el servidor local.") }}</p>
-    <a href="{{ request.url }}" class="btn btn-primary">Volver a intentar</a>
+    <a href="{{ request.url.path }}" class="btn btn-primary">Volver a intentar</a>
 </section>
 {% endblock %}
