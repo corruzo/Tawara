@@ -427,9 +427,22 @@ def test_archiving_product_preserves_stock_history_and_can_be_reversed(
     )
 
 
-def test_catalog_displays_category_product_modal_and_segmented_sections(client, csrf_post, db_connection):
+def test_catalog_displays_category_product_modal_and_segmented_sections(
+    client, csrf_post, db_connection
+):
     _login_owner(client, csrf_post, db_connection)
-    csrf_post("/inventory/catalog/create", data={"name": "Agua", "sku": "AGUA-MODAL", "category": "Bebidas", "unit": "botella", "initial_stock": "9", "minimum_stock": "2"}, follow_redirects=False)
+    csrf_post(
+        "/inventory/catalog/create",
+        data={
+            "name": "Agua",
+            "sku": "AGUA-MODAL",
+            "category": "Bebidas",
+            "unit": "botella",
+            "initial_stock": "9",
+            "minimum_stock": "2",
+        },
+        follow_redirects=False,
+    )
     response = client.get("/inventory/catalog")
     assert response.status_code == 200
     assert "data-inventory-tab=\\"products\\"" in response.text
