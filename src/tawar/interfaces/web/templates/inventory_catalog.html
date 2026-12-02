@@ -63,7 +63,12 @@
                 <tbody>
                     {% for product in products %}
                     <tr>
-                        <td><strong>{{ product["name"] }}</strong><br><small>{{ product["barcode"] or "Sin código de barras" }}</small></td>
+                        <td>
+                            <a class="inventory-product-link" href="/inventory/catalog/{{ product['id'] }}">
+                                <strong>{{ product["name"] }}</strong>
+                            </a>
+                            <br><small>{{ product["barcode"] or "Sin código de barras" }}</small>
+                        </td>
                         <td>{{ product["sku"] or "—" }}</td>
                         <td>{{ product["category_name"] or "Sin categoría" }}</td>
                         <td>
