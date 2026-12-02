@@ -148,7 +148,15 @@
                         {% if can_manage %}
                         <td>
                             <div class="row-actions">
-                                <button type="button" class="btn btn-quiet btn-sm" data-modal-open="edit-product-{{ product['id'] }}" aria-haspopup="dialog">Editar</button>
+                                <button type="button" class="btn btn-quiet btn-sm" data-modal-open="edit-product-modal" data-product-edit
+                                        data-product-id="{{ product['id'] }}"
+                                        data-product-name="{{ product['name'] }}"
+                                        data-product-sku="{{ product['sku'] or '' }}"
+                                        data-product-barcode="{{ product['barcode'] or '' }}"
+                                        data-product-category="{{ product['category_name'] or '' }}"
+                                        data-product-unit="{{ product['unit'] }}"
+                                        data-product-minimum="{{ format_quantity(product['minimum_stock_milli']) }}"
+                                        aria-haspopup="dialog">Editar</button>
                                 <div class="row-more-actions" data-context-menu>
                                     <button type="button" class="icon-action row-more-trigger row-more-trigger--icon" data-context-trigger aria-label="Más acciones para {{ product['name'] }}" title="Más acciones" aria-expanded="false" aria-haspopup="menu">
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></svg>
@@ -255,34 +263,33 @@
     </form>
 </dialog>
 
-{% for product in products %}
-<dialog class="app-modal inventory-edit-modal" id="edit-product-{{ product['id'] }}" aria-labelledby="edit-product-title-{{ product['id'] }}"
-        {% if request.query_params.get("edit_product") == product['id']|string %}data-modal-autopen{% endif %}>
-    <form method="POST" action="/inventory/catalog/{{ product['id'] }}/edit" class="modal-card">
+<dialog class="app-modal inventory-edit-modal" id="edit-product-modal" aria-labelledby="edit-product-title"
+        {% if request.query_params.get("edit_product") %}data-modal-autopen{% endif %}>
+    <form method="POST" action="/inventory/catalog/0/edit" class="modal-card" id="edit-product-form">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
         <input type="hidden" name="return_to" value="/inventory/catalog">
         <header class="modal-header">
-            <div><span class="eyebrow">CATÁLOGO</span><h2 id="edit-product-title-{{ product['id'] }}">Editar producto</h2><p class="modal-subtitle">{{ product["name"] }}</p></div>
+            <div><span class="eyebrow">CATÁLOGO</span><h2 id="edit-product-title">Editar producto</h2><p class="modal-subtitle" id="edit-product-subtitle"></p></div>
             <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
         </header>
         <div class="modal-body">
-            <div class="form-field"><label for="edit-product-name-{{ product['id'] }}">Nombre del producto</label><input id="edit-product-name-{{ product['id'] }}" name="name" value="{{ product['name'] }}" required maxlength="160"></div>
+            <div class="form-field"><label for="edit-product-name">Nombre del producto</label><input id="edit-product-name" name="name" required maxlength="160"></div>
             <div class="account-profile-fields">
-                <div class="form-field"><label for="edit-product-sku-{{ product['id'] }}">Código interno</label><input id="edit-product-sku-{{ product['id'] }}" name="sku" value="{{ product['sku'] or '' }}" maxlength="64"></div>
-                <div class="form-field"><label for="edit-product-barcode-{{ product['id'] }}">Código de barras</label><input id="edit-product-barcode-{{ product['id'] }}" name="barcode" value="{{ product['barcode'] or '' }}" maxlength="64"></div>
+                <div class="form-field"><label for="edit-product-sku">Código interno</label><input id="edit-product-sku" name="sku" maxlength="64"></div>
+                <div class="form-field"><label for="edit-product-barcode">Código de barras</label><input id="edit-product-barcode" name="barcode" maxlength="64"></div>
             </div>
             <div class="account-profile-fields">
-                <div class="form-field"><label for="edit-product-category-{{ product['id'] }}">Categoría</label>
-                    <select id="edit-product-category-{{ product['id'] }}" name="category">
+                <div class="form-field"><label for="edit-product-category">Categoría</label>
+                    <select id="edit-product-category" name="category">
                         <option value="">Sin categoría</option>
-                        {% for category in categories if category['active'] or category['id'] == product['category_id'] %}
-                        <option value="{{ category['name'] }}" {% if category['id'] == product['category_id'] %}selected{% endif %}>{{ category['name'] }}{% if not category['active'] %} (inactiva){% endif %}</option>
+                        {% for category in categories %}
+                        <option value="{{ category['name'] }}">{{ category['name'] }}{% if not category['active'] %} (inactiva){% endif %}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="form-field"><label for="edit-product-unit-{{ product['id'] }}">Unidad de medida</label><select id="edit-product-unit-{{ product['id'] }}" name="unit" required>{% for unit in units %}<option value="{{ unit }}" {% if unit == product['unit'] %}selected{% endif %}>{{ unit|capitalize }}</option>{% endfor %}</select></div>
+                <div class="form-field"><label for="edit-product-unit">Unidad de medida</label><select id="edit-product-unit" name="unit" required>{% for unit in units %}<option value="{{ unit }}">{{ unit|capitalize }}</option>{% endfor %}</select></div>
             </div>
-            <div class="form-field"><label for="edit-product-minimum-{{ product['id'] }}">Existencia mínima</label><input id="edit-product-minimum-{{ product['id'] }}" name="minimum_stock" value="{{ format_quantity(product['minimum_stock_milli']) }}" inputmode="decimal" required></div>
+            <div class="form-field"><label for="edit-product-minimum">Existencia mínima</label><input id="edit-product-minimum" name="minimum_stock" inputmode="decimal" required></div>
             <small class="field-help">La existencia actual y su historial se conservan. Para corregir el stock, registra un movimiento.</small>
         </div>
         <footer class="modal-footer">
@@ -291,7 +298,6 @@
         </footer>
     </form>
 </dialog>
-{% endfor %}
 
 {% for product in products if product["active"] %}
 <dialog class="app-modal" id="movement-{{ product['id'] }}" aria-labelledby="movement-title-{{ product['id'] }}">
