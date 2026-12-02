@@ -264,9 +264,18 @@ def test_password_change_revokes_all_device_sessions_and_audits(
 @pytest.mark.parametrize(
     ("role", "expected"),
     [
-        (Role.OWNER, {Permission.MANAGE_USERS, Permission.VIEW_AUDIT, Permission.UNLOCK_USER}),
-        (Role.SUPERVISOR, set()),
-        (Role.CASHIER, set()),
+        (
+            Role.OWNER,
+            {
+                Permission.MANAGE_USERS,
+                Permission.VIEW_AUDIT,
+                Permission.UNLOCK_USER,
+                Permission.VIEW_INVENTORY,
+                Permission.MANAGE_INVENTORY,
+            },
+        ),
+        (Role.SUPERVISOR, {Permission.VIEW_INVENTORY, Permission.MANAGE_INVENTORY}),
+        (Role.CASHIER, {Permission.VIEW_INVENTORY}),
     ],
 )
 def test_role_permission_matrix(role: Role, expected: set[Permission]) -> None:
