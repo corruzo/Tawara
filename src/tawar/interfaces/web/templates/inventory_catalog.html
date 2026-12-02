@@ -156,7 +156,7 @@
                                         data-product-category="{{ product['category_name'] or '' }}"
                                         data-product-unit="{{ product['unit'] }}"
                                         data-product-minimum="{{ format_quantity(product['minimum_stock_milli']) }}"
-                                        aria-haspopup="dialog">Editar</button>
+                                        aria-haspopup="dialog" aria-controls="edit-product-modal">Editar</button>
                                 <div class="row-more-actions" data-context-menu>
                                     <button type="button" class="icon-action row-more-trigger row-more-trigger--icon" data-context-trigger aria-label="Más acciones para {{ product['name'] }}" title="Más acciones" aria-expanded="false" aria-haspopup="menu">
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></svg>
