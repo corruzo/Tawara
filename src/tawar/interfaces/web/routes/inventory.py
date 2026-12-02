@@ -40,7 +40,11 @@ def catalog_page(
             "summary": service.inventory_summary(actor),
             "categories": service.list_categories(actor),
             "category_products": {
-                int(category["id"]): service.list_products(actor, status_filter="all", category_id=int(category["id"]))
+                int(category["id"]): service.list_products(
+                    actor,
+                    status_filter="all",
+                    category_id=int(category["id"]),
+                )
                 for category in service.list_categories(actor)
             },
             "format_quantity": format_quantity_milli,
