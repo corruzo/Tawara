@@ -31,7 +31,7 @@
             }, {signal});
         });
         if (tabs.length) activate(tabs[0].dataset.inventoryTab);
-    
+
         const editForm = document.getElementById("edit-product-form");
         const editFields = {
             name: document.getElementById("edit-product-name"),
@@ -42,123 +42,123 @@
             minimum: document.getElementById("edit-product-minimum"),
             subtitle: document.getElementById("edit-product-subtitle")
         };
-    const prepareProductEditor = (trigger) => {
-        if (!editForm || !(trigger instanceof HTMLElement)) return;
-        const product = trigger.dataset;
-        editForm.action = "/inventory/catalog/" + encodeURIComponent(product.productId || "") + "/edit";
-        editFields.name.value = product.productName || "";
-        editFields.sku.value = product.productSku || "";
-        editFields.barcode.value = product.productBarcode || "";
-        editFields.category.value = product.productCategory || "";
-        editFields.unit.value = product.productUnit || "";
-        editFields.minimum.value = product.productMinimum || "0";
-        editFields.subtitle.textContent = product.productName || "";
-    };
-    document.addEventListener("click", (event) => {
-        if (!(event.target instanceof Element)) return;
-        const trigger = event.target.closest("[data-product-edit]");
-        if (trigger) prepareProductEditor(trigger);
-    }, {signal});
-    const requestedEditId = new URLSearchParams(window.location.search).get("edit_product");
-    if (requestedEditId) {
-        const requestedTrigger = Array.from(document.querySelectorAll("[data-product-edit]"))
-            .find((trigger) => trigger.dataset.productId === requestedEditId);
-        if (requestedTrigger) prepareProductEditor(requestedTrigger);
-    }
-
-    const menuPanels = new WeakMap();
-    document.querySelectorAll("[data-context-menu]").forEach((menu, index) => {
-        const panel = menu.querySelector(".context-menu");
-        if (!panel) return;
-        panel.id = panel.id || "inventory-context-menu-" + (index + 1);
-        const trigger = menu.querySelector("[data-context-trigger]");
-        if (trigger) trigger.setAttribute("aria-controls", panel.id);
-        panel.addEventListener("keydown", (event) => {
-            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-            const items = Array.from(panel.querySelectorAll("[role='menuitem']:not([disabled])"));
-            if (!items.length) return;
-            event.preventDefault();
-            const current = items.indexOf(document.activeElement);
-            const next = event.key === "Home" ? 0
-                : event.key === "End" ? items.length - 1
-                : event.key === "ArrowDown" ? (current + 1) % items.length
-                : (current - 1 + items.length) % items.length;
-            items[next].focus();
+        const prepareProductEditor = (trigger) => {
+            if (!editForm || !(trigger instanceof HTMLElement)) return;
+            const product = trigger.dataset;
+            editForm.action = "/inventory/catalog/" + encodeURIComponent(product.productId || "") + "/edit";
+            editFields.name.value = product.productName || "";
+            editFields.sku.value = product.productSku || "";
+            editFields.barcode.value = product.productBarcode || "";
+            editFields.category.value = product.productCategory || "";
+            editFields.unit.value = product.productUnit || "";
+            editFields.minimum.value = product.productMinimum || "0";
+            editFields.subtitle.textContent = product.productName || "";
+        };
+        document.addEventListener("click", (event) => {
+            if (!(event.target instanceof Element)) return;
+            const trigger = event.target.closest("[data-product-edit]");
+            if (trigger) prepareProductEditor(trigger);
         }, {signal});
-        menuPanels.set(menu, panel);
-    });
-
-    const closeMenus = (except = null) => {
-        document.querySelectorAll("[data-context-menu]").forEach((menu) => {
-            if (menu === except) return;
-            const panel = menuPanels.get(menu);
-            const trigger = menu.querySelector("[data-context-trigger]");
-            if (panel) panel.hidden = true;
-            if (trigger) trigger.setAttribute("aria-expanded", "false");
-        });
-    };
-    document.addEventListener("click", (event) => {
-        if (!(event.target instanceof Element)) return;
-        const trigger = event.target.closest("[data-context-trigger]");
-        if (trigger) {
-            const menu = trigger.closest("[data-context-menu]");
-            const panel = menu && menuPanels.get(menu);
-            if (!panel) return;
-            const opening = panel.hidden;
-            closeMenus(menu);
-            panel.hidden = !opening;
-            trigger.setAttribute("aria-expanded", String(opening));
-            if (opening) {
-                if (panel.parentElement !== document.body) document.body.append(panel);
-                const rect = trigger.getBoundingClientRect();
-                const width = 224;
-                const height = panel.getBoundingClientRect().height || 110;
-                const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width));
-                const top = rect.bottom + height + 8 > window.innerHeight
-                    ? Math.max(8, rect.top - height - 8)
-                    : rect.bottom + 8;
-                panel.style.left = left + "px";
-                panel.style.top = top + "px";
-                const firstItem = panel.querySelector("[role='menuitem']");
-                if (firstItem instanceof HTMLElement) firstItem.focus();
-            }
-            return;
+        const requestedEditId = new URLSearchParams(window.location.search).get("edit_product");
+        if (requestedEditId) {
+            const requestedTrigger = Array.from(document.querySelectorAll("[data-product-edit]"))
+                .find((trigger) => trigger.dataset.productId === requestedEditId);
+            if (requestedTrigger) prepareProductEditor(requestedTrigger);
         }
-        if (event.target.closest("[data-modal-open]")) { closeMenus(); return; }
-        if (!event.target.closest("[data-context-menu]")) closeMenus();
-    }, {signal});
-    window.addEventListener("resize", () => closeMenus(), {signal});
-    document.addEventListener("scroll", () => closeMenus(), {capture: true, signal});
-    document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape") return;
-        const openTrigger = document.querySelector(
-            "[data-context-trigger][aria-expanded='true']"
-        );
-        closeMenus();
-        if (openTrigger instanceof HTMLElement) openTrigger.focus();
-    }, {signal});
 
-    document.querySelectorAll("[data-category-search]").forEach((input) => {
-        input.addEventListener("input", () => {
-            const id = input.dataset.categorySearch;
-            const term = input.value.trim().toLocaleLowerCase();
-            const rows = document.querySelectorAll('[data-category-product-row="' + id + '"]');
-            let visible = 0;
-            rows.forEach((row) => {
-                const match = (row.dataset.searchText || "").includes(term);
-                row.hidden = !match;
-                if (match) visible += 1;
+        const menuPanels = new WeakMap();
+        document.querySelectorAll("[data-context-menu]").forEach((menu, index) => {
+            const panel = menu.querySelector(".context-menu");
+            if (!panel) return;
+            panel.id = panel.id || "inventory-context-menu-" + (index + 1);
+            const trigger = menu.querySelector("[data-context-trigger]");
+            if (trigger) trigger.setAttribute("aria-controls", panel.id);
+            panel.addEventListener("keydown", (event) => {
+                if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                const items = Array.from(panel.querySelectorAll("[role='menuitem']:not([disabled])"));
+                if (!items.length) return;
+                event.preventDefault();
+                const current = items.indexOf(document.activeElement);
+                const next = event.key === "Home" ? 0
+                    : event.key === "End" ? items.length - 1
+                    : event.key === "ArrowDown" ? (current + 1) % items.length
+                    : (current - 1 + items.length) % items.length;
+                items[next].focus();
+            }, {signal});
+            menuPanels.set(menu, panel);
+        });
+
+        const closeMenus = (except = null) => {
+            document.querySelectorAll("[data-context-menu]").forEach((menu) => {
+                if (menu === except) return;
+                const panel = menuPanels.get(menu);
+                const trigger = menu.querySelector("[data-context-trigger]");
+                if (panel) panel.hidden = true;
+                if (trigger) trigger.setAttribute("aria-expanded", "false");
             });
-            const empty = document.querySelector('[data-category-search-empty="' + id + '"]');
-            if (empty) empty.hidden = visible !== 0 || rows.length === 0;
+        };
+        document.addEventListener("click", (event) => {
+            if (!(event.target instanceof Element)) return;
+            const trigger = event.target.closest("[data-context-trigger]");
+            if (trigger) {
+                const menu = trigger.closest("[data-context-menu]");
+                const panel = menu && menuPanels.get(menu);
+                if (!panel) return;
+                const opening = panel.hidden;
+                closeMenus(menu);
+                panel.hidden = !opening;
+                trigger.setAttribute("aria-expanded", String(opening));
+                if (opening) {
+                    if (panel.parentElement !== document.body) document.body.append(panel);
+                    const rect = trigger.getBoundingClientRect();
+                    const width = 224;
+                    const height = panel.getBoundingClientRect().height || 110;
+                    const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width));
+                    const top = rect.bottom + height + 8 > window.innerHeight
+                        ? Math.max(8, rect.top - height - 8)
+                        : rect.bottom + 8;
+                    panel.style.left = left + "px";
+                    panel.style.top = top + "px";
+                    const firstItem = panel.querySelector("[role='menuitem']");
+                    if (firstItem instanceof HTMLElement) firstItem.focus();
+                }
+                return;
+            }
+            if (event.target.closest("[data-modal-open]")) { closeMenus(); return; }
+            if (!event.target.closest("[data-context-menu]")) closeMenus();
         }, {signal});
-    });
-    document.querySelectorAll(".category-products-modal").forEach((dialog) => {
-        dialog.addEventListener("close", () => {
-            const search = dialog.querySelector("[data-category-search]");
-            if (search) { search.value = ""; search.dispatchEvent(new Event("input")); }
+        window.addEventListener("resize", () => closeMenus(), {signal});
+        document.addEventListener("scroll", () => closeMenus(), {capture: true, signal});
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape") return;
+            const openTrigger = document.querySelector(
+                "[data-context-trigger][aria-expanded='true']"
+            );
+            closeMenus();
+            if (openTrigger instanceof HTMLElement) openTrigger.focus();
         }, {signal});
-    });
+
+        document.querySelectorAll("[data-category-search]").forEach((input) => {
+            input.addEventListener("input", () => {
+                const id = input.dataset.categorySearch;
+                const term = input.value.trim().toLocaleLowerCase();
+                const rows = document.querySelectorAll('[data-category-product-row="' + id + '"]');
+                let visible = 0;
+                rows.forEach((row) => {
+                    const match = (row.dataset.searchText || "").includes(term);
+                    row.hidden = !match;
+                    if (match) visible += 1;
+                });
+                const empty = document.querySelector('[data-category-search-empty="' + id + '"]');
+                if (empty) empty.hidden = visible !== 0 || rows.length === 0;
+            }, {signal});
+        });
+        document.querySelectorAll(".category-products-modal").forEach((dialog) => {
+            dialog.addEventListener("close", () => {
+                const search = dialog.querySelector("[data-category-search]");
+                if (search) { search.value = ""; search.dispatchEvent(new Event("input")); }
+            }, {signal});
+        });
     };
 
     initialize();
