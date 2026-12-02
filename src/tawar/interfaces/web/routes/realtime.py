@@ -41,6 +41,8 @@ def _topics_for_user(user: User) -> tuple[str, ...]:
         topics.append("audit")
     if user.has_permission(Permission.MANAGE_USERS):
         topics.append("users")
+    if user.has_permission(Permission.VIEW_INVENTORY):
+        topics.append("inventory")
     return tuple(topics)
 
 
