@@ -148,7 +148,9 @@ class InventoryService:
                     errors.append("El archivo supera el máximo de 500 productos.")
                     break
                 if raw.get(None):
-                    errors.append(f"Fila {line}: contiene más columnas de las indicadas en el encabezado.")
+                    errors.append(
+                        f"Fila {line}: contiene más columnas de las indicadas en el encabezado."
+                    )
                     continue
                 values: dict[str, str] = {}
                 for key, source in headers.items():
