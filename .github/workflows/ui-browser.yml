@@ -1,0 +1,42 @@
+name: Browser UI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  chromium-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install project dependencies
+        run: uv sync
+      - name: Install Playwright and Chromium
+        run: |
+          uv pip install --python .venv/bin/python playwright
+          uv run python -m playwright install --with-deps chromium
+      - name: Run real-browser UI acceptance
+        run: uv run pytest -q browser-tests/test_ui_playwright.py
+      - name: Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tawar-ui-browser-screenshots
+          path: '**/ui-artifacts/*.png'
+          if-no-files-found: ignore
+          retention-days: 7
