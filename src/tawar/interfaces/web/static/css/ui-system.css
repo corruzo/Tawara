@@ -1688,3 +1688,239 @@ textarea:disabled {
         transition: opacity .2s ease;
     }
 }
+
+
+/* UI foundation refinement — shared rules for every authenticated module. */
+:root {
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --control-height: 44px;
+    --focus-ring: 0 0 0 3px #f36b1630;
+}
+html, body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+body {
+    -webkit-font-smoothing: antialiased;
+    text-size-adjust: 100%;
+}
+.app-shell {
+    min-height: 100dvh;
+}
+.app-sidebar {
+    height: 100dvh;
+    min-height: 100dvh;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.sidebar-nav {
+    min-height: 0;
+    overscroll-behavior-y: contain;
+}
+.sidebar-footer {
+    flex: 0 0 auto;
+    padding-top: 8px;
+}
+.sidebar-user {
+    min-height: 56px;
+}
+.app-main {
+    min-width: 0;
+}
+.page-content, .dashboard-content {
+    min-width: 0;
+}
+.page-header, .dashboard-welcome {
+    min-width: 0;
+}
+.page-header-actions {
+    min-width: 0;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    max-width: 100%;
+    min-width: 0;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]), select) {
+    min-height: var(--control-height);
+}
+:where(button, .btn, .icon-action, .pagination-link, .mobile-nav-toggle) {
+    touch-action: manipulation;
+}
+.btn {
+    min-height: 44px;
+}
+.icon-action {
+    min-width: 40px;
+    min-height: 40px;
+}
+:where(button, input, select, textarea, a):focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+}
+.table-panel, .table-wrap, .table-toolbar, .audit-filter {
+    min-width: 0;
+}
+.table-wrap {
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+}
+.data-table {
+    border-spacing: 0;
+}
+.data-table th {
+    position: relative;
+}
+.data-table td {
+    overflow-wrap: anywhere;
+}
+.table-toolbar > *, .table-search > * {
+    min-width: 0;
+}
+.row-actions {
+    align-items: center;
+    gap: 5px;
+}
+.app-modal {
+    overscroll-behavior: contain;
+}
+.modal-card {
+    overscroll-behavior: contain;
+}
+.modal-header, .modal-footer {
+    flex-wrap: wrap;
+}
+.modal-footer > form {
+    margin: 0;
+}
+.form-field {
+    min-width: 0;
+}
+.form-field label, .form-field legend {
+    line-height: 1.4;
+}
+.field-help {
+    display: block;
+    line-height: 1.45;
+}
+.ui-toast {
+    gap: 12px;
+    padding: 14px 16px;
+}
+.ui-toast__close {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+}
+.ui-empty {
+    overflow-wrap: anywhere;
+}
+@media (min-width: 721px) {
+    .app-main--authenticated {
+        width: auto;
+        max-width: none;
+    }
+}
+@media (max-width: 1023px) {
+    .page-content, .dashboard-content {
+        max-width: none;
+    }
+    .account-profile-fields, .account-secret-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 720px) {
+    .app-shell {
+        min-height: 100dvh;
+    }
+    .app-main {
+        min-height: calc(100dvh - 56px);
+        padding-bottom: max(32px, env(safe-area-inset-bottom));
+    }
+    .mobile-topbar {
+        padding-left: max(16px, env(safe-area-inset-left));
+        padding-right: max(16px, env(safe-area-inset-right));
+    }
+    .mobile-nav-toggle {
+        width: 44px;
+        height: 44px;
+    }
+    .app-sidebar {
+        padding-top: max(18px, env(safe-area-inset-top));
+    }
+    .page-header-actions {
+        width: 100%;
+    }
+    .page-header-actions > .btn {
+        flex: 1 1 auto;
+    }
+    .table-toolbar {
+        align-items: stretch;
+    }
+    .table-search {
+        width: 100%;
+        min-width: 0;
+    }
+    .table-search input {
+        width: 100%;
+    }
+    .audit-filter {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+    .audit-filter .form-field,
+    .audit-filter .btn {
+        width: 100%;
+        min-width: 0;
+    }
+    .modal-footer {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .modal-footer > * {
+        min-width: 0;
+    }
+    .modal-footer .btn {
+        width: 100%;
+        white-space: normal;
+    }
+    .account-profile-fields, .account-secret-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .toast-container {
+        top: max(10px, env(safe-area-inset-top));
+        right: max(10px, env(safe-area-inset-right));
+        width: calc(100vw - 20px);
+    }
+}
+@media (max-width: 420px) {
+    .page-description {
+        font-size: 12px;
+    }
+    .feature-card {
+        padding: 17px;
+        gap: 13px;
+    }
+    .modal-footer {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .modal-footer .btn {
+        min-height: 46px;
+    }
+    .login-card, .locked-card, .auth-card {
+        padding: 20px 17px;
+    }
+    .table-count {
+        overflow-wrap: anywhere;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .app-sidebar, .mobile-nav-backdrop, .feature-card, .btn {
+        transition: none !important;
+    }
+}
