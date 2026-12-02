@@ -183,7 +183,7 @@
                 <div class="form-field"><label for="product-barcode">Código de barras</label><input id="product-barcode" name="barcode" maxlength="64" placeholder="Opcional"></div>
             </div>
             <div class="account-profile-fields">
-                <div class="form-field"><label for="product-category">Categoría</label><input id="product-category" name="category" maxlength="100" placeholder="Ej. Cervezas"></div>
+                <div class="form-field"><label for="product-category">Categoría</label><select id="product-category" name="category"><option value="">Sin categoría</option>{% for category in categories if category['active'] %}<option value="{{ category['name'] }}">{{ category["name"] }}</option>{% endfor %}</select></div>
                 <div class="form-field"><label for="product-unit">Unidad de medida</label><select id="product-unit" name="unit" required>{% for unit in units %}<option value="{{ unit }}">{{ unit|capitalize }}</option>{% endfor %}</select></div>
             </div>
             <div class="account-profile-fields">
