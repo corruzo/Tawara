@@ -1,6 +1,29 @@
 {% extends "base.html" %}
 
-{% block title %}Catálogo · TAWAR{% endblock %}
+{% block title %}Catálogo · TAWAR
+<dialog class="app-modal" id="import-products-modal" aria-labelledby="import-products-title">
+    <form method="POST" action="/inventory/catalog/import/preview" enctype="multipart/form-data" class="modal-card">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <header class="modal-header">
+            <div><span class="eyebrow">CARGA MASIVA</span><h2 id="import-products-title">Importar productos</h2></div>
+            <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
+        </header>
+        <div class="modal-body">
+            <p>Sube un archivo CSV para revisar los productos antes de guardarlos. La importación admite hasta 500 productos por archivo.</p>
+            <div class="form-field">
+                <label for="inventory-csv-file">Archivo CSV</label>
+                <input id="inventory-csv-file" type="file" name="file" accept=".csv,text/csv" required>
+            </div>
+            <small class="field-help">Máximo 1 MB. Puedes abrir la plantilla para ver las columnas y el formato requerido.</small>
+            <a href="/static/examples/inventory-template.csv" download>Descargar plantilla CSV</a>
+        </div>
+        <footer class="modal-footer">
+            <button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Revisar archivo</button>
+        </footer>
+    </form>
+</dialog>
+{% endblock %}
 
 {% block content %}
 <section class="page-content" aria-labelledby="page-title">
@@ -11,9 +34,12 @@
             <p class="page-description">Productos, códigos y existencias del comercio.</p>
         </div>
         {% if can_manage %}
-        <button type="button" class="btn btn-primary" data-modal-open="new-product-modal">
-            <span aria-hidden="true">＋</span> Nuevo producto
-        </button>
+        <div class="page-header-actions">
+            <button type="button" class="btn btn-quiet" data-modal-open="import-products-modal">Importar CSV</button>
+            <button type="button" class="btn btn-primary" data-modal-open="new-product-modal">
+                <span aria-hidden="true">＋</span> Nuevo producto
+            </button>
+        </div>
         {% endif %}
     </header>
 
@@ -27,6 +53,7 @@
         {% elif toast == "category-created" %}Categoría creada correctamente.
         {% elif toast == "category-updated" %}Categoría actualizada correctamente.
         {% elif toast == "category-status-updated" %}Estado de la categoría actualizado.
+        {% elif toast.startswith("imported-") %}Importación completada: {{ toast.split("-")[-1] }} productos incorporados.
         {% else %}Existencias actualizadas correctamente.{% endif %}
     </div>
     {% endif %}
