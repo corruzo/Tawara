@@ -59,38 +59,47 @@
     </div>
     {% endif %}
 
-    <div class="dashboard-grid inventory-summary-grid" aria-label="Resumen de existencias">
-        <section class="table-panel"><span class="eyebrow">PRODUCTOS ACTIVOS</span><strong>{{ summary["active_products"] }}</strong></section>
-        <section class="table-panel"><span class="eyebrow">POR REPONER</span><strong>{{ summary["low_stock"] }}</strong></section>
-        <section class="table-panel"><span class="eyebrow">AGOTADOS</span><strong>{{ summary["out_of_stock"] }}</strong></section>
-        <section class="table-panel"><span class="eyebrow">SIN MÍNIMO</span><strong>{{ summary["without_minimum"] }}</strong></section>
+    <div class="inventory-summary-grid" aria-label="Resumen de existencias">
+        <section class="inventory-metric inventory-metric--total"><span class="inventory-metric-label">Productos activos</span><strong>{{ summary["active_products"] }}</strong><span class="inventory-metric-note">En el catálogo</span></section>
+        <section class="inventory-metric inventory-metric--low"><span class="inventory-metric-label">Por reponer</span><strong>{{ summary["low_stock"] }}</strong><span class="inventory-metric-note">En el nivel mínimo o inferior</span></section>
+        <section class="inventory-metric inventory-metric--empty"><span class="inventory-metric-label">Agotados</span><strong>{{ summary["out_of_stock"] }}</strong><span class="inventory-metric-note">Sin unidades disponibles</span></section>
+        <section class="inventory-metric inventory-metric--unset"><span class="inventory-metric-label">Sin mínimo</span><strong>{{ summary["without_minimum"] }}</strong><span class="inventory-metric-note">Requieren configuración</span></section>
     </div>
 
     <section class="table-panel" aria-label="Catálogo de productos">
-        <div class="table-toolbar">
-            <form method="GET" action="/inventory/catalog" class="table-search">
+        <form method="GET" action="/inventory/catalog" class="catalog-controls">
+            <div class="catalog-search-field">
                 <label class="sr-only" for="catalog-search">Buscar producto</label>
                 <input id="catalog-search" type="search" name="search" value="{{ search }}"
-                       placeholder="Buscar por nombre, código o barras" autocomplete="off">
-                <input type="hidden" name="state" value="{{ state }}">
-                <input type="hidden" name="stock" value="{{ stock }}">
-                <input type="hidden" name="category_id" value="{{ category_id }}">
-                <button class="btn btn-quiet" type="submit">Buscar</button>
-            </form>
-            <form method="GET" action="/inventory/catalog" class="catalog-filter">
-                <input type="hidden" name="search" value="{{ search }}">
-                <input type="hidden" name="category_id" value="{{ category_id }}">
-                <input type="hidden" name="stock" value="{{ stock }}">
-                <label class="sr-only" for="catalog-state">Estado</label>
+                       placeholder="Buscar por nombre, código o código de barras" autocomplete="off">
+            </div>
+            <div class="catalog-filter-field">
+                <label for="catalog-state">Estado</label>
                 <select id="catalog-state" name="state">
                     <option value="active" {% if state == "active" %}selected{% endif %}>Activos</option>
                     <option value="inactive" {% if state == "inactive" %}selected{% endif %}>Inactivos</option>
                     <option value="all" {% if state == "all" %}selected{% endif %}>Todos</option>
                 </select>
-                <button class="btn btn-quiet btn-sm" type="submit">Filtrar</button>
-            </form>
-            <form method="GET" action="/inventory/catalog" class="catalog-filter"><input type="hidden" name="search" value="{{ search }}"><input type="hidden" name="state" value="{{ state }}"><input type="hidden" name="category_id" value="{{ category_id }}"><label class="sr-only" for="catalog-stock">Existencias</label><select id="catalog-stock" name="stock"><option value="all" {% if stock == "all" %}selected{% endif %}>Todas las existencias</option><option value="low" {% if stock == "low" %}selected{% endif %}>Por reponer</option></select><button class="btn btn-quiet btn-sm" type="submit">Aplicar</button></form><form method="GET" action="/inventory/catalog" class="catalog-filter"><input type="hidden" name="search" value="{{ search }}"><input type="hidden" name="state" value="{{ state }}"><input type="hidden" name="stock" value="{{ stock }}"><label class="sr-only" for="catalog-category">Categoría</label><select id="catalog-category" name="category_id"><option value="0" {% if not category_id %}selected{% endif %}>Todas las categorías</option>{% for category in categories %}<option value="{{ category['id'] }}" {% if category_id == category['id'] %}selected{% endif %}>{{ category['name'] }}</option>{% endfor %}</select><button class="btn btn-quiet btn-sm" type="submit">Aplicar</button></form><span class="table-count">{{ products|length }} producto{% if products|length != 1 %}s{% endif %}</span>
-        </div>
+            </div>
+            <div class="catalog-filter-field">
+                <label for="catalog-stock">Existencias</label>
+                <select id="catalog-stock" name="stock">
+                    <option value="all" {% if stock == "all" %}selected{% endif %}>Todas</option>
+                    <option value="low" {% if stock == "low" %}selected{% endif %}>Por reponer</option>
+                </select>
+            </div>
+            <div class="catalog-filter-field catalog-filter-field--category">
+                <label for="catalog-category">Categoría</label>
+                <select id="catalog-category" name="category_id">
+                    <option value="0" {% if not category_id %}selected{% endif %}>Todas las categorías</option>
+                    {% for category in categories %}
+                    <option value="{{ category['id'] }}" {% if category_id == category['id'] %}selected{% endif %}>{{ category['name'] }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button class="btn btn-primary catalog-apply" type="submit">Aplicar filtros</button>
+            <div class="catalog-results-count">{{ products|length }} producto{% if products|length != 1 %}s{% endif %}</div>
+        </form>
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
