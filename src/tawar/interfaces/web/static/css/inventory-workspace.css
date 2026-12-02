@@ -608,8 +608,13 @@
 }
 
 .inventory-detail-grid {
-    align-items: stretch;
+    grid-template-columns: minmax(240px, .72fr) minmax(0, 1.28fr);
+    align-items: start;
     margin-bottom: 22px;
+}
+.inventory-stock-summary,
+.inventory-product-data {
+    min-height: 0;
 }
 
 .inventory-stock-summary,
