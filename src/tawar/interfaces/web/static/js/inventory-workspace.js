@@ -1,6 +1,11 @@
 "use strict";
 (() => {
-    const tabs = Array.from(document.querySelectorAll("[data-inventory-tab]"));
+    let controller = null;
+    const initialize = () => {
+        if (controller) controller.abort();
+        controller = new AbortController();
+        const {signal} = controller;
+        const tabs = Array.from(document.querySelectorAll("[data-inventory-tab]"));
     const panels = Array.from(document.querySelectorAll("[data-inventory-panel]"));
     const activate = (name, focus = false) => {
         tabs.forEach((tab) => {
@@ -13,7 +18,7 @@
         panels.forEach((panel) => { panel.hidden = panel.dataset.inventoryPanel !== name; });
     };
     tabs.forEach((tab, index) => {
-        tab.addEventListener("click", () => activate(tab.dataset.inventoryTab));
+        tab.addEventListener("click", () => activate(tab.dataset.inventoryTab), {signal});
         tab.addEventListener("keydown", (event) => {
             if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
             event.preventDefault();
@@ -23,7 +28,7 @@
             if (event.key === "Home") next = 0;
             if (event.key === "End") next = tabs.length - 1;
             activate(tabs[next].dataset.inventoryTab, true);
-        });
+        }, {signal});
     });
     if (tabs.length) activate(tabs[0].dataset.inventoryTab);
 
@@ -53,7 +58,7 @@
         if (!(event.target instanceof Element)) return;
         const trigger = event.target.closest("[data-product-edit]");
         if (trigger) prepareProductEditor(trigger);
-    });
+    }, {signal});
     const requestedEditId = new URLSearchParams(window.location.search).get("edit_product");
     if (requestedEditId) {
         const requestedTrigger = Array.from(document.querySelectorAll("[data-product-edit]"))
@@ -79,7 +84,7 @@
                 : event.key === "ArrowDown" ? (current + 1) % items.length
                 : (current - 1 + items.length) % items.length;
             items[next].focus();
-        });
+        }, {signal});
         menuPanels.set(menu, panel);
     });
 
@@ -121,9 +126,9 @@
         }
         if (event.target.closest("[data-modal-open]")) { closeMenus(); return; }
         if (!event.target.closest("[data-context-menu]")) closeMenus();
-    });
-    window.addEventListener("resize", () => closeMenus());
-    document.addEventListener("scroll", () => closeMenus(), true);
+    }, {signal});
+    window.addEventListener("resize", () => closeMenus(), {signal});
+    document.addEventListener("scroll", () => closeMenus(), {capture: true, signal});
     document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
         const openTrigger = document.querySelector(
@@ -131,7 +136,7 @@
         );
         closeMenus();
         if (openTrigger instanceof HTMLElement) openTrigger.focus();
-    });
+    }, {signal});
 
     document.querySelectorAll("[data-category-search]").forEach((input) => {
         input.addEventListener("input", () => {
@@ -146,12 +151,18 @@
             });
             const empty = document.querySelector('[data-category-search-empty="' + id + '"]');
             if (empty) empty.hidden = visible !== 0 || rows.length === 0;
-        });
+        }, {signal});
     });
     document.querySelectorAll(".category-products-modal").forEach((dialog) => {
         dialog.addEventListener("close", () => {
             const search = dialog.querySelector("[data-category-search]");
             if (search) { search.value = ""; search.dispatchEvent(new Event("input")); }
-        });
+        }, {signal});
+    });
+    };
+
+    initialize();
+    document.addEventListener("tawar:region-refreshed", (event) => {
+        if (event.detail?.id === "inventory-live-region") initialize();
     });
 })();
