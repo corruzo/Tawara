@@ -143,6 +143,15 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             expect(page.locator("#account-modal")).to_be_visible()
             expect(page.locator("#account-new-secret")).to_have_attribute("minlength", "10")
             page.screenshot(path=str(artifacts / "account-desktop.png"), full_page=True)
+            for width in (360, 390, 768, 1024, 1366, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                dimensions = page.evaluate(
+                    "() => [innerWidth, document.documentElement.scrollWidth]"
+                )
+                assert dimensions[1] <= dimensions[0], {"account": width, "dimensions": dimensions}
+                if width == 360:
+                    page.screenshot(path=str(artifacts / "account-mobile-360.png"), full_page=True)
+            page.set_viewport_size({"width": 1440, "height": 900})
             page.get_by_role("button", name="Listo").click()
             page.goto(base + "/locked")
             expect(page.get_by_role("heading", name="Vuelve a tu sesión")).to_be_visible()
