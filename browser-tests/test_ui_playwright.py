@@ -20,7 +20,8 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
         db_path=tmp_path / "browser.db",
         host="127.0.0.1",
         port=port,
-        timezone="America/Caracas", idle_timeout_staff_seconds=180,
+        timezone="America/Caracas",
+        idle_timeout_staff_seconds=180,
         idle_timeout_owner_seconds=600, log_dir=tmp_path / "logs",
         trusted_hosts=("127.0.0.1", "localhost"),
     )
