@@ -22,7 +22,12 @@
     {% endif %}
     {% if toast %}
     <div class="alert alert-success" role="status">
-        {{ "Producto creado correctamente." if toast == "product-created" else ("Estado del producto actualizado." if toast == "product-status-updated" else "Existencias actualizadas correctamente.") }}
+        {% if toast == "product-created" %}Producto creado correctamente.
+        {% elif toast == "product-status-updated" %}Estado del producto actualizado.
+        {% elif toast == "category-created" %}Categoría creada correctamente.
+        {% elif toast == "category-updated" %}Categoría actualizada correctamente.
+        {% elif toast == "category-status-updated" %}Estado de la categoría actualizado.
+        {% else %}Existencias actualizadas correctamente.{% endif %}
     </div>
     {% endif %}
 
