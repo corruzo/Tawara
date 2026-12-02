@@ -57,6 +57,94 @@
             if (movementReason) movementReason.value = "";
         }, {capture: true, signal});
 
+        const categoryDialog = document.getElementById("category-products-modal");
+        const categoryTitle = document.getElementById("category-products-title");
+        const categoryCount = document.querySelector("[data-category-products-count]");
+        const categoryStatus = document.querySelector("[data-category-products-status]");
+        const categoryList = document.querySelector("[data-category-product-list]");
+        const categorySearch = document.querySelector("[data-category-search]");
+        let categoryRequest = null;
+        let categoryItems = [];
+        const renderCategoryItems = () => {
+            if (!categoryList || !categoryStatus) return;
+            const term = normalizeSearch(categorySearch?.value.trim() || "");
+            const visible = categoryItems.filter((item) => normalizeSearch(
+                item.name + " " + item.code
+            ).includes(term));
+            categoryList.replaceChildren();
+            if (!visible.length) {
+                const empty = document.createElement("p");
+                empty.className = "category-search-empty";
+                empty.textContent = categoryItems.length
+                    ? "No hay productos que coincidan con la búsqueda."
+                    : "Esta categoría todavía no tiene productos.";
+                categoryList.append(empty);
+                return;
+            }
+            visible.forEach((item) => {
+                const link = document.createElement("a");
+                link.className = "category-product-item";
+                link.href = "/inventory/catalog/" + encodeURIComponent(item.id);
+                const main = document.createElement("span");
+                main.className = "category-product-item__main";
+                const name = document.createElement("strong");
+                name.textContent = item.name;
+                const code = document.createElement("small");
+                code.textContent = item.code;
+                main.append(name, code);
+                const stock = document.createElement("span");
+                stock.className = "category-product-item__stock";
+                stock.textContent = item.stock + " " + item.unit;
+                const state = document.createElement("span");
+                state.className = item.active ? "state-pill state-pill--active" : "state-pill state-pill--inactive";
+                state.textContent = item.active ? "Activo" : "Inactivo";
+                link.append(main, stock, state);
+                categoryList.append(link);
+            });
+        };
+        const loadCategoryProducts = async (trigger) => {
+            if (!categoryDialog || !categoryList || !categoryStatus) return;
+            categoryRequest?.abort();
+            categoryRequest = new AbortController();
+            const categoryId = trigger.dataset.categoryId || "";
+            categoryItems = [];
+            if (categoryTitle) categoryTitle.textContent = trigger.dataset.categoryName || "Productos de la categoría";
+            if (categoryCount) categoryCount.textContent = (trigger.dataset.categoryCount || "0") + " productos asociados";
+            if (categorySearch) { categorySearch.value = ""; categorySearch.disabled = true; }
+            categoryList.replaceChildren();
+            categoryStatus.hidden = false;
+            categoryStatus.textContent = "Cargando productos…";
+            try {
+                const response = await fetch("/inventory/categories/" + encodeURIComponent(categoryId) + "/products", {
+                    headers: {"Accept": "application/json"},
+                    cache: "no-store",
+                    credentials: "same-origin",
+                    signal: categoryRequest.signal
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.error || "No fue posible consultar esta categoría.");
+                if (!Array.isArray(payload.products)) throw new Error("La respuesta del servidor no es válida.");
+                categoryItems = payload.products;
+                if (categoryCount) categoryCount.textContent = payload.count + " productos asociados";
+                categoryStatus.hidden = true;
+                if (categorySearch) categorySearch.disabled = false;
+                renderCategoryItems();
+            } catch (error) {
+                if (error.name === "AbortError") return;
+                categoryStatus.textContent = error.message || "No se pudieron cargar los productos. Inténtalo de nuevo.";
+                categoryList.replaceChildren();
+            }
+        };
+        document.addEventListener("click", (event) => {
+            if (!(event.target instanceof Element)) return;
+            const trigger = event.target.closest("[data-category-browse]");
+            if (trigger) loadCategoryProducts(trigger);
+        }, {signal});
+        categorySearch?.addEventListener("input", renderCategoryItems, {signal});
+        categoryDialog?.addEventListener("close", () => {
+            categoryRequest?.abort();
+            if (categorySearch) categorySearch.value = "";
+        }, {signal});
         const editForm = document.getElementById("edit-product-form");
         const editFields = {
             name: document.getElementById("edit-product-name"),
