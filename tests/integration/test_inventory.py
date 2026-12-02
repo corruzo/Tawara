@@ -103,9 +103,7 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
     assert stock_after_adjustment["stock_milli"] == 0
 
 
-def test_cashier_can_view_catalog_but_cannot_create_products(
-    client, csrf_post, db_connection
-):
+def test_cashier_can_view_catalog_but_cannot_create_products(client, csrf_post, db_connection):
     cashier = SqliteUserRepository(db_connection).create(
         "cajero", Role.CASHIER, hash_secret("8492"), display_name="Cajero"
     )
@@ -133,6 +131,4 @@ def test_cashier_can_view_catalog_but_cannot_create_products(
         follow_redirects=False,
     )
     assert denied.status_code in {302, 303, 307, 403}
-    assert db_connection.execute(
-        "SELECT COUNT(*) FROM inventory_product"
-    ).fetchone()[0] == 0
+    assert db_connection.execute("SELECT COUNT(*) FROM inventory_product").fetchone()[0] == 0
