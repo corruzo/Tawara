@@ -186,7 +186,8 @@ def test_category_management_preserves_products_and_low_stock_filter(
     assert "Agua mineral" in catalog.text
     assert catalog.text.count('id="category-products-modal"') == 1
     assert "data-category-browse" in catalog.text
-    assert "category-products-" not in catalog.text
+    assert catalog.text.count('class="app-modal category-products-modal"') == 1
+    assert "data-category-product-row" not in catalog.text
 
     category_products = client.get(f"/inventory/categories/{category['id']}/products")
     assert category_products.status_code == 200
