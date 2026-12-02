@@ -481,8 +481,10 @@ def test_catalog_edit_action_opens_modal_and_returns_to_catalog(
     catalog = client.get("/inventory/catalog")
     assert catalog.status_code == 200
     assert f'data-modal-open="edit-product-{product_id}"' in catalog.text
-    assert f'id="edit-product-{product_id}"' in catalog.text
-    assert f'action="/inventory/catalog/{product_id}/edit"' in catalog.text
+    assert 'id="edit-product-modal"' in catalog.text
+    assert 'action="/inventory/catalog/0/edit"' in catalog.text
+    assert f'data-product-id="{product_id}"' in catalog.text
+    assert "data-product-edit" in catalog.text
     assert 'aria-label="Más acciones para Producto editable"' in catalog.text
     assert '<circle cx="12" cy="5" r="1"' in catalog.text
     assert 'name="return_to" value="/inventory/catalog"' in catalog.text
