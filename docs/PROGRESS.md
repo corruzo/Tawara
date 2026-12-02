@@ -1,7 +1,7 @@
 # Progreso
 
 ## Estado actual
-Mejora de UX del inventario implementada en main el 2026-12-02: navegación segmentada Productos/Categorías, consulta de productos por categoría en modal, menú contextual propio y formato legible de cantidades. Pendiente ejecutar las puertas completas de calidad en el entorno local; el conector no reportó ejecuciones CI para estos commits.
+Mejora de UX del inventario implementada en main el 2026-12-02: navegación segmentada Productos/Categorías, consulta de productos por categoría en modal, menú contextual propio y formato legible de cantidades. La primera ejecución CI detectó una aserción de filtrado que no distinguía la tabla de productos del modal deliberadamente completo de categorías; se corrigió el alcance de esa prueba. Pendiente confirmar CI verde en el commit final.
 Fase 1.1 (ciclo de vida y concurrencia SQLite): completada el 2026-11-24.
 Fase 1.2 (autenticación/sesiones/rate limiting): implementada y validada; H-01 está corregido.
 Fase 1.3 (CSRF, XSS, cabeceras y errores web): implementada y validada localmente en Python 3.12.10 con 72 pruebas, Ruff y mypy correctos.
