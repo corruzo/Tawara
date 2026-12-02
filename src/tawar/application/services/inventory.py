@@ -1,7 +1,10 @@
 """Servicios del catálogo y libro de movimientos de inventario."""
 
+import csv
+import io
 import sqlite3
 import uuid
+from dataclasses import dataclass
 from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import cast
@@ -34,6 +37,18 @@ def quantity_to_milli(value: str, *, allow_zero: bool = False) -> int:
     if quantity != scaled / 1000:
         raise ValidationError("La cantidad admite hasta tres decimales.")
     return int(scaled)
+
+
+@dataclass(frozen=True)
+class ProductImportRow:
+    line: int
+    name: str
+    sku: str | None
+    barcode: str | None
+    category: str
+    unit: str
+    initial_stock_milli: int
+    minimum_stock_milli: int
 
 
 class InventoryService:
@@ -89,6 +104,177 @@ class InventoryService:
             """,
             params,
         ).fetchall()
+
+    def _parse_product_import(
+        self, actor: User, content: str
+    ) -> tuple[list[ProductImportRow], list[str]]:
+        self._require(actor, Permission.MANAGE_INVENTORY)
+        if not content.strip():
+            raise ValidationError("El archivo CSV está vacío.")
+        if len(content.encode("utf-8")) > 1_000_000:
+            raise ValidationError("El archivo supera el límite de 1 MB.")
+        try:
+            sample = content[:4096]
+            try:
+                dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+            except csv.Error:
+                dialect = csv.excel
+            reader = csv.DictReader(io.StringIO(content), dialect=dialect)
+            headers = {
+                (header or "").strip().lower(): header
+                for header in (reader.fieldnames or [])
+            }
+            required = {"name", "unit"}
+            if not required.issubset(headers):
+                raise ValidationError(
+                    "El CSV debe incluir las columnas obligatorias: name y unit."
+                )
+            allowed = {"name", "sku", "barcode", "category", "unit", "stock", "minimum_stock"}
+            unknown = set(headers) - allowed
+            if unknown:
+                raise ValidationError(
+                    "Hay columnas no reconocidas: " + ", ".join(sorted(unknown))
+                )
+            rows: list[ProductImportRow] = []
+            errors: list[str] = []
+            seen_skus: set[str] = set()
+            seen_barcodes: set[str] = set()
+            for line, raw in enumerate(reader, start=2):
+                if line > 502:
+                    errors.append("El archivo supera el máximo de 500 productos.")
+                    break
+                values = {
+                    key: (raw.get(source) or "").strip()
+                    for key, source in headers.items()
+                }
+                if not any(values.values()):
+                    continue
+                name = " ".join(values.get("name", "").split())
+                sku = values.get("sku", "").strip() or None
+                barcode = values.get("barcode", "").strip() or None
+                category = " ".join(values.get("category", "").split())
+                unit = values.get("unit", "").strip().lower()
+                try:
+                    if not name or len(name) > 160:
+                        raise ValidationError("nombre vacío o supera 160 caracteres")
+                    if unit not in UNITS:
+                        raise ValidationError("unidad de medida no reconocida")
+                    if sku and len(sku) > 64:
+                        raise ValidationError("código interno supera 64 caracteres")
+                    if barcode and len(barcode) > 64:
+                        raise ValidationError("código de barras supera 64 caracteres")
+                    stock = quantity_to_milli(values.get("stock", "0") or "0", allow_zero=True)
+                    minimum = quantity_to_milli(
+                        values.get("minimum_stock", "0") or "0", allow_zero=True
+                    )
+                    if sku:
+                        key = sku.casefold()
+                        if key in seen_skus or self._conn.execute(
+                            "SELECT 1 FROM inventory_product WHERE sku = ? COLLATE NOCASE",
+                            (sku,),
+                        ).fetchone():
+                            raise ValidationError("código interno duplicado")
+                        seen_skus.add(key)
+                    if barcode:
+                        key = barcode.casefold()
+                        if key in seen_barcodes or self._conn.execute(
+                            "SELECT 1 FROM inventory_product WHERE barcode = ? COLLATE NOCASE",
+                            (barcode,),
+                        ).fetchone():
+                            raise ValidationError("código de barras duplicado")
+                        seen_barcodes.add(key)
+                    rows.append(
+                        ProductImportRow(
+                            line, name, sku, barcode, category, unit, stock, minimum
+                        )
+                    )
+                except ValidationError as exc:
+                    errors.append(f"Fila {line}: {exc.message}.")
+            if not rows and not errors:
+                errors.append("El archivo no contiene productos para importar.")
+            return rows, errors
+        except csv.Error as exc:
+            raise ValidationError("No se pudo leer el formato CSV.") from exc
+
+    def preview_product_import(
+        self, actor: User, content: str
+    ) -> tuple[list[ProductImportRow], list[str]]:
+        return self._parse_product_import(actor, content)
+
+    def import_products_from_csv(self, actor: User, content: str) -> int:
+        rows, errors = self._parse_product_import(actor, content)
+        if errors:
+            raise ValidationError(
+                "Corrige los errores antes de importar. " + " ".join(errors[:5])
+            )
+        now = self._clock.now_utc().isoformat()
+        try:
+            with self._uow.transaction(immediate=True):
+                for row in rows:
+                    category_id = None
+                    if row.category:
+                        self._conn.execute(
+                            "INSERT INTO inventory_category(name, created_at_utc) VALUES (?, ?) "
+                            "ON CONFLICT(name) DO UPDATE SET active = 1",
+                            (row.category, now),
+                        )
+                        category = self._conn.execute(
+                            "SELECT id FROM inventory_category WHERE name = ? COLLATE NOCASE",
+                            (row.category,),
+                        ).fetchone()
+                        if category is not None:
+                            category_id = int(cast(sqlite3.Row, category)["id"])
+                    cursor = self._conn.execute(
+                        """
+                        INSERT INTO inventory_product
+                        (sku, barcode, name, category_id, unit, stock_milli,
+                         minimum_stock_milli, created_at_utc, updated_at_utc)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            row.sku,
+                            row.barcode,
+                            row.name,
+                            category_id,
+                            row.unit,
+                            row.initial_stock_milli,
+                            row.minimum_stock_milli,
+                            now,
+                            now,
+                        ),
+                    )
+                    assert cursor.lastrowid is not None
+                    product_id = int(cursor.lastrowid)
+                    if row.initial_stock_milli:
+                        self._conn.execute(
+                            """
+                            INSERT INTO inventory_movement
+                            (product_id, movement_type, quantity_milli, delta_milli,
+                             stock_before_milli, stock_after_milli, reason,
+                             idempotency_key, actor_user_id, created_at_utc)
+                            VALUES (?, 'opening', ?, ?, 0, ?, 'Existencia inicial por importación',
+                                    ?, ?, ?)
+                            """,
+                            (
+                                product_id,
+                                row.initial_stock_milli,
+                                row.initial_stock_milli,
+                                row.initial_stock_milli,
+                                str(uuid.uuid4()),
+                                actor.id,
+                                now,
+                            ),
+                        )
+                self._audit.record(
+                    "inventory_products_imported",
+                    actor.id,
+                    {"count": len(rows)},
+                )
+                return len(rows)
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError(
+                "La importación encontró un código duplicado. No se guardó ningún producto."
+            ) from exc
 
     def create_product(
         self,
