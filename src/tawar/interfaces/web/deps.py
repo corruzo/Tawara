@@ -16,6 +16,7 @@ from tawar.application.ports import (
     UserRepositoryPort,
 )
 from tawar.application.services.auth import AuthService
+from tawar.application.services.inventory import InventoryService
 from tawar.application.services.setup import SetupService
 from tawar.application.services.user_admin import UserService
 from tawar.config import Config
@@ -103,6 +104,16 @@ def build_auth_service(
         audit=SqliteAuditLog(conn),
         idle_timeout_staff_seconds=config.idle_timeout_staff_seconds,
         idle_timeout_owner_seconds=config.idle_timeout_owner_seconds,
+    )
+
+
+def get_inventory_service(request: Request) -> InventoryService:
+    conn = get_db_connection(request)
+    return InventoryService(
+        connection=conn,
+        uow=SqliteUnitOfWork(conn),
+        clock=get_clock(request),
+        audit=SqliteAuditLog(conn),
     )
 
 
