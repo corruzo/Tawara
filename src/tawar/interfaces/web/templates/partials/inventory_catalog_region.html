@@ -239,6 +239,7 @@
 </div>
 </dialog>
 {% endif %}
+{% if can_manage %}
 <dialog class="app-modal" id="new-product-modal" aria-labelledby="new-product-title">
     <form method="POST" action="/inventory/catalog/create" class="modal-card">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
