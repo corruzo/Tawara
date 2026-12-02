@@ -103,7 +103,7 @@
                 <tbody>
                     {% for movement in movements %}
                     <tr>
-                        <td>{{ movement["created_at_utc"] }}</td>
+                        <td><time datetime="{{ movement['created_at_utc'] }}">{{ movement["created_at_utc"][:19].replace("T", " ") }}</time></td>
                         <td>
                             {{ "Existencia inicial" if movement["movement_type"] == "opening" else ("Entrada" if movement["movement_type"] == "in" else ("Salida" if movement["movement_type"] == "out" else "Ajuste")) }}
                         </td>
