@@ -2,9 +2,10 @@
 {% block title %}Página no encontrada · TAWAR{% endblock %}
 {% block content %}
 <section class="error-container" aria-labelledby="error-title">
- <div class="error-code">404</div>
- <h1 id="error-title">No encontramos esa página</h1>
- <p>{{ message|default("La dirección puede haber cambiado o el recurso ya no está disponible.") }}</p>
- <a href="/" class="btn btn-primary">Volver al Inicio</a>
+    <span class="eyebrow">NAVEGACIÓN</span>
+    <div class="error-code" aria-hidden="true">404</div>
+    <h1 id="error-title">No encontramos esa página</h1>
+    <p>{{ message|default("La dirección puede haber cambiado o el recurso ya no está disponible. Comprueba el enlace e inténtalo de nuevo.") }}</p>
+    <a href="{{ '/' if nav_user else '/login' }}" class="btn btn-primary">{{ "Volver al inicio" if nav_user else "Ir al inicio de sesión" }}</a>
 </section>
 {% endblock %}
