@@ -38,6 +38,12 @@ def quantity_to_milli(value: str, *, allow_zero: bool = False) -> int:
         raise ValidationError("La cantidad admite hasta tres decimales.")
     return int(scaled)
 
+def format_quantity_milli(value: int) -> str:
+    """Formatea existencias sin decimales ficticios y con separadores españoles."""
+    quantity = Decimal(int(value)) / Decimal(1000)
+    rendered = f"{quantity:,.3f}".rstrip("0").rstrip(".")
+    return rendered.replace(",", "\u0000").replace(".", ",").replace("\u0000", ".")
+
 
 @dataclass(frozen=True)
 class ProductImportRow:
