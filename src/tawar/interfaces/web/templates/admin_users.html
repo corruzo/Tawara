@@ -108,7 +108,7 @@
                         name="secret"
                         required
                         autocomplete="new-password"
-                        placeholder="Define una clave de acceso"
+                        placeholder="Define una clave de acceso" data-role-secret-input
                     >
                     <button
                         type="button"
@@ -117,7 +117,7 @@
                     >Mostrar</button>
                 </div>
             </div>
-            <small class="field-help">La clave depende del rol: cajero, 4 a 6 dígitos; supervisor, 6 dígitos; propietario, mínimo 10 caracteres.</small>
+            <small class="field-help" data-role-secret-help>PIN de cajero: 4 a 6 dígitos. Evita números repetidos o consecutivos.</small>
         </div>
 
         <footer class="modal-footer">
