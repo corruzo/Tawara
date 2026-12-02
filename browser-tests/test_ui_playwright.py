@@ -128,6 +128,15 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.get_by_role("button", name="Verificar integridad").click()
             expect(page.locator("#verify-result")).to_contain_text("Cadena de auditoría ÍNTEGRA")
             page.screenshot(path=str(artifacts / "audit-desktop.png"), full_page=True)
+            for width in (360, 390, 768, 1024, 1366, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                dimensions = page.evaluate(
+                    "() => [innerWidth, document.documentElement.scrollWidth]"
+                )
+                assert dimensions[1] <= dimensions[0], {"audit": width, "dimensions": dimensions}
+                if width == 360:
+                    page.screenshot(path=str(artifacts / "audit-mobile-360.png"), full_page=True)
+            page.set_viewport_size({"width": 1440, "height": 900})
             page.locator("[data-profile-toggle]").click()
             expect(page.locator("#profile-dropdown")).to_be_visible()
             page.get_by_role("button", name="Mi cuenta").click()
