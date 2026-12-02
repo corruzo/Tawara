@@ -1,6 +1,7 @@
 # Progreso
 
 ## Estado actual
+Mejora de UX del inventario implementada en main el 2026-12-02: navegación segmentada Productos/Categorías, consulta de productos por categoría en modal, menú contextual propio y formato legible de cantidades. Pendiente ejecutar las puertas completas de calidad en el entorno local; el conector no reportó ejecuciones CI para estos commits.
 Fase 1.1 (ciclo de vida y concurrencia SQLite): completada el 2026-11-24.
 Fase 1.2 (autenticación/sesiones/rate limiting): implementada y validada; H-01 está corregido.
 Fase 1.3 (CSRF, XSS, cabeceras y errores web): implementada y validada localmente en Python 3.12.10 con 72 pruebas, Ruff y mypy correctos.
@@ -23,6 +24,7 @@ Siguen pendientes el despliegue TLS/firewall por instalación, carga LAN y backu
 | 1.3 | CSRF, XSS, seguridad HTTP y errores | validada localmente | 2026-11-24 | 72 pruebas pasadas en Python 3.12.10; Ruff, formato y mypy OK |
 | 1.4 | Backup, restauración e integridad SQLite | completada; validada localmente | 2026-11-25 | 97 pasadas, 1 omitida (permisos POSIX no aplicables en Windows), Ruff, formato, mypy y diff-check OK |
 | 3 | Arquitectura primera función: consumos y cuentas de clientes | diseño completado; implementación pendiente | 2026-11-28 | Especificación de dominio, dinero, ledger, schema, permisos, UoW, idempotencia, UI y pruebas documentada; sin código de negocio |
+| UI-INV | Experiencia de inventario: segmentos, categorías y cantidades | implementada; validación local pendiente | 2026-12-02 | Cambios en plantilla, servicio, ruta, CSS/JS y pruebas de integración; CI no disponible para los commits |
 
 ## Pendientes abiertos
 - Verificar SHA-256 de HTMX 2.0.8 vendorizado; versión y licencia registradas. (D-005).
