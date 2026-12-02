@@ -216,6 +216,7 @@ def category_products(
         headers={"Cache-Control": "no-store"},
     )
 
+
 @router.post("/catalog/create")
 def create_product(
     request: Request,
