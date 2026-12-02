@@ -271,6 +271,21 @@ class InventoryService:
                 },
             )
 
+    def get_product(self, actor: User, product_id: int) -> sqlite3.Row:
+        self._require(actor, Permission.VIEW_INVENTORY)
+        product = self._conn.execute(
+            """
+            SELECT p.*, c.name AS category_name
+            FROM inventory_product p
+            LEFT JOIN inventory_category c ON c.id = p.category_id
+            WHERE p.id = ?
+            """,
+            (product_id,),
+        ).fetchone()
+        if product is None:
+            raise NotFoundError("Producto no encontrado.")
+        return product
+
     def movements(self, actor: User, product_id: int) -> Sequence[sqlite3.Row]:
         self._require(actor, Permission.VIEW_INVENTORY)
         return self._conn.execute(
