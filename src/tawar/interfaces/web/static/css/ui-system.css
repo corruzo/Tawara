@@ -219,9 +219,9 @@ svg {
     font-weight:750
 }
 .sidebar-user-mark {
-    width:36px;
-    height:36px;
-    font-size:12px
+    width:32px;
+    height:32px;
+    font-size:11px
 }
 .sidebar-user-copy {
     display:grid;
@@ -229,7 +229,7 @@ svg {
     flex:1
 }
 .sidebar-user-copy strong {
-    font-size:12px;
+    font-size:11px;
     white-space:nowrap;
     overflow:hidden;
     text-overflow:ellipsis
@@ -1081,8 +1081,9 @@ label,legend {
 }
 .toast-container {
     position:fixed;
-    top:18px;
+    top:auto;
     right:18px;
+    bottom:20px;
     z-index:100;
     display:grid;
     justify-items:end;
@@ -1442,7 +1443,8 @@ label,legend {
 .toast-container {
     left:auto;
     right:12px;
-    top:12px;
+    top:auto;
+    bottom:12px;
     width:calc(100vw - 24px)
 }
 .error-container {
