@@ -724,3 +724,25 @@
     .inventory-product-data dl { grid-template-columns: 1fr; }
     .row-actions { flex-wrap: wrap; }
 }
+
+/* Filter reset stays beside the result count without disturbing the grid. */
+.catalog-results-count {
+    grid-column: 1 / -2;
+    align-self: center;
+}
+.catalog-clear {
+    grid-column: -2 / -1;
+    justify-self: end;
+    min-height: 34px;
+}
+@media (max-width: 900px) {
+    .catalog-results-count { grid-column: 1 / -2; }
+    .catalog-clear { grid-column: -2 / -1; }
+}
+@media (max-width: 560px) {
+    .catalog-results-count,
+    .catalog-clear {
+        grid-column: 1;
+        justify-self: stretch;
+    }
+}
