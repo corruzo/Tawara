@@ -48,7 +48,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.get_by_role("button", name="Crear cuenta y comenzar").click()
             expect(page.get_by_role("heading", name="Inicio")).to_be_visible()
             page.screenshot(path=str(artifacts / "dashboard-desktop.png"), full_page=True)
-            page.get_by_role("link", name="Catálogo").click()
+            page.get_by_role("link", name="Catálogo", exact=True).click()
             page.get_by_role("tab", name="Categorías").click()
             page.locator("#new-category-name").fill("Bebidas")
             page.get_by_role("button", name="Crear categoría").click()
