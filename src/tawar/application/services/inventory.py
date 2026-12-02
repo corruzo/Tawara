@@ -2,6 +2,7 @@
 
 import sqlite3
 import uuid
+from typing import cast
 from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
@@ -144,6 +145,7 @@ class InventoryService:
                         now,
                     ),
                 )
+                assert cursor.lastrowid is not None
                 product_id = int(cursor.lastrowid)
                 if opening:
                     self._conn.execute(
@@ -290,7 +292,7 @@ class InventoryService:
         ).fetchone()
         if product is None:
             raise NotFoundError("Producto no encontrado.")
-        return product
+        return cast(sqlite3.Row, product)
 
     def movements(self, actor: User, product_id: int) -> Sequence[sqlite3.Row]:
         self._require(actor, Permission.VIEW_INVENTORY)
