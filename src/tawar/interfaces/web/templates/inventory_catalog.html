@@ -35,15 +35,14 @@
                 <input type="hidden" name="state" value="{{ state }}">
                 <button class="btn btn-quiet" type="submit">Buscar</button>
             </form>
-            <label class="sr-only" for="catalog-state">Estado</label>
-            <select id="catalog-state" onchange="this.form.submit()" form="catalog-state-form">
-                <option value="active" {% if state == "active" %}selected{% endif %}>Activos</option>
-                <option value="inactive" {% if state == "inactive" %}selected{% endif %}>Inactivos</option>
-                <option value="all" {% if state == "all" %}selected{% endif %}>Todos</option>
-            </select>
-            <form id="catalog-state-form" method="GET" action="/inventory/catalog">
+            <form method="GET" action="/inventory/catalog" class="catalog-filter">
                 <input type="hidden" name="search" value="{{ search }}">
-                <input type="hidden" name="state" id="catalog-state-value" value="{{ state }}">
+                <label class="sr-only" for="catalog-state">Estado</label>
+                <select id="catalog-state" name="state" onchange="this.form.submit()">
+                    <option value="active" {% if state == "active" %}selected{% endif %}>Activos</option>
+                    <option value="inactive" {% if state == "inactive" %}selected{% endif %}>Inactivos</option>
+                    <option value="all" {% if state == "all" %}selected{% endif %}>Todos</option>
+                </select>
             </form>
             <span class="table-count">{{ products|length }} producto{% if products|length != 1 %}s{% endif %}</span>
         </div>
