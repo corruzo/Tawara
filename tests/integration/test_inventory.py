@@ -31,6 +31,8 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
     catalog = client.get("/inventory/catalog")
     assert catalog.status_code == 200
     assert "Nuevo producto" in catalog.text
+    assert 'id="inventory-live-region"' in catalog.text
+    assert "data-toast-message" in client.get("/inventory/catalog?toast=product-created").text
 
     created = csrf_post(
         "/inventory/catalog/create",
@@ -47,6 +49,13 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
     )
     assert created.status_code == 303
     assert created.headers["location"].endswith("toast=product-created")
+    assert (
+        db_connection.execute(
+            "SELECT COUNT(*) FROM realtime_event WHERE topic = 'inventory' "
+            "AND event_type = 'inventory.changed'"
+        ).fetchone()[0]
+        == 1
+    )
 
     catalog = client.get("/inventory/catalog")
     assert "Cerveza Lager 330 ml" in catalog.text
