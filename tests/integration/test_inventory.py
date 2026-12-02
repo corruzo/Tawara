@@ -74,6 +74,26 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
     ).fetchone()[0]
     assert movement_count == 2
 
+    rejected = csrf_post(
+        f"/inventory/catalog/{product['id']}/movement",
+        data={"movement_type": "out", "quantity": "22", "reason": "Salida excesiva"},
+        follow_redirects=False,
+    )
+    assert rejected.status_code == 400
+    assert db_connection.execute(
+        "SELECT stock_milli FROM inventory_product WHERE id = ?", (product["id"],)
+    ).fetchone()["stock_milli"] == 21000
+
+    adjusted = csrf_post(
+        f"/inventory/catalog/{product['id']}/movement",
+        data={"movement_type": "adjustment", "quantity": "0", "reason": "Conteo físico"},
+        follow_redirects=False,
+    )
+    assert adjusted.status_code == 303
+    assert db_connection.execute(
+        "SELECT stock_milli FROM inventory_product WHERE id = ?", (product["id"],)
+    ).fetchone()["stock_milli"] == 0
+
 
 def test_cashier_can_view_catalog_but_cannot_create_products(
     client, csrf_post, db_connection
