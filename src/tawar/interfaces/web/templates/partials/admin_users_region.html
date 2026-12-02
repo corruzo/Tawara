@@ -85,9 +85,14 @@
                                 <button
                                     type="button"
                                     class="icon-action"
-                                    data-modal-open="edit-user-{{ account.id }}"
+                                    data-modal-open="edit-user-modal"
+                                    data-user-edit
+                                    data-user-id="{{ account.id }}"
+                                    data-user-name="{{ person_name }}"
+                                    data-user-username="{{ account.username }}"
+                                    data-user-role="{{ account.role.value }}"
                                     aria-haspopup="dialog"
-                                    aria-controls="edit-user-{{ account.id }}"
+                                    aria-controls="edit-user-modal"
                                     aria-label="Editar {{ person_name }}"
                                     title="Editar"
                                 >
@@ -99,9 +104,12 @@
                                 <button
                                     type="button"
                                     class="icon-action"
-                                    data-modal-open="reset-user-{{ account.id }}"
+                                    data-modal-open="reset-user-modal"
+                                    data-user-reset
+                                    data-user-id="{{ account.id }}"
+                                    data-user-name="{{ person_name }}"
                                     aria-haspopup="dialog"
-                                    aria-controls="reset-user-{{ account.id }}"
+                                    aria-controls="reset-user-modal"
                                     aria-label="Restablecer clave de {{ person_name }}"
                                     title="Restablecer clave"
                                 >
@@ -230,67 +238,34 @@
         {% endif %}
     </section>
 
-    {% for account in users %}
-        {% set person_name = account.display_name or account.username %}
-    <dialog
-        class="app-modal"
-        id="edit-user-{{ account.id }}"
-        aria-labelledby="edit-user-title-{{ account.id }}"
-    >
-        <form method="POST" action="/admin/users/{{ account.id }}/update" class="modal-card">
+    <dialog class="app-modal" id="edit-user-modal" aria-labelledby="edit-user-title">
+        <form method="POST" action="/admin/users/0/update" class="modal-card" data-user-edit-form>
             <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-
             <header class="modal-header">
-                <div>
-                    <span class="eyebrow">PERSONAL</span>
-                    <h2 id="edit-user-title-{{ account.id }}">Editar usuario</h2>
-                </div>
+                <div><span class="eyebrow">PERSONAL</span><h2 id="edit-user-title">Editar usuario</h2></div>
                 <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
             </header>
-
             <div class="modal-body">
                 <div class="form-field">
-                    <label for="edit-name-{{ account.id }}">Nombre y apellido</label>
-                    <input
-                        id="edit-name-{{ account.id }}"
-                        type="text"
-                        name="display_name"
-                        value="{{ account.display_name or account.username }}"
-                        required
-                        maxlength="120"
-                    >
+                    <label for="edit-user-display-name">Nombre y apellido</label>
+                    <input id="edit-user-display-name" type="text" name="display_name" required maxlength="120">
                 </div>
-
                 <fieldset class="form-field role-choice-field">
                     <legend>Rol y permisos</legend>
                     <div class="role-choice-grid">
                         {% for role_option in roles %}
                         <label class="ui-choice role-choice">
-                            <input
-                                type="radio"
-                                name="role"
-                                value="{{ role_option.value }}"
-                                {% if role_option == account.role %}checked{% endif %}
-                                required
-                            >
+                            <input type="radio" name="role" value="{{ role_option.value }}" required>
                             <span>
-                                <strong>
-                                    {{ "Propietario" if role_option.value == "owner" else ("Supervisor" if role_option.value == "supervisor" else "Cajero") }}
-                                </strong>
-                                <small>
-                                    {{ "Administración completa del sistema" if role_option.value == "owner" else ("Supervisión y control de operaciones" if role_option.value == "supervisor" else "Operación diaria") }}
-                                </small>
+                                <strong>{{ "Propietario" if role_option.value == "owner" else ("Supervisor" if role_option.value == "supervisor" else "Cajero") }}</strong>
+                                <small>{{ "Administración completa del sistema" if role_option.value == "owner" else ("Supervisión y control de operaciones" if role_option.value == "supervisor" else "Operación diaria") }}</small>
                             </span>
                         </label>
                         {% endfor %}
                     </div>
                 </fieldset>
-
-                <p class="modal-note">
-                    El usuario de acceso <strong>@{{ account.username }}</strong> no se modifica.
-                </p>
+                <p class="modal-note">El usuario de acceso <strong data-user-edit-username></strong> no se modifica.</p>
             </div>
-
             <footer class="modal-footer">
                 <button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button>
                 <button type="submit" class="btn btn-primary">Guardar cambios</button>
@@ -298,52 +273,27 @@
         </form>
     </dialog>
 
-    <dialog
-        class="app-modal"
-        id="reset-user-{{ account.id }}"
-        aria-labelledby="reset-user-title-{{ account.id }}"
-    >
-        <form method="POST" action="/admin/users/{{ account.id }}/reset-secret" class="modal-card">
+    <dialog class="app-modal" id="reset-user-modal" aria-labelledby="reset-user-title">
+        <form method="POST" action="/admin/users/0/reset-secret" class="modal-card" data-user-reset-form>
             <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-
             <header class="modal-header">
-                <div>
-                    <span class="eyebrow">SEGURIDAD</span>
-                    <h2 id="reset-user-title-{{ account.id }}">Restablecer acceso</h2>
-                </div>
+                <div><span class="eyebrow">SEGURIDAD</span><h2 id="reset-user-title">Restablecer acceso</h2></div>
                 <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
             </header>
-
             <div class="modal-body">
-                <p class="modal-note">
-                    Define una nueva clave para <strong>{{ person_name }}</strong>.
-                    Sus sesiones activas se cerrarán.
-                </p>
-
+                <p class="modal-note">Define una nueva clave para <strong data-user-reset-name></strong>. Sus sesiones activas se cerrarán.</p>
                 <div class="form-field">
-                    <label for="reset-secret-{{ account.id }}">Nuevo PIN o contraseña</label>
+                    <label for="reset-user-secret">Nuevo PIN o contraseña</label>
                     <div class="password-field">
-                        <input
-                            id="reset-secret-{{ account.id }}"
-                            type="password"
-                            name="new_secret"
-                            required
-                            autocomplete="new-password"
-                        >
-                        <button
-                            type="button"
-                            class="password-toggle"
-                            data-password-toggle="reset-secret-{{ account.id }}"
-                        >Mostrar</button>
+                        <input id="reset-user-secret" type="password" name="new_secret" required autocomplete="new-password">
+                        <button type="button" class="password-toggle" data-password-toggle="reset-user-secret">Mostrar</button>
                     </div>
                 </div>
             </div>
-
             <footer class="modal-footer">
                 <button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button>
                 <button type="submit" class="btn btn-primary">Restablecer acceso</button>
             </footer>
         </form>
     </dialog>
-    {% endfor %}
 </div>
