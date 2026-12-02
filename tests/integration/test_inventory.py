@@ -207,3 +207,52 @@ def test_category_management_preserves_products_and_low_stock_filter(client, csr
         "SELECT active FROM inventory_category WHERE id = ?", (category["id"],)
     ).fetchone()
     assert stored["active"] == 1
+
+
+def test_product_can_be_edited_without_changing_stock_or_movement_history(
+    client, csrf_post, db_connection
+):
+    _login_owner(client, csrf_post, db_connection)
+    csrf_post(
+        "/inventory/catalog/create",
+        data={
+            "name": "Refresco",
+            "sku": "REF-01",
+            "category": "Bebidas",
+            "unit": "botella",
+            "initial_stock": "12",
+            "minimum_stock": "3",
+        },
+        follow_redirects=False,
+    )
+    product = db_connection.execute(
+        "SELECT id FROM inventory_product WHERE sku = 'REF-01'"
+    ).fetchone()
+    response = csrf_post(
+        f"/inventory/catalog/{product['id']}/edit",
+        data={
+            "name": "Refresco familiar",
+            "sku": "REF-02",
+            "barcode": "123456789",
+            "category": "Gaseosas",
+            "unit": "botella",
+            "minimum_stock": "4",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    stored = db_connection.execute(
+        "SELECT * FROM inventory_product WHERE id = ?", (product["id"],)
+    ).fetchone()
+    assert stored["name"] == "Refresco familiar"
+    assert stored["sku"] == "REF-02"
+    assert stored["stock_milli"] == 12000
+    assert stored["minimum_stock_milli"] == 4000
+    movement_count = db_connection.execute(
+        "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?",
+        (product["id"],),
+    ).fetchone()[0]
+    assert movement_count == 1
+    detail = client.get(f"/inventory/catalog/{product['id']}")
+    assert detail.status_code == 200
+    assert "Editar producto" in detail.text
