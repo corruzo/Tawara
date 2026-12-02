@@ -4,7 +4,7 @@
 
 {% block content %}
 {% if can_manage %}
-<dialog class="app-modal" id="edit-product-modal" aria-labelledby="edit-product-title"
+<dialog class="app-modal inventory-edit-modal" id="edit-product-modal" aria-labelledby="edit-product-title"
         {% if request.query_params.get("edit_product") == product['id']|string %}data-modal-autopen{% endif %}>
     <form method="POST" action="/inventory/catalog/{{ product['id'] }}/edit" class="modal-card">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
@@ -104,8 +104,8 @@
                             {{ "Existencia inicial" if movement["movement_type"] == "opening" else ("Entrada" if movement["movement_type"] == "in" else ("Salida" if movement["movement_type"] == "out" else "Ajuste")) }}
                         </td>
                         <td>{{ format_quantity(movement['quantity_milli']) }} {{ product["unit"] }}</td>
-                        <td>{{ format_quantity(movement['stock_before_milli']) }}</td>
-                        <td>{{ format_quantity(movement['stock_after_milli']) }}</td>
+                        <td>{{ format_quantity(movement['stock_before_milli']) }} {{ product["unit"] }}</td>
+                        <td>{{ format_quantity(movement['stock_after_milli']) }} {{ product["unit"] }}</td>
                         <td>{{ movement["reason"] }}</td>
                         <td>{{ movement["display_name"] or movement["username"] }}</td>
                     </tr>
