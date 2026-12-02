@@ -307,7 +307,7 @@ class InventoryService:
                         (clean_category,),
                     ).fetchone()
                     if category is not None:
-                        category_id = int(category["id"])
+                        category_id = int(cast(sqlite3.Row, category)["id"])
                 self._conn.execute(
                     """
                     UPDATE inventory_product
