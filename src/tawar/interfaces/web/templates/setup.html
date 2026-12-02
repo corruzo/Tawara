@@ -15,7 +15,7 @@
 
         <div class="login-heading">
             <span class="eyebrow">PRIMER INICIO</span>
-            <h1>Configuración Inicial de TAWAR</h1>
+            <h1>Configura tu negocio</h1>
             <p>Configura tu negocio y crea la cuenta propietaria para empezar.</p>
             
         </div>
@@ -39,16 +39,17 @@
                 <input id="owner-username" type="text" name="owner_username" value="{{ owner_username|default('') }}" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Crea tu usuario">
             </div>
             <div class="form-field">
-                <label for="password">Contraseña (mínimo 10 caracteres)</label>
+                <label for="password">Contraseña de propietario</label>
                 <div class="password-field">
-                    <input id="password" type="password" name="password" required autocomplete="new-password">
+                    <input id="password" type="password" name="password" required minlength="10" autocomplete="new-password" aria-describedby="owner-password-help">
                     <button type="button" class="password-toggle" data-password-toggle="password">Mostrar</button>
                 </div>
+                <small class="field-help" id="owner-password-help">Utiliza al menos 10 caracteres. Esta clave tendrá acceso de propietario.</small>
             </div>
             <div class="form-field">
                 <label for="password-confirm">Confirmar contraseña</label>
                 <div class="password-field">
-                    <input id="password-confirm" type="password" name="password_confirm" required autocomplete="new-password">
+                    <input id="password-confirm" type="password" name="password_confirm" required minlength="10" autocomplete="new-password">
                     <button type="button" class="password-toggle" data-password-toggle="password-confirm">Mostrar</button>
                 </div>
             </div>
