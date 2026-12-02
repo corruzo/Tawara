@@ -34,7 +34,7 @@
             <a class="btn btn-quiet" href="/inventory/catalog/export?search={{ search|urlencode }}&state={{ state }}&stock={{ stock }}&category_id={{ category_id }}">Exportar CSV</a>
             <button type="button" class="btn btn-quiet" data-modal-open="import-products-modal">Importar CSV</button>
             <button type="button" class="btn btn-primary" data-modal-open="new-product-modal">
-                <span aria-hidden="true">＋</span> Nuevo producto
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg> Nuevo producto
             </button>
         </div>
         {% endif %}
@@ -206,9 +206,9 @@
     <div class="category-list category-grid">
         {% for category in categories %}
         <article class="category-card">
-            <div class="category-card__top"><span class="category-card__icon" aria-hidden="true">▦</span>{% if category["active"] %}<span class="state-pill state-pill--active">Activa</span>{% else %}<span class="state-pill state-pill--inactive">Inactiva</span>{% endif %}</div>
+            <div class="category-card__top"><span class="category-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span>{% if category["active"] %}<span class="state-pill state-pill--active">Activa</span>{% else %}<span class="state-pill state-pill--inactive">Inactiva</span>{% endif %}</div>
             <div class="category-card__identity"><h3>{{ category["name"] }}</h3><span>{{ category["product_count"] }} producto{% if category["product_count"] != 1 %}s{% endif %}</span></div>
-            <button type="button" class="category-card__browse" data-modal-open="category-products-{{ category['id'] }}">Ver productos <span aria-hidden="true">→</span></button>
+            <button type="button" class="category-card__browse" data-modal-open="category-products-{{ category['id'] }}">Ver productos</button>
             <details class="category-card__manage"><summary>Administrar categoría</summary><div class="category-card__manage-panel">
                 <form method="POST" action="/inventory/categories/{{ category['id'] }}/rename" class="form-stack"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><div class="form-field"><label for="category-name-{{ category['id'] }}">Nombre</label><input id="category-name-{{ category['id'] }}" name="name" value="{{ category['name'] }}" required maxlength="100"></div><button type="submit" class="btn btn-quiet btn-sm">Guardar cambios</button></form>
                 <form method="POST" action="/inventory/categories/{{ category['id'] }}/status" data-confirm="{{ '¿Archivar esta categoría? Los productos conservarán su asociación.' if category['active'] else '¿Reactivar esta categoría?' }}"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="active" value="{{ 'false' if category['active'] else 'true' }}"><button type="submit" class="context-menu__item context-menu__item--danger">{{ "Archivar categoría" if category["active"] else "Restaurar categoría" }}</button></form>
