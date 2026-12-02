@@ -71,7 +71,7 @@
             </a>
             {% endif %}
 
-            {% if not user.has_permission(permission_manage_users) and not user.has_permission(permission_view_audit) %}
+            {% if not user.has_permission(Permission.VIEW_INVENTORY) and not user.has_permission(permission_manage_users) and not user.has_permission(permission_view_audit) %}
             <div class="ui-empty">
                 <h2>Sin módulos administrativos</h2>
                 <p>Tu cuenta no tiene permisos para acceder a estas herramientas.</p>
