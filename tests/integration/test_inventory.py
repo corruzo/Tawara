@@ -59,7 +59,8 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
 
     catalog = client.get("/inventory/catalog")
     assert "Cerveza Lager 330 ml" in catalog.text
-    assert "24 botella" in catalog.text
+    assert "<strong>24</strong>" in catalog.text
+    assert "<small>botella</small>" in catalog.text
     assert catalog.text.count('id="movement-modal"') == 1
     assert 'data-modal-open="movement-modal"' in catalog.text
     assert "data-stock-movement" in catalog.text
@@ -484,9 +485,17 @@ def test_catalog_displays_category_product_modal_and_segmented_sections(
     assert response.status_code == 200
     assert 'data-inventory-tab="products"' in response.text
     assert 'data-inventory-tab="categories"' in response.text
-    assert "category-products-" in response.text
+    assert response.text.count('id="category-products-modal"') == 1
+    assert "data-category-browse" in response.text
     assert "Agua" in response.text
-    assert "9 botella" in response.text
+    category = db_connection.execute(
+        "SELECT id FROM inventory_category WHERE name = 'Bebidas'"
+    ).fetchone()
+    assert category is not None
+    products_response = client.get(f"/inventory/categories/{category['id']}/products")
+    assert products_response.status_code == 200
+    assert products_response.json()["products"][0]["stock"] == "9"
+    assert products_response.json()["products"][0]["unit"] == "botella"
 
 
 def test_catalog_edit_action_opens_modal_and_returns_to_catalog(client, csrf_post, db_connection):
