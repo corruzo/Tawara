@@ -69,7 +69,9 @@
             <span class="eyebrow">EXISTENCIA ACTUAL</span>
             <strong>{{ format_quantity(product['stock_milli']) }}</strong>
             <span>{{ product["unit"] }}</span>
-            {% if product["stock_milli"] == 0 %}
+            {% if not product["active"] %}
+            <span class="state-pill state-pill--inactive">Producto inactivo</span>
+            {% elif product["stock_milli"] == 0 %}
             <span class="state-pill state-pill--inactive">Sin existencia</span>
             {% elif product["stock_milli"] <= product["minimum_stock_milli"] %}
             <span class="state-pill state-pill--locked">Bajo mínimo</span>
