@@ -2114,7 +2114,7 @@ body {
 }
 .audit-filter {
     display: grid;
-    grid-template-columns: minmax(220px, 1.3fr) minmax(220px, 1fr) auto auto;
+    grid-template-columns: minmax(220px, 1.3fr) minmax(220px, 1fr) auto;
     align-items: end;
     gap: 12px;
 }
