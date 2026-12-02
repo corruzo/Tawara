@@ -29,7 +29,11 @@ def catalog_page(
     products = service.list_products(actor, search, state, stock, category_id or None)
     return request.app.state.templates.TemplateResponse(
         request=request,
-        name="inventory_catalog.html",
+        name=(
+            "partials/inventory_catalog_region.html"
+            if request.headers.get("X-Tawar-Live") == "true"
+            else "inventory_catalog.html"
+        ),
         context={
             "actor": actor,
             "products": products,
