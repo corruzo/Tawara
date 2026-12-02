@@ -304,6 +304,9 @@ def test_profile_name_can_be_updated(
     modal_page = client.get(response.headers["location"])
     assert "data-modal-autopen" in modal_page.text
     assert 'action="/account/secret" class="form-stack account-form"' in modal_page.text
+    assert 'id="account-new-secret"' in modal_page.text
+    assert 'minlength="10" maxlength="512"' in modal_page.text
+    assert "Contraseña de propietario: mínimo 10 caracteres." in modal_page.text
 
     user = SqliteUserRepository(db_connection).get_by_username("el_dueno")
     assert user is not None
@@ -360,6 +363,9 @@ def test_user_creation_uses_modal_and_table_actions(
     assert page.text.count('id="reset-user-modal"') == 1
     assert "data-user-edit" in page.text
     assert "data-user-reset" in page.text
+    assert "data-role-secret-input" in page.text
+    assert "data-role-secret-help" in page.text
+    assert 'data-user-role="owner"' in page.text
 
     response = csrf_post(
         "/admin/users/create",
