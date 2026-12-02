@@ -42,7 +42,7 @@ def _create_user(db_connection, role: Role) -> User:
     )
 
 
-def test_stream_replays_authorized_audit_and_user_events(
+def test_stream_replays_authorized_audit_user_and_inventory_events(
     db_connection,
     test_config: Config,
     fake_clock: FakeClock,
@@ -77,7 +77,7 @@ def test_stream_replays_authorized_audit_and_user_events(
     )
 
 
-def test_stream_does_not_deliver_topics_without_permission(
+def test_stream_only_delivers_topics_allowed_by_user_permissions(
     db_connection,
     test_config: Config,
     fake_clock: FakeClock,
