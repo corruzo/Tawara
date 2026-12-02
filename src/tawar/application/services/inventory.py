@@ -57,7 +57,11 @@ class InventoryService:
             raise AuthorizationError("No cuenta con permisos para esta operación.")
 
     def list_products(
-        self, actor: User, search: str = "", status_filter: str = "active", stock_filter: str = "all"
+        self,
+        actor: User,
+        search: str = "",
+        status_filter: str = "active",
+        stock_filter: str = "all",
     ) -> Sequence[sqlite3.Row]:
         self._require(actor, Permission.VIEW_INVENTORY)
         clauses: list[str] = []
@@ -217,7 +221,9 @@ class InventoryService:
         self._require(actor, Permission.MANAGE_INVENTORY)
         clean_name = " ".join(name.split())
         if not clean_name or len(clean_name) > 100:
-            raise ValidationError("El nombre de la categoría es obligatorio (máximo 100 caracteres).")
+            raise ValidationError(
+                "El nombre de la categoría es obligatorio (máximo 100 caracteres)."
+            )
         with self._uow.transaction(immediate=True):
             row = self._conn.execute(
                 "SELECT id FROM inventory_category WHERE id = ?", (category_id,)
@@ -240,7 +246,9 @@ class InventoryService:
     def set_category_active(self, actor: User, category_id: int, active: bool) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
         with self._uow.transaction(immediate=True):
-            row = self._conn.execute("SELECT id FROM inventory_category WHERE id = ?", (category_id,)).fetchone()
+            row = self._conn.execute(
+                "SELECT id FROM inventory_category WHERE id = ?", (category_id,)
+            ).fetchone()
             if row is None:
                 raise NotFoundError("Categoría no encontrada.")
             self._conn.execute(
@@ -328,7 +336,9 @@ class InventoryService:
                 raise ConflictError("Ya existe un producto con ese código interno.") from exc
             if "barcode" in str(exc).lower():
                 raise ConflictError("Ya existe un producto con ese código de barras.") from exc
-            raise ConflictError("No se pudo actualizar el producto por un dato duplicado o inválido.") from exc
+            raise ConflictError(
+                "No se pudo actualizar el producto por un dato duplicado o inválido."
+            ) from exc
 
     def set_product_active(self, actor: User, product_id: int, active: bool) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
