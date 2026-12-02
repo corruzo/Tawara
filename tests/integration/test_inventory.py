@@ -364,7 +364,9 @@ def test_catalog_category_filter_and_csv_export_are_consistent(client, csrf_post
     ).fetchone()
     filtered = client.get(f"/inventory/catalog?category_id={category['id']}")
     assert filtered.status_code == 200
-    products_panel = filtered.text.split('id="inventory-panel-products"', 1)[1].split("</section>", 1)[0]
+    products_panel = filtered.text.split('id="inventory-panel-products"', 1)[1].split(
+        "</section>", 1
+    )[0]
     assert "Agua mineral" in products_panel
     assert "Papas fritas" not in products_panel
 
@@ -451,6 +453,49 @@ def test_catalog_displays_category_product_modal_and_segmented_sections(
     assert "category-products-" in response.text
     assert "Agua" in response.text
     assert "9 botella" in response.text
+
+
+def test_catalog_edit_action_opens_modal_and_returns_to_catalog(
+    client, csrf_post, db_connection
+):
+    _login_owner(client, csrf_post, db_connection)
+    csrf_post(
+        "/inventory/catalog/create",
+        data={
+            "name": "Producto editable",
+            "sku": "EDIT-MODAL",
+            "unit": "botella",
+            "initial_stock": "9",
+            "minimum_stock": "2",
+        },
+        follow_redirects=False,
+    )
+    product = db_connection.execute(
+        "SELECT id FROM inventory_product WHERE sku = 'EDIT-MODAL'"
+    ).fetchone()
+    product_id = product["id"]
+
+    catalog = client.get("/inventory/catalog")
+    assert catalog.status_code == 200
+    assert f'data-modal-open="edit-product-{product_id}"' in catalog.text
+    assert f'id="edit-product-{product_id}"' in catalog.text
+    assert f'action="/inventory/catalog/{product_id}/edit"' in catalog.text
+    assert 'name="return_to" value="/inventory/catalog"' in catalog.text
+    assert f'href="/inventory/catalog/{product_id}">Editar</a>' not in catalog.text
+
+    updated = csrf_post(
+        f"/inventory/catalog/{product_id}/edit",
+        data={
+            "name": "Producto actualizado",
+            "sku": "EDIT-MODAL-2",
+            "unit": "botella",
+            "minimum_stock": "3",
+            "return_to": "/inventory/catalog",
+        },
+        follow_redirects=False,
+    )
+    assert updated.status_code == 303
+    assert updated.headers["location"] == "/inventory/catalog?toast=product-updated"
 
 
 def test_quantity_formatter_removes_unnecessary_decimal_zeros_and_keeps_precision():
