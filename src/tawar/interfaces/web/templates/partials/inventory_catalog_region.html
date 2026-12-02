@@ -209,7 +209,7 @@
         <article class="category-card">
             <div class="category-card__top"><span class="category-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span>{% if category["active"] %}<span class="state-pill state-pill--active">Activa</span>{% else %}<span class="state-pill state-pill--inactive">Inactiva</span>{% endif %}</div>
             <div class="category-card__identity"><h3>{{ category["name"] }}</h3><span>{{ category["product_count"] }} producto{% if category["product_count"] != 1 %}s{% endif %}</span></div>
-            <button type="button" class="category-card__browse" data-modal-open="category-products-{{ category['id'] }}">Ver productos</button>
+            <button type="button" class="category-card__browse" data-modal-open="category-products-modal" data-category-browse data-category-id="{{ category['id'] }}" data-category-name="{{ category['name'] }}" data-category-count="{{ category['product_count'] }}">Ver productos</button>
             <details class="category-card__manage"><summary>Administrar categoría</summary><div class="category-card__manage-panel">
                 <form method="POST" action="/inventory/categories/{{ category['id'] }}/rename" class="form-stack"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><div class="form-field"><label for="category-name-{{ category['id'] }}">Nombre</label><input id="category-name-{{ category['id'] }}" name="name" value="{{ category['name'] }}" required maxlength="100"></div><button type="submit" class="btn btn-quiet btn-sm">Guardar cambios</button></form>
                 <form method="POST" action="/inventory/categories/{{ category['id'] }}/status" data-confirm="{{ '¿Archivar esta categoría? Los productos conservarán su asociación.' if category['active'] else '¿Reactivar esta categoría?' }}"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="active" value="{{ 'false' if category['active'] else 'true' }}"><button type="submit" class="context-menu__item context-menu__item--danger">{{ "Archivar categoría" if category["active"] else "Restaurar categoría" }}</button></form>
@@ -223,12 +223,22 @@
 {% endif %}
 
 {% if can_manage %}
-{% for category in categories %}
-<dialog class="app-modal category-products-modal" id="category-products-{{ category['id'] }}" aria-labelledby="category-products-title-{{ category['id'] }}">
-<div class="modal-card"><header class="modal-header"><div><span class="eyebrow">CATEGORÍA</span><h2 id="category-products-title-{{ category['id'] }}">{{ category['name'] }}</h2><p class="modal-subtitle">{{ category['product_count'] }} productos asociados</p></div><button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button></header>
-<div class="modal-body category-products-body"><label class="sr-only" for="category-product-search-{{ category['id'] }}">Buscar productos</label><input type="search" id="category-product-search-{{ category['id'] }}" placeholder="Buscar en esta categoría…" data-category-search="{{ category['id'] }}">
-<div class="category-products-list">{% for product in category_products[category['id']] %}<a class="category-product-item" href="/inventory/catalog/{{ product['id'] }}" data-category-product-row="{{ category['id'] }}" data-search-text="{{ (product['name'] ~ ' ' ~ (product['sku'] or '') ~ ' ' ~ (product['barcode'] or ''))|lower }}"><span class="category-product-item__main"><strong>{{ product['name'] }}</strong><small>{{ product['sku'] or product['barcode'] or 'Sin código' }}</small></span><span class="category-product-item__stock">{{ format_quantity(product['stock_milli']) }} {{ product['unit'] }}</span>{% if product['active'] %}<span class="state-pill state-pill--active">Activo</span>{% else %}<span class="state-pill state-pill--inactive">Inactivo</span>{% endif %}</a>{% else %}<div class="ui-empty"><h3>Esta categoría está vacía</h3><p>Los productos que asignes aparecerán aquí.</p></div>{% endfor %}</div><p data-category-search-empty="{{ category['id'] }}" hidden>No hay productos que coincidan con la búsqueda.</p></div><footer class="modal-footer"><button type="button" class="btn btn-primary" data-modal-close>Listo</button></footer></div></dialog>
-{% endfor %}
+<dialog class="app-modal category-products-modal" id="category-products-modal" aria-labelledby="category-products-title">
+<div class="modal-card">
+    <header class="modal-header">
+        <div><span class="eyebrow">CATEGORÍA</span><h2 id="category-products-title">Productos de la categoría</h2><p class="modal-subtitle" data-category-products-count></p></div>
+        <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body category-products-body">
+        <label class="sr-only" for="category-product-search">Buscar productos</label>
+        <input type="search" id="category-product-search" placeholder="Buscar por nombre o código…" data-category-search disabled>
+        <p class="category-products-status" data-category-products-status role="status" aria-live="polite">Selecciona una categoría para consultar sus productos.</p>
+        <div class="category-products-list" data-category-product-list></div>
+    </div>
+    <footer class="modal-footer"><button type="button" class="btn btn-primary" data-modal-close>Listo</button></footer>
+</div>
+</dialog>
+{% endif %}
 <dialog class="app-modal" id="new-product-modal" aria-labelledby="new-product-title">
     <form method="POST" action="/inventory/catalog/create" class="modal-card">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
