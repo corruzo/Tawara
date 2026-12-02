@@ -134,7 +134,9 @@ def test_cashier_can_view_catalog_but_cannot_create_products(client, csrf_post, 
     assert db_connection.execute("SELECT COUNT(*) FROM inventory_product").fetchone()[0] == 0
 
 
-def test_category_management_preserves_products_and_low_stock_filter(client, csrf_post, db_connection):
+def test_category_management_preserves_products_and_low_stock_filter(
+    client, csrf_post, db_connection
+):
     _login_owner(client, csrf_post, db_connection)
 
     created = csrf_post(
