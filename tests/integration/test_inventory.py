@@ -74,6 +74,12 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
     ).fetchone()[0]
     assert movement_count == 2
 
+    detail = client.get(f"/inventory/catalog/{product['id']}")
+    assert detail.status_code == 200
+    assert "Historial de movimientos" in detail.text
+    assert "Venta de prueba" in detail.text
+    assert "Existencia inicial" in detail.text
+
     rejected = csrf_post(
         f"/inventory/catalog/{product['id']}/movement",
         data={"movement_type": "out", "quantity": "22", "reason": "Salida excesiva"},
