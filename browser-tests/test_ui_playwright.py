@@ -145,6 +145,15 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
                 )
                 assert dimensions[1] <= dimensions[0], {"viewport": width, "dimensions": dimensions}
                 if width == 360:
+                    mobile_product = page.locator(".catalog-products-table tbody tr").first
+                    expect(mobile_product.locator('td[data-label="Producto"]')).to_be_visible()
+                    expect(mobile_product.locator('td[data-label="Existencia"]')).to_be_visible()
+                    expect(mobile_product.locator('td[data-label="Estado"]')).to_be_visible()
+                    expect(mobile_product.locator('td[data-label="Acciones"]')).to_be_visible()
+                    table_dimensions = page.locator(".catalog-products-table").evaluate(
+                        "(table) => [table.clientWidth, table.scrollWidth]"
+                    )
+                    assert table_dimensions[1] <= table_dimensions[0], table_dimensions
                     page.screenshot(path=str(artifacts / "catalog-mobile-360.png"), full_page=True)
                 elif width == 768:
                     page.screenshot(path=str(artifacts / "catalog-tablet-768.png"), full_page=True)
