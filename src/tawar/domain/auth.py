@@ -15,12 +15,20 @@ class Permission(StrEnum):
     MANAGE_USERS = "manage_users"
     VIEW_AUDIT = "view_audit"
     UNLOCK_USER = "unlock_user"
+    VIEW_INVENTORY = "view_inventory"
+    MANAGE_INVENTORY = "manage_inventory"
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
-    Role.CASHIER: frozenset(),
-    Role.SUPERVISOR: frozenset(),
-    Role.OWNER: frozenset({Permission.MANAGE_USERS, Permission.VIEW_AUDIT, Permission.UNLOCK_USER}),
+    Role.CASHIER: frozenset({Permission.VIEW_INVENTORY}),
+    Role.SUPERVISOR: frozenset({Permission.VIEW_INVENTORY, Permission.MANAGE_INVENTORY}),
+    Role.OWNER: frozenset({
+        Permission.MANAGE_USERS,
+        Permission.VIEW_AUDIT,
+        Permission.UNLOCK_USER,
+        Permission.VIEW_INVENTORY,
+        Permission.MANAGE_INVENTORY,
+    }),
 }
 
 
