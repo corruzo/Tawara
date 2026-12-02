@@ -178,7 +178,7 @@
                         <td colspan="{{ 8 if can_manage else 7 }}">
                             <div class="ui-empty ui-empty--table">
                                 <h3>No hay productos para mostrar</h3>
-                                <p>{% if search %}Prueba con otro término de búsqueda.{% else %}Registra el primer producto para comenzar a controlar las existencias.{% endif %}</p>
+                                <p>{% if search or state != "active" or stock != "all" or category_id %}No hay coincidencias con los filtros actuales. Ajusta la búsqueda o limpia los filtros.{% else %}Registra el primer producto para comenzar a controlar las existencias.{% endif %}</p>
                                 {% if can_manage and not search %}
                                 <button type="button" class="btn btn-primary" data-modal-open="new-product-modal">Crear primer producto</button>
                                 {% endif %}
