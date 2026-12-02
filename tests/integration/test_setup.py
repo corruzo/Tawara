@@ -15,6 +15,8 @@ def test_setup_flow_and_subsequent_404(client: TestClient, csrf_post) -> None:
     resp_get = client.get("/setup")
     assert resp_get.status_code == 200
     assert "Configura tu negocio" in resp_get.text
+    assert 'minlength="10"' in resp_get.text
+    assert "owner-password-help" in resp_get.text
 
     # 2. Enviar formulario con contraseñas que no coinciden
     resp_bad = csrf_post(
