@@ -2,9 +2,9 @@
 
 import sqlite3
 import uuid
-from typing import cast
 from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import cast
 
 from tawar.application.ports import AuditLogPort, ClockPort, UnitOfWorkPort
 from tawar.domain.auth import Permission, User
