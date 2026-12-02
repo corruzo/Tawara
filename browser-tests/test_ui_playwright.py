@@ -169,6 +169,15 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.get_by_role("button", name="Cerrar sesión y cambiar de usuario").click()
             expect(page).to_have_url(base + "/login")
             page.screenshot(path=str(artifacts / "login-desktop.png"), full_page=True)
+            for width in (360, 390, 768, 1024, 1366, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                dimensions = page.evaluate(
+                    "() => [innerWidth, document.documentElement.scrollWidth]"
+                )
+                assert dimensions[1] <= dimensions[0], {"login": width, "dimensions": dimensions}
+                if width == 360:
+                    page.screenshot(path=str(artifacts / "login-mobile-360.png"), full_page=True)
+            page.set_viewport_size({"width": 1440, "height": 900})
             page.get_by_role("button", name="Conectar desde mi teléfono").click()
             expect(page.locator("#connection-modal")).to_be_visible()
             page.locator("#connection-modal [data-modal-close]").last.click()
