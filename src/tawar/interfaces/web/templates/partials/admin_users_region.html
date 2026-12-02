@@ -42,7 +42,7 @@
                         {% set person_name = account.display_name or account.username %}
                         {% set person_parts = person_name.split() %}
                     <tr>
-                        <td>
+                        <td data-label="Persona">
                             <div class="user-cell">
                                 <span class="user-avatar" aria-hidden="true">
                                     {% if person_parts|length > 1 %}
@@ -58,13 +58,13 @@
                             </div>
                         </td>
 
-                        <td>
+                        <td data-label="Rol">
                             <span class="ui-badge ui-badge--info">
                                 {{ "Propietario" if account.role.value == "owner" else ("Supervisor" if account.role.value == "supervisor" else "Cajero") }}
                             </span>
                         </td>
 
-                        <td>
+                        <td data-label="Estado de acceso">
                             {% if account.active %}
                             <span class="state-pill state-pill--active">Activo</span>
                             {% else %}
@@ -76,7 +76,7 @@
                             {% endif %}
                         </td>
 
-                        <td>
+                        <td data-label="Acciones">
                             <div class="row-actions" aria-label="Acciones para {{ person_name }}">
                                 <button
                                     type="button"
