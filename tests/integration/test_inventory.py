@@ -62,8 +62,8 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
     assert "24 botella" in catalog.text
     assert catalog.text.count('id="movement-modal"') == 1
     assert 'data-modal-open="movement-modal"' in catalog.text
-    assert 'data-stock-movement' in catalog.text
-    assert 'data-movement-form' in catalog.text
+    assert "data-stock-movement" in catalog.text
+    assert "data-movement-form" in catalog.text
 
     product = db_connection.execute(
         "SELECT id, stock_milli FROM inventory_product WHERE sku = 'CER-330'"
