@@ -92,7 +92,7 @@
             if (opening) {
                 if (panel.parentElement !== document.body) document.body.append(panel);
                 const rect = trigger.getBoundingClientRect();
-                const width = 218;
+                const width = 224;
                 const height = panel.getBoundingClientRect().height || 110;
                 const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width));
                 const top = rect.bottom + height + 8 > window.innerHeight
@@ -100,6 +100,8 @@
                     : rect.bottom + 8;
                 panel.style.left = left + "px";
                 panel.style.top = top + "px";
+                const firstItem = panel.querySelector("[role='menuitem']");
+                if (firstItem instanceof HTMLElement) firstItem.focus();
             }
             return;
         }
@@ -109,7 +111,12 @@
     window.addEventListener("resize", () => closeMenus());
     document.addEventListener("scroll", () => closeMenus(), true);
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") closeMenus();
+        if (event.key !== "Escape") return;
+        const openTrigger = document.querySelector(
+            "[data-context-trigger][aria-expanded='true']"
+        );
+        closeMenus();
+        if (openTrigger instanceof HTMLElement) openTrigger.focus();
     });
 
     document.querySelectorAll("[data-category-search]").forEach((input) => {
