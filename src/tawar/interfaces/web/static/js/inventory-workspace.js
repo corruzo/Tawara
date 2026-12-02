@@ -1,6 +1,11 @@
 "use strict";
 (() => {
     let controller = null;
+    const normalizeSearch = (value) => String(value || "")
+        .normalize("NFD")
+        .replace(/[\\u0300-\\u036f]/g, "")
+        .toLocaleLowerCase();
+
     const initialize = () => {
         if (controller) controller.abort();
         controller = new AbortController();
@@ -141,11 +146,11 @@
         document.querySelectorAll("[data-category-search]").forEach((input) => {
             input.addEventListener("input", () => {
                 const id = input.dataset.categorySearch;
-                const term = input.value.trim().toLocaleLowerCase();
+                const term = normalizeSearch(input.value.trim());
                 const rows = document.querySelectorAll('[data-category-product-row="' + id + '"]');
                 let visible = 0;
                 rows.forEach((row) => {
-                    const match = (row.dataset.searchText || "").includes(term);
+                    const match = normalizeSearch(row.dataset.searchText || "").includes(term);
                     row.hidden = !match;
                     if (match) visible += 1;
                 });
