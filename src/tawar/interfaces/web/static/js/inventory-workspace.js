@@ -16,32 +16,32 @@
                 if (active && focus) tab.focus();
             });
             panels.forEach((panel) => { panel.hidden = panel.dataset.inventoryPanel !== name; });
-    };
-    tabs.forEach((tab, index) => {
-        tab.addEventListener("click", () => activate(tab.dataset.inventoryTab), {signal});
-        tab.addEventListener("keydown", (event) => {
-            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-            event.preventDefault();
-            let next = index;
-            if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-            if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
-            if (event.key === "Home") next = 0;
-            if (event.key === "End") next = tabs.length - 1;
-            activate(tabs[next].dataset.inventoryTab, true);
-        }, {signal});
-    });
-    if (tabs.length) activate(tabs[0].dataset.inventoryTab);
-
-    const editForm = document.getElementById("edit-product-form");
-    const editFields = {
-        name: document.getElementById("edit-product-name"),
-        sku: document.getElementById("edit-product-sku"),
-        barcode: document.getElementById("edit-product-barcode"),
-        category: document.getElementById("edit-product-category"),
-        unit: document.getElementById("edit-product-unit"),
-        minimum: document.getElementById("edit-product-minimum"),
-        subtitle: document.getElementById("edit-product-subtitle")
-    };
+        };
+        tabs.forEach((tab, index) => {
+            tab.addEventListener("click", () => activate(tab.dataset.inventoryTab), {signal});
+            tab.addEventListener("keydown", (event) => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                let next = index;
+                if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+                if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+                if (event.key === "Home") next = 0;
+                if (event.key === "End") next = tabs.length - 1;
+                activate(tabs[next].dataset.inventoryTab, true);
+            }, {signal});
+        });
+        if (tabs.length) activate(tabs[0].dataset.inventoryTab);
+    
+        const editForm = document.getElementById("edit-product-form");
+        const editFields = {
+            name: document.getElementById("edit-product-name"),
+            sku: document.getElementById("edit-product-sku"),
+            barcode: document.getElementById("edit-product-barcode"),
+            category: document.getElementById("edit-product-category"),
+            unit: document.getElementById("edit-product-unit"),
+            minimum: document.getElementById("edit-product-minimum"),
+            subtitle: document.getElementById("edit-product-subtitle")
+        };
     const prepareProductEditor = (trigger) => {
         if (!editForm || !(trigger instanceof HTMLElement)) return;
         const product = trigger.dataset;
