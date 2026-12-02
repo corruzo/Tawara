@@ -42,22 +42,58 @@
         const menu = trigger.closest("[data-profile-menu]");
         const dropdown = menu && menu.querySelector(".profile-dropdown");
         if (!dropdown) return;
-        const closeMenu = () => {
+        const menuItems = () => [...dropdown.querySelectorAll("button:not([disabled]),a[href]")]
+            .filter((item) => item instanceof HTMLElement);
+        const closeMenu = (restoreFocus = false) => {
+            const wasOpen = !dropdown.hidden;
             dropdown.hidden = true;
             trigger.setAttribute("aria-expanded", "false");
             menu.classList.remove("is-open");
+            if (wasOpen && restoreFocus) trigger.focus({preventScroll: true});
         };
         trigger.addEventListener("click", () => {
             const open = dropdown.hidden;
             dropdown.hidden = !open;
             trigger.setAttribute("aria-expanded", String(open));
             menu.classList.toggle("is-open", open);
+            if (open) menuItems()[0]?.focus({preventScroll: true});
+        });
+        trigger.addEventListener("keydown", (event) => {
+            if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+                if (dropdown.hidden) {
+                    event.preventDefault();
+                    dropdown.hidden = false;
+                    trigger.setAttribute("aria-expanded", "true");
+                    menu.classList.add("is-open");
+                    menuItems()[0]?.focus({preventScroll: true});
+                }
+            }
+        });
+        dropdown.addEventListener("keydown", (event) => {
+            const items = menuItems();
+            const index = items.indexOf(document.activeElement);
+            if (event.key === "Escape") {
+                event.preventDefault();
+                closeMenu(true);
+            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const delta = event.key === "ArrowDown" ? 1 : -1;
+                items[(index + delta + items.length) % items.length]?.focus();
+            } else if (event.key === "Home") {
+                event.preventDefault();
+                items[0]?.focus();
+            } else if (event.key === "End") {
+                event.preventDefault();
+                items.at(-1)?.focus();
+            } else if (event.key === "Tab") {
+                closeMenu();
+            }
         });
         document.addEventListener("click", (event) => {
             if (!menu.contains(event.target)) closeMenu();
         });
         document.addEventListener("keydown", (event) => {
-            if (event.key === "Escape") closeMenu();
+            if (event.key === "Escape" && !dropdown.hidden) closeMenu(true);
         });
     });
 
