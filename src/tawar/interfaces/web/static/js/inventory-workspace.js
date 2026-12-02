@@ -66,6 +66,20 @@
         const panel = menu.querySelector(".context-menu");
         if (!panel) return;
         panel.id = panel.id || "inventory-context-menu-" + (index + 1);
+        const trigger = menu.querySelector("[data-context-trigger]");
+        if (trigger) trigger.setAttribute("aria-controls", panel.id);
+        panel.addEventListener("keydown", (event) => {
+            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+            const items = Array.from(panel.querySelectorAll("[role='menuitem']:not([disabled])"));
+            if (!items.length) return;
+            event.preventDefault();
+            const current = items.indexOf(document.activeElement);
+            const next = event.key === "Home" ? 0
+                : event.key === "End" ? items.length - 1
+                : event.key === "ArrowDown" ? (current + 1) % items.length
+                : (current - 1 + items.length) % items.length;
+            items[next].focus();
+        });
         menuPanels.set(menu, panel);
     });
 
