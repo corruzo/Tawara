@@ -1,8 +1,8 @@
 """Servicios del catálogo y libro de movimientos de inventario."""
 
-from collections.abc import Sequence
 import sqlite3
 import uuid
+from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from tawar.application.ports import AuditLogPort, ClockPort, UnitOfWorkPort
