@@ -1260,19 +1260,19 @@ label,legend {
     font-size:10px
 }
 .error-container {
-    max-width:540px;
-    margin:10vh auto;
-    padding:40px;
-    text-align:center;
-    border:1px solid var(--line);
-    border-radius:16px;
-    background:#fff
+    width: min(540px, calc(100% - 32px));
+    margin: clamp(32px, 10vh, 100px) auto;
+    padding: clamp(24px, 5vw, 40px);
+    text-align: center;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #fff;
 }
 .error-code {
-    color:var(--navy);
-    font-size:64px;
-    font-weight:800;
-    letter-spacing:-.06em
+    color: var(--navy);
+    font-size: clamp(48px, 12vw, 64px);
+    font-weight: 800;
+    letter-spacing: -.06em;
 }
 .error-code--warning {
     color:var(--orange)
@@ -1282,9 +1282,11 @@ label,legend {
     font-size:22px
 }
 .error-container p {
-    margin:0 0 22px;
-    color:var(--muted);
-    font-size:12px
+    max-width: 42ch;
+    margin: 0 auto 22px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.65;
 }
 .mobile-topbar,.mobile-nav-backdrop {
     display:none
