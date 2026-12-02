@@ -4,6 +4,7 @@
 {% block head %}<link rel="stylesheet" href="/static/css/inventory-workspace.css?v=2"><script src="/static/js/inventory-workspace.js?v=2" defer></script>{% endblock %}
 
 {% block content %}
+<div id="inventory-live-region">
 <dialog class="app-modal" id="import-products-modal" aria-labelledby="import-products-title">
     <form method="POST" action="/inventory/catalog/import/preview" enctype="multipart/form-data" class="modal-card">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
@@ -49,7 +50,7 @@
     <div class="alert alert-error" role="alert">{{ error }}</div>
     {% endif %}
     {% if toast %}
-    <div class="alert alert-success" role="status">
+    <div class="alert alert-success" role="status" data-toast-message>
         {% if toast == "product-created" %}Producto creado correctamente.
         {% elif toast == "product-status-updated" %}Estado del producto actualizado.
         {% elif toast == "category-created" %}Categoría creada correctamente.
@@ -325,5 +326,6 @@
 </dialog>
 {% endfor %}
 {% endif %}
+</div>
 {% endblock %}
 
