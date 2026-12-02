@@ -21,8 +21,9 @@ def catalog_page(
     service: InventoryService = Depends(get_inventory_service),
     search: str = Query("", max_length=100),
     state: str = Query("active", pattern="^(active|inactive|all)$"),
+    stock: str = Query("all", pattern="^(all|low)$"),
 ) -> Any:
-    products = service.list_products(actor, search, state)
+    products = service.list_products(actor, search, state, stock)
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="inventory_catalog.html",
@@ -31,6 +32,8 @@ def catalog_page(
             "products": products,
             "search": search,
             "state": state,
+            "stock": stock,
+            "categories": service.list_categories(actor),
             "units": UNITS,
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
             "error": request.query_params.get("error", ""),
@@ -123,3 +126,44 @@ def create_stock_movement(
         url="/inventory/catalog?toast=stock-updated",
         status_code=status.HTTP_303_SEE_OTHER,
     )
+
+
+@router.post("/categories/create")
+def create_category(
+    name: str = Form(...),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> RedirectResponse:
+    try:
+        service.create_category(actor, name)
+    except DomainError as exc:
+        return RedirectResponse(url=f"/inventory/catalog?error={quote(exc.message, safe='')}", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(url="/inventory/catalog?toast=category-created", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/categories/{category_id}/rename")
+def rename_category(
+    category_id: int,
+    name: str = Form(...),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> RedirectResponse:
+    try:
+        service.rename_category(actor, category_id, name)
+    except DomainError as exc:
+        return RedirectResponse(url=f"/inventory/catalog?error={quote(exc.message, safe='')}", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(url="/inventory/catalog?toast=category-updated", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/categories/{category_id}/status")
+def update_category_status(
+    category_id: int,
+    active: bool = Form(...),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> RedirectResponse:
+    try:
+        service.set_category_active(actor, category_id, active)
+    except DomainError as exc:
+        return RedirectResponse(url=f"/inventory/catalog?error={quote(exc.message, safe='')}", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(url="/inventory/catalog?toast=category-status-updated", status_code=status.HTTP_303_SEE_OTHER)
