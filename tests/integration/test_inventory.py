@@ -258,3 +258,85 @@ def test_product_can_be_edited_without_changing_stock_or_movement_history(
     detail = client.get(f"/inventory/catalog/{product['id']}")
     assert detail.status_code == 200
     assert "Editar producto" in detail.text
+
+
+def test_csv_import_requires_preview_and_creates_products_with_opening_movements(
+    client, csrf_post, db_connection
+):
+    _login_owner(client, csrf_post, db_connection)
+    csv_content = (
+        "name,sku,barcode,category,unit,stock,minimum_stock\n"
+        "Agua 500 ml,AGUA-500,759000001,Bebidas,botella,24,6\n"
+        "Papas 150 g,PAPAS-150,759000002,Snacks,paquete,12,4\n"
+    )
+    preview = csrf_post(
+        "/inventory/catalog/import/preview",
+        files={"file": ("productos.csv", csv_content, "text/csv")},
+    )
+    assert preview.status_code == 200
+    assert "Revisar importación" in preview.text
+    assert "Agua 500 ml" in preview.text
+    assert "No se ha guardado ningún producto todavía" in preview.text
+    assert db_connection.execute(
+        "SELECT COUNT(*) FROM inventory_product"
+    ).fetchone()[0] == 0
+
+    imported = csrf_post(
+        "/inventory/catalog/import",
+        data={"csv_content": csv_content},
+        follow_redirects=False,
+    )
+    assert imported.status_code == 303
+    assert "imported-2" in imported.headers["location"]
+    products = db_connection.execute(
+        "SELECT name, stock_milli FROM inventory_product ORDER BY name"
+    ).fetchall()
+    assert [(row["name"], row["stock_milli"]) for row in products] == [
+        ("Agua 500 ml", 24000),
+        ("Papas 150 g", 12000),
+    ]
+    assert db_connection.execute(
+        "SELECT COUNT(*) FROM inventory_movement WHERE movement_type = 'opening'"
+    ).fetchone()[0] == 2
+    assert db_connection.execute(
+        "SELECT COUNT(*) FROM inventory_category"
+    ).fetchone()[0] == 2
+
+
+def test_csv_import_preview_blocks_duplicate_codes_and_import_is_atomic(
+    client, csrf_post, db_connection
+):
+    _login_owner(client, csrf_post, db_connection)
+    csrf_post(
+        "/inventory/catalog/create",
+        data={
+            "name": "Producto existente",
+            "sku": "DUP-01",
+            "unit": "unidad",
+            "initial_stock": "0",
+            "minimum_stock": "0",
+        },
+        follow_redirects=False,
+    )
+    csv_content = (
+        "name,sku,unit,stock,minimum_stock\n"
+        "Producto nuevo,NUEVO-01,unidad,5,1\n"
+        "Producto duplicado,DUP-01,unidad,3,1\n"
+    )
+    preview = csrf_post(
+        "/inventory/catalog/import/preview",
+        files={"file": ("productos.csv", csv_content, "text/csv")},
+    )
+    assert preview.status_code == 200
+    assert "Fila 3: código interno duplicado." in preview.text
+    assert "La importación está bloqueada" in preview.text
+
+    rejected = csrf_post(
+        "/inventory/catalog/import",
+        data={"csv_content": csv_content},
+        follow_redirects=False,
+    )
+    assert rejected.status_code == 303
+    assert db_connection.execute(
+        "SELECT COUNT(*) FROM inventory_product"
+    ).fetchone()[0] == 1
