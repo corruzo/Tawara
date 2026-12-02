@@ -1,6 +1,7 @@
 """Rutas del catálogo y control de existencias."""
 
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -64,7 +65,7 @@ def create_product(
         )
     except DomainError as exc:
         return RedirectResponse(
-            url=f"/inventory/catalog?error={exc.message}",
+            url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     return RedirectResponse(
