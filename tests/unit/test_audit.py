@@ -11,8 +11,8 @@ Cubre:
 - Resiliencia: aborto abrupto de proceso en SQLite WAL.
 """
 
-import sqlite3
 import shutil
+import sqlite3
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -196,7 +196,9 @@ def test_audit_outbox_emits_only_minimal_authorized_topics(
 
 
 def test_inventory_event_migration_preserves_existing_outbox_entries(tmp_path: Path) -> None:
-    migration_source = Path(__file__).resolve().parents[2] / "src/tawar/infrastructure/db/migrations"
+    migration_source = (
+        Path(__file__).resolve().parents[2] / "src/tawar/infrastructure/db/migrations"
+    )
     previous_migrations = tmp_path / "previous_migrations"
     previous_migrations.mkdir()
     for migration in migration_source.glob("*.sql"):
