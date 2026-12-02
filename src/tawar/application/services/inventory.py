@@ -130,15 +130,11 @@ class InventoryService:
                     headers[normalized] = header
             required = {"name", "unit"}
             if not required.issubset(headers):
-                raise ValidationError(
-                    "El CSV debe incluir las columnas obligatorias: name y unit."
-                )
+                raise ValidationError("El CSV debe incluir las columnas obligatorias: name y unit.")
             allowed = {"name", "sku", "barcode", "category", "unit", "stock", "minimum_stock"}
             unknown = set(headers) - allowed
             if unknown:
-                raise ValidationError(
-                    "Hay columnas no reconocidas: " + ", ".join(sorted(unknown))
-                )
+                raise ValidationError("Hay columnas no reconocidas: " + ", ".join(sorted(unknown)))
             rows: list[ProductImportRow] = []
             errors: list[str] = []
             seen_skus: set[str] = set()
@@ -213,9 +209,7 @@ class InventoryService:
     def import_products_from_csv(self, actor: User, content: str) -> int:
         rows, errors = self._parse_product_import(actor, content)
         if errors:
-            raise ValidationError(
-                "Corrige los errores antes de importar. " + " ".join(errors[:5])
-            )
+            raise ValidationError("Corrige los errores antes de importar. " + " ".join(errors[:5]))
         now = self._clock.now_utc().isoformat()
         try:
             with self._uow.transaction(immediate=True):
