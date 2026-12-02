@@ -3,7 +3,7 @@
     let controller = null;
     const normalizeSearch = (value) => String(value || "")
         .normalize("NFD")
-        .replace(/[\\u0300-\\u036f]/g, "")
+        .replace(/[\u0300-\u036f]/g, "")
         .toLocaleLowerCase();
 
     const initialize = () => {
