@@ -13,13 +13,18 @@ from tawar.domain.errors import AuthorizationError, ConflictError, NotFoundError
 UNITS = ("unidad", "botella", "caja", "paquete", "litro", "mililitro", "kilogramo", "gramo")
 
 
-def quantity_to_milli(value: str) -> int:
+def quantity_to_milli(value: str, *, allow_zero: bool = False) -> int:
     try:
         quantity = Decimal(value.strip().replace(",", "."))
     except (InvalidOperation, AttributeError) as exc:
         raise ValidationError("Indique una cantidad válida.") from exc
-    if not quantity.is_finite() or quantity <= 0 or quantity > Decimal("999999999"):
-        raise ValidationError("La cantidad debe ser mayor que cero.")
+    if (
+        not quantity.is_finite()
+        or quantity < 0
+        or (quantity == 0 and not allow_zero)
+        or quantity > Decimal("999999999")
+    ):
+        raise ValidationError("La cantidad debe ser mayor que cero." if not allow_zero else "La cantidad no puede ser negativa.")
     scaled = (quantity * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     if quantity != scaled / 1000:
         raise ValidationError("La cantidad admite hasta tres decimales.")
@@ -93,8 +98,8 @@ class InventoryService:
             raise ValidationError("El nombre del producto es obligatorio (máximo 160 caracteres).")
         if unit not in UNITS:
             raise ValidationError("Seleccione una unidad de medida válida.")
-        opening = quantity_to_milli(initial_stock) if initial_stock.strip() else 0
-        minimum = quantity_to_milli(minimum_stock) if minimum_stock.strip() else 0
+        opening = quantity_to_milli(initial_stock, allow_zero=True) if initial_stock.strip() else 0
+        minimum = quantity_to_milli(minimum_stock, allow_zero=True) if minimum_stock.strip() else 0
         if clean_sku and len(clean_sku) > 64:
             raise ValidationError("El código interno no puede superar 64 caracteres.")
         if clean_barcode and len(clean_barcode) > 64:
