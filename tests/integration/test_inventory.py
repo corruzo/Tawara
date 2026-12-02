@@ -197,6 +197,7 @@ def test_category_management_preserves_products_and_low_stock_filter(
     assert category_payload["products"][0]["name"] == "Agua mineral"
     assert category_payload["products"][0]["stock"] == "2"
     assert category_payload["products"][0]["active"] is True
+    assert "no-store" in category_products.headers["cache-control"]
 
     missing_category = client.get("/inventory/categories/9999/products")
     assert missing_category.status_code == 404
