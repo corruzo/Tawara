@@ -332,7 +332,7 @@ def test_invalid_modal_secret_returns_to_open_account_dialog(
     assert response.headers["location"].startswith("/?modal=account-modal&account_error=")
 
     modal_page = client.get(response.headers["location"])
-    assert 'data-modal-autopen' in modal_page.text
+    assert "data-modal-autopen" in modal_page.text
     assert 'class="alert alert-error account-form-error"' in modal_page.text
 
 
