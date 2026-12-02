@@ -45,6 +45,12 @@
                    {% if request.url.path == '/' %}aria-current="page"{% endif %}>
                     <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span class="sidebar-label">Inicio</span>
                 </a>
+                {% if nav_user.has_permission(Permission.VIEW_INVENTORY) %}
+                <a href="/inventory/catalog" class="sidebar-link{% if request.url.path.startswith('/inventory') %} active{% endif %}"
+                   {% if request.url.path.startswith('/inventory') %}aria-current="page"{% endif %}>
+                    <svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12v8.5M8 5.2l8 4.6"/></svg><span class="sidebar-label">Catálogo</span>
+                </a>
+                {% endif %}
                 {% if nav_user.has_permission(Permission.MANAGE_USERS) %}
                 <a href="/admin/users" class="sidebar-link{% if request.url.path.startswith('/admin/users') %} active{% endif %}"
                    {% if request.url.path.startswith('/admin/users') %}aria-current="page"{% endif %}>
