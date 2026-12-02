@@ -250,6 +250,8 @@ def test_permissions_access_control(
     resp_admin = client.get("/admin/users")
     assert resp_admin.status_code == 403
     assert "Acceso Denegado" in resp_admin.text
+    assert "Tu cuenta no tiene acceso a esta función" in resp_admin.text
+    assert "manage_users" not in resp_admin.text
 
 
 def test_last_owner_cannot_be_deactivated(
