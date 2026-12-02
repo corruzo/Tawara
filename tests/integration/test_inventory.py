@@ -81,7 +81,7 @@ def test_cashier_can_view_catalog_but_cannot_create_products(
     cashier = SqliteUserRepository(db_connection).create(
         "cajero", Role.CASHIER, hash_secret("8492"), display_name="Cajero"
     )
-    owner = SqliteUserRepository(db_connection).create(
+    SqliteUserRepository(db_connection).create(
         "dueno", Role.OWNER, hash_secret("strongOwnerPassword!")
     )
     login = csrf_post(
