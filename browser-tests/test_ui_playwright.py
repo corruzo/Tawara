@@ -64,7 +64,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.get_by_role("tab", name="Categorías").click()
             page.get_by_role("button", name="Ver productos").click()
             expect(page.locator("#category-products-modal")).to_be_visible()
-            expect(page.get_by_text("Producto demo", exact=True)).to_be_visible()
+            expect(page.locator("#category-products-modal").get_by_text("Producto demo", exact=True)).to_be_visible()
             page.screenshot(path=str(artifacts / "category-browser-desktop.png"), full_page=True)
             page.get_by_role("button", name="Listo").click()
             page.get_by_role("link", name="Personal", exact=True).click()
