@@ -137,7 +137,7 @@ def get_current_user(request: Request) -> User:
     is_live_refresh = (
         request.method.upper() == "GET"
         and request.headers.get("X-Tawar-Live") == "true"
-        and request.url.path in {"/admin/users", "/admin/audit"}
+        and request.url.path in {"/admin/users", "/admin/audit", "/inventory/catalog"}
     )
     user, session, is_locked = auth_svc.validate_session(
         token,
