@@ -12,6 +12,7 @@ Cubre:
 """
 
 import sqlite3
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -192,6 +193,40 @@ def test_audit_outbox_emits_only_minimal_authorized_topics(
     assert user_events[0].event_type == "users.changed"
     assert user_events[0].audit_seq == user_record.seq
     assert "do-not-publish" not in repr(audit_events + user_events)
+
+
+def test_inventory_event_migration_preserves_existing_outbox_entries(tmp_path: Path) -> None:
+    migration_source = Path(__file__).resolve().parents[2] / "src/tawar/infrastructure/db/migrations"
+    previous_migrations = tmp_path / "previous_migrations"
+    previous_migrations.mkdir()
+    for migration in migration_source.glob("*.sql"):
+        version = int(migration.name.split("_", 1)[0])
+        if version <= 7:
+            shutil.copy2(migration, previous_migrations / migration.name)
+
+    conn = create_connection(tmp_path / "upgrade_test.db")
+    Migrator(conn, migrations_dir=previous_migrations).run_migrations()
+    user = SqliteUserRepository(conn).create(
+        "migration_actor",
+        Role.OWNER,
+        hash_secret("strongOwnerPassword!"),
+    )
+    audit = SqliteAuditLog(conn)
+    audit.record("user_created", user.id)
+    outbox = SqliteRealtimeEventRepository(conn)
+    events_before = outbox.list_after(0, ("audit", "users"))
+    assert [event.topic for event in events_before] == ["audit", "users"]
+
+    Migrator(conn).run_migrations()
+    events_after = outbox.list_after(0, ("audit", "users", "inventory"))
+    assert events_after == events_before
+
+    inventory_record = audit.record("inventory_product_created", user.id)
+    inventory_events = outbox.list_after(0, ("inventory",))
+    assert len(inventory_events) == 1
+    assert inventory_events[0].event_type == "inventory.changed"
+    assert inventory_events[0].audit_seq == inventory_record.seq
+    conn.close()
 
 
 def test_200_concurrent_writes(tmp_path: Path) -> None:
