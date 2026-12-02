@@ -129,8 +129,8 @@
                     ? "El personal se actualizó desde otro dispositivo."
                     : window.location.pathname === "/inventory/catalog" && changedTopics.has("inventory")
                         ? "El inventario se actualizó desde otro dispositivo."
-                        : "Se registró actividad nueva.";
-            showToast(message);
+                        : "";
+            if (message) showToast(message);
         }, 180);
     };
 
