@@ -252,8 +252,16 @@ class InventoryService:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    product_id, movement_type, abs(delta), delta,
-                    before, after, clean_reason, str(uuid.uuid4()), actor.id, now,
+                    product_id,
+                    movement_type,
+                    abs(delta),
+                    delta,
+                    before,
+                    after,
+                    clean_reason,
+                    str(uuid.uuid4()),
+                    actor.id,
+                    now,
                 ),
             )
             self._audit.record(
