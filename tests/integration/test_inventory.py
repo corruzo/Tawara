@@ -97,9 +97,10 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
         follow_redirects=False,
     )
     assert adjusted.status_code == 303
-    assert db_connection.execute(
+    stock_after_adjustment = db_connection.execute(
         "SELECT stock_milli FROM inventory_product WHERE id = ?", (product["id"],)
-    ).fetchone()["stock_milli"] == 0
+    ).fetchone()
+    assert stock_after_adjustment["stock_milli"] == 0
 
 
 def test_cashier_can_view_catalog_but_cannot_create_products(
