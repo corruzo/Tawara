@@ -746,3 +746,25 @@
         justify-self: stretch;
     }
 }
+
+.category-products-status {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--surface-muted, #f3f5f7);
+    color: var(--muted);
+    font-size: 12px;
+}
+.category-products-status[hidden] { display: none; }
+.category-products-list {
+    min-height: 84px;
+}
+.category-search-empty {
+    padding: 18px 14px;
+    color: var(--muted);
+    font-size: 12px;
+}
+@media (max-width: 560px) {
+    .category-products-modal { width: calc(100vw - 20px); }
+    .category-products-list { max-height: 48dvh; }
+}
