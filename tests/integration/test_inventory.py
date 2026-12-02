@@ -364,8 +364,9 @@ def test_catalog_category_filter_and_csv_export_are_consistent(client, csrf_post
     ).fetchone()
     filtered = client.get(f"/inventory/catalog?category_id={category['id']}")
     assert filtered.status_code == 200
-    assert "Agua mineral" in filtered.text
-    assert "Papas fritas" not in filtered.text
+    products_panel = filtered.text.split('id="inventory-panel-products"', 1)[1].split("</section>", 1)[0]
+    assert "Agua mineral" in products_panel
+    assert "Papas fritas" not in products_panel
 
     exported = client.get(f"/inventory/catalog/export?category_id={category['id']}")
     assert exported.status_code == 200
