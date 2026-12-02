@@ -1673,3 +1673,13 @@ textarea:disabled {
 .feature-card:focus-visible {
     outline-offset: 4px;
 }
+
+@media (max-width: 720px) {
+    body.mobile-nav-open {
+        overflow: hidden;
+    }
+
+    .mobile-nav-backdrop {
+        transition: opacity .2s ease;
+    }
+}
