@@ -215,7 +215,10 @@ def update_category_status(
     try:
         service.set_category_active(actor, category_id, active)
     except DomainError as exc:
-        return RedirectResponse(url=f"/inventory/catalog?error={quote(exc.message, safe='')}", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse(
+            url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
     return RedirectResponse(
         url="/inventory/catalog?toast=category-status-updated",
         status_code=status.HTTP_303_SEE_OTHER,
