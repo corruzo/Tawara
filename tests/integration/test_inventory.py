@@ -95,7 +95,7 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
     assert 'data-modal-open="edit-product-modal"' in detail.text
     assert f'name="return_to" value="/inventory/catalog/{product["id"]}"' in detail.text
     assert "Historial de movimientos" in detail.text
-    assert "inventory-workspace.css?v=6" in detail.text
+    assert "inventory-workspace.css?v=7" in detail.text
     assert "<time datetime=" in detail.text
     assert "Venta de prueba" in detail.text
     assert "Existencia inicial" in detail.text
