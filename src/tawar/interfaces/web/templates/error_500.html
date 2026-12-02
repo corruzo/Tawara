@@ -2,9 +2,10 @@
 {% block title %}Ocurrió un error · TAWAR{% endblock %}
 {% block content %}
 <section class="error-container" aria-labelledby="error-title">
- <div class="error-code">500</div>
- <h1 id="error-title">Ocurrió un error</h1>
- <p>{{ message|default("El servidor local no pudo completar la solicitud. Inténtalo nuevamente.") }}</p>
- <a href="/" class="btn btn-primary">Volver al inicio</a>
+    <span class="eyebrow">SERVIDOR LOCAL</span>
+    <div class="error-code error-code--warning" aria-hidden="true">500</div>
+    <h1 id="error-title">No pudimos completar la operación</h1>
+    <p>{{ message|default("Se produjo un problema inesperado en el servidor local. Tus datos no deberían volver a enviarse sin comprobar primero el resultado.") }}</p>
+    <a href="{{ '/' if nav_user else '/login' }}" class="btn btn-primary">{{ "Volver al inicio" if nav_user else "Ir al inicio de sesión" }}</a>
 </section>
 {% endblock %}
