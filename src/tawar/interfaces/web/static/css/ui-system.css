@@ -1671,3 +1671,63 @@ label,legend {
  .import-preview-footer { align-items:stretch; flex-direction:column-reverse; }
  .import-preview-footer > *, .import-preview-footer form, .import-preview-footer form .btn { width:100%; }
 }
+
+
+/* Catálogo: jerarquía, densidad y controles consistentes */
+.inventory-summary-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; width:min(100%,1320px); margin:0 auto 22px; }
+.inventory-metric { position:relative; display:grid; align-content:start; gap:5px; min-width:0; min-height:116px; padding:18px 19px; overflow:hidden; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+.inventory-metric::before { position:absolute; inset:0 auto 0 0; width:3px; background:#9aa8b8; content:""; }
+.inventory-metric--total::before { background:var(--navy); }
+.inventory-metric--low::before { background:#d58a25; }
+.inventory-metric--empty::before { background:#c45b50; }
+.inventory-metric--unset::before { background:#8292a5; }
+.inventory-metric-label { color:var(--muted); font-size:11px; font-weight:650; letter-spacing:.035em; }
+.inventory-metric strong { color:var(--navy); font-size:27px; font-weight:750; line-height:1.2; font-variant-numeric:tabular-nums; }
+.inventory-metric-note { color:#8792a1; font-size:10px; }
+.catalog-controls { display:grid; grid-template-columns:minmax(220px,1.7fr) minmax(130px,.75fr) minmax(130px,.75fr) minmax(170px,1fr) auto; align-items:end; gap:12px; padding:18px 20px; border-bottom:1px solid var(--line); }
+.catalog-search-field,.catalog-filter-field { min-width:0; }
+.catalog-controls label { margin:0 0 6px; color:#68778a; font-size:10px; font-weight:650; }
+.catalog-controls input,.catalog-controls select { min-height:42px; font-size:12px; }
+.catalog-apply { min-height:42px; }
+.catalog-results-count { grid-column:1/-1; color:var(--muted); font-size:11px; padding-top:1px; }
+.inventory-category-panel { width:min(100%,1320px); margin:20px auto 0; padding:0; }
+.category-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:21px 22px 17px; border-bottom:1px solid var(--line); }
+.category-panel-heading h2 { margin:0; color:var(--navy); font-size:18px; font-weight:720; letter-spacing:-.025em; }
+.category-panel-heading .eyebrow { margin-bottom:4px; }
+.category-panel-heading .page-description { margin-top:4px; }
+.category-create-form { padding:16px 22px; }
+.category-list { padding:0 22px 12px; }
+.category-row { min-height:66px; }
+.category-rename-form input { max-width:300px; }
+.data-table th { padding:13px 15px; }
+.data-table td { padding:15px; }
+.data-table td:first-child strong { font-size:12px; }
+.row-actions { align-items:center; gap:6px; }
+.row-actions .btn { font-size:11px; }
+.page-header-actions .btn { min-height:40px; }
+@media (max-width:1100px) {
+ .catalog-controls { grid-template-columns:minmax(220px,1.5fr) repeat(2,minmax(130px,.8fr)); }
+ .catalog-filter-field--category { grid-column:2; }
+ .catalog-apply { grid-column:3; }
+}
+@media (max-width:900px) {
+ .inventory-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .catalog-controls { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .catalog-search-field { grid-column:1/-1; }
+ .catalog-filter-field--category,.catalog-apply { grid-column:auto; }
+}
+@media (max-width:560px) {
+ .inventory-summary-grid { gap:9px; }
+ .inventory-metric { min-height:102px; padding:14px; }
+ .inventory-metric strong { font-size:23px; }
+ .catalog-controls { grid-template-columns:1fr; gap:10px; padding:14px; }
+ .catalog-search-field,.catalog-filter-field--category,.catalog-apply { grid-column:auto; }
+ .catalog-apply { width:100%; }
+ .category-panel-heading { align-items:flex-start; padding:18px 16px 14px; }
+ .category-create-form,.category-list { padding-inline:16px; }
+ .category-row { align-items:stretch; }
+ .category-rename-form { flex-wrap:wrap; }
+ .category-rename-form input { max-width:none; flex-basis:100%; }
+ .category-row-actions { flex-direction:row; justify-content:space-between; }
+ .row-actions { flex-wrap:wrap; }
+}
