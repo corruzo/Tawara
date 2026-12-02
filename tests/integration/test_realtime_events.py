@@ -48,7 +48,9 @@ def test_stream_replays_authorized_audit_and_user_events(
     fake_clock: FakeClock,
 ) -> None:
     owner = _create_user(db_connection, Role.OWNER)
-    record = SqliteAuditLog(db_connection).record("user_created", owner.id)
+    audit = SqliteAuditLog(db_connection)
+    audit.record("user_created", owner.id)
+    record = audit.record("inventory_product_created", owner.id)
     request = cast(Request, DisconnectAfterOnePoll())
 
     async def collect() -> list[str]:
@@ -68,6 +70,7 @@ def test_stream_replays_authorized_audit_and_user_events(
 
     assert any("event: audit.changed" in event for event in events)
     assert any("event: users.changed" in event for event in events)
+    assert any("event: inventory.changed" in event for event in events)
     assert all(f'"audit_sequence":{record.seq}' in event for event in events)
 
 
@@ -77,7 +80,9 @@ def test_stream_does_not_deliver_topics_without_permission(
     fake_clock: FakeClock,
 ) -> None:
     cashier = _create_user(db_connection, Role.CASHIER)
-    SqliteAuditLog(db_connection).record("user_created", cashier.id)
+    audit = SqliteAuditLog(db_connection)
+    audit.record("user_created", cashier.id)
+    audit.record("inventory_stock_movement", cashier.id)
     request = cast(Request, DisconnectAfterOnePoll())
 
     async def collect() -> list[str]:
@@ -99,6 +104,7 @@ def test_stream_does_not_deliver_topics_without_permission(
     assert "event: live.connected" in events[0]
     assert "audit.changed" not in events[0]
     assert "users.changed" not in events[0]
+    assert "inventory.changed" in events[0]
 
 
 def test_live_fragments_refresh_without_touching_session_activity(
@@ -136,6 +142,10 @@ def test_live_fragments_refresh_without_touching_session_activity(
         assert response.status_code == 200
         assert f'id="{region_id}"' in response.text
         assert "<html" not in response.text
+
+    catalog = client.get("/inventory/catalog", headers={"X-Tawar-Live": "true"})
+    assert catalog.status_code == 200
+    assert 'id="inventory-live-region"' in catalog.text
 
     session = SqliteSessionRepository(db_connection).get_by_token_hash(login.session.token_hash)
     assert session is not None
