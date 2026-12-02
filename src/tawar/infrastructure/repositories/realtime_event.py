@@ -16,6 +16,19 @@ USER_EVENT_TYPES = frozenset(
 )
 
 
+INVENTORY_EVENT_TYPES = frozenset(
+    {
+        "inventory_products_imported",
+        "inventory_product_created",
+        "inventory_product_updated",
+        "inventory_product_status_changed",
+        "inventory_stock_movement",
+        "inventory_category_created",
+        "inventory_category_renamed",
+        "inventory_category_status_changed",
+    }
+)
+
 @dataclass(frozen=True)
 class RealtimeEvent:
     id: int
@@ -47,6 +60,14 @@ class SqliteRealtimeEventRepository:
                 """,
                 (audit_seq, created_at_utc),
             )
+        if event_type in INVENTORY_EVENT_TYPES:
+            cursor.execute(
+                """
+                INSERT INTO realtime_event (topic, event_type, audit_seq, created_at_utc)
+                VALUES ('inventory', 'inventory.changed', ?, ?)
+                """,
+                (audit_seq, created_at_utc),
+            )
         cursor.close()
 
     def latest_id(self) -> int:
@@ -62,7 +83,7 @@ class SqliteRealtimeEventRepository:
         topics: tuple[str, ...],
         limit: int = 100,
     ) -> list[RealtimeEvent]:
-        safe_topics = tuple(topic for topic in topics if topic in {"audit", "users"})
+        safe_topics = tuple(topic for topic in topics if topic in {"audit", "users", "inventory"})
         if not safe_topics:
             return []
 
