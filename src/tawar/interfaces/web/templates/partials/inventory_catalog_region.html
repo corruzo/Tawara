@@ -67,7 +67,7 @@
         {% if can_manage %}<button type="button" class="inventory-segment" role="tab" id="inventory-tab-categories" aria-selected="false" aria-controls="inventory-panel-categories" data-inventory-tab="categories" tabindex="-1"><span>Categorías</span><span class="inventory-segment-count">{{ categories|length }}</span></button>{% endif %}
     </nav>
     <section class="table-panel inventory-tab-panel" id="inventory-panel-products" role="tabpanel" aria-labelledby="inventory-tab-products" data-inventory-panel="products">
-        <form method="GET" action="/inventory/catalog" class="catalog-controls">
+        <form method="GET" action="/inventory/catalog" class="catalog-controls" role="search" aria-label="Buscar y filtrar productos">
             <div class="catalog-search-field">
                 <label class="sr-only" for="catalog-search">Buscar producto</label>
                 <input id="catalog-search" type="search" name="search" value="{{ search }}"
@@ -98,7 +98,8 @@
                 </select>
             </div>
             <button class="btn btn-primary catalog-apply" type="submit">Aplicar filtros</button>
-            <div class="catalog-results-count">{{ products|length }} producto{% if products|length != 1 %}s{% endif %}</div>
+            <div class="catalog-results-count" aria-live="polite">{{ products|length }} resultado{% if products|length != 1 %}s{% endif %}</div>
+            {% if search or state != "active" or stock != "all" or category_id %}<a class="btn btn-quiet catalog-clear" href="/inventory/catalog">Limpiar filtros</a>{% endif %}
         </form>
         <div class="table-wrap">
             <table class="data-table">
