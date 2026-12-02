@@ -339,9 +339,7 @@ def test_csv_import_preview_blocks_duplicate_codes_and_import_is_atomic(
     assert db_connection.execute("SELECT COUNT(*) FROM inventory_product").fetchone()[0] == 1
 
 
-def test_catalog_category_filter_and_csv_export_are_consistent(
-    client, csrf_post, db_connection
-):
+def test_catalog_category_filter_and_csv_export_are_consistent(client, csrf_post, db_connection):
     _login_owner(client, csrf_post, db_connection)
     for name, sku, category_name in (
         ("Agua mineral", "AGUA-TEST", "Bebidas"),
@@ -407,10 +405,13 @@ def test_archiving_product_preserves_stock_history_and_can_be_reversed(
     ).fetchone()
     assert stored["active"] == 0
     assert stored["stock_milli"] == 5000
-    assert db_connection.execute(
-        "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?",
-        (product["id"],),
-    ).fetchone()[0] == 1
+    assert (
+        db_connection.execute(
+            "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?",
+            (product["id"],),
+        ).fetchone()[0]
+        == 1
+    )
 
     restored = csrf_post(
         f"/inventory/catalog/{product['id']}/status",
@@ -418,6 +419,9 @@ def test_archiving_product_preserves_stock_history_and_can_be_reversed(
         follow_redirects=False,
     )
     assert restored.status_code == 303
-    assert db_connection.execute(
-        "SELECT active FROM inventory_product WHERE id = ?", (product["id"],)
-    ).fetchone()["active"] == 1
+    assert (
+        db_connection.execute(
+            "SELECT active FROM inventory_product WHERE id = ?", (product["id"],)
+        ).fetchone()["active"]
+        == 1
+    )
