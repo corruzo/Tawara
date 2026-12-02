@@ -192,7 +192,9 @@ class InventoryService:
         self._require(actor, Permission.MANAGE_INVENTORY)
         clean_name = " ".join(name.split())
         if not clean_name or len(clean_name) > 100:
-            raise ValidationError("El nombre de la categoría es obligatorio (máximo 100 caracteres).")
+            raise ValidationError(
+                "El nombre de la categoría es obligatorio (máximo 100 caracteres)."
+            )
         now = self._clock.now_utc().isoformat()
         try:
             with self._uow.transaction(immediate=True):
@@ -202,7 +204,11 @@ class InventoryService:
                 )
                 assert cursor.lastrowid is not None
                 category_id = int(cursor.lastrowid)
-                self._audit.record("inventory_category_created", actor.id, {"category_id": category_id, "name": clean_name})
+                self._audit.record(
+                    "inventory_category_created",
+                    actor.id,
+                    {"category_id": category_id, "name": clean_name},
+                )
                 return category_id
         except sqlite3.IntegrityError as exc:
             raise ConflictError("Ya existe una categoría con ese nombre.") from exc
@@ -213,14 +219,23 @@ class InventoryService:
         if not clean_name or len(clean_name) > 100:
             raise ValidationError("El nombre de la categoría es obligatorio (máximo 100 caracteres).")
         with self._uow.transaction(immediate=True):
-            row = self._conn.execute("SELECT id FROM inventory_category WHERE id = ?", (category_id,)).fetchone()
+            row = self._conn.execute(
+                "SELECT id FROM inventory_category WHERE id = ?", (category_id,)
+            ).fetchone()
             if row is None:
                 raise NotFoundError("Categoría no encontrada.")
             try:
-                self._conn.execute("UPDATE inventory_category SET name = ? WHERE id = ?", (clean_name, category_id))
+                self._conn.execute(
+                    "UPDATE inventory_category SET name = ? WHERE id = ?",
+                    (clean_name, category_id),
+                )
             except sqlite3.IntegrityError as exc:
                 raise ConflictError("Ya existe una categoría con ese nombre.") from exc
-            self._audit.record("inventory_category_renamed", actor.id, {"category_id": category_id, "name": clean_name})
+            self._audit.record(
+                "inventory_category_renamed",
+                actor.id,
+                {"category_id": category_id, "name": clean_name},
+            )
 
     def set_category_active(self, actor: User, category_id: int, active: bool) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
@@ -228,8 +243,15 @@ class InventoryService:
             row = self._conn.execute("SELECT id FROM inventory_category WHERE id = ?", (category_id,)).fetchone()
             if row is None:
                 raise NotFoundError("Categoría no encontrada.")
-            self._conn.execute("UPDATE inventory_category SET active = ? WHERE id = ?", (int(active), category_id))
-            self._audit.record("inventory_category_status_changed", actor.id, {"category_id": category_id, "active": active})
+            self._conn.execute(
+                "UPDATE inventory_category SET active = ? WHERE id = ?",
+                (int(active), category_id),
+            )
+            self._audit.record(
+                "inventory_category_status_changed",
+                actor.id,
+                {"category_id": category_id, "active": active},
+            )
 
     def set_product_active(self, actor: User, product_id: int, active: bool) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
