@@ -3,7 +3,6 @@
 import socket
 import threading
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import uvicorn
@@ -44,8 +43,8 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.get_by_label("Nombre del establecimiento").fill("Comercio demo")
             page.get_by_label("Nombre y apellido").fill("Usuario propietario")
             page.get_by_label("Usuario de acceso").fill("dueno")
-            page.locator("#password").fill("strongOwnerPassword!123")
-            page.locator("#password-confirm").fill("strongOwnerPassword!123")
+            page.locator("#password").fill("propietario-demo-2026")
+            page.locator("#password-confirm").fill("propietario-demo-2026")
             page.get_by_role("button", name="Crear cuenta y comenzar").click()
             expect(page.get_by_role("heading", name="Inicio")).to_be_visible()
             page.screenshot(path=str(artifacts / "dashboard-desktop.png"), full_page=True)
