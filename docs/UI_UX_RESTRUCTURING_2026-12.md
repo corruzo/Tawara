@@ -44,6 +44,21 @@ Rutas y vistas administrativas deben seguir respetando los permisos, validacione
 - Los toasts ahora normalizan el tipo, evitan duplicados simultáneos y limitan la cantidad visible.
 - Se actualizaron las versiones de recursos estáticos para evitar que el navegador conserve JavaScript/CSS anterior.
 
+## Reestructuración progresiva aplicada después de la auditoría inicial
+
+La intervención dejó de centrarse exclusivamente en retoques globales y comenzó a cambiar estructuras concretas de trabajo:
+
+- Inicio ahora presenta los módulos disponibles como una lista de navegación jerarquizada, en lugar de una colección de tarjetas grandes. Conserva el filtrado por permisos.
+- Inventario utiliza un único diálogo reutilizable para registrar movimientos, configurado con el producto seleccionado. Se elimina la generación de un diálogo oculto por cada fila del catálogo, reduciendo el DOM y el coste de renderizado en catálogos grandes.
+- Personal utiliza un único diálogo compartido para editar usuarios y otro para restablecer credenciales. Los formularios se configuran mediante delegación de eventos al seleccionar una fila, evitando duplicar dos diálogos por cada cuenta.
+- La búsqueda de personal y la auditoría tienen regiones de búsqueda semánticas y una sola acción clara para retirar filtros.
+- Catálogo ofrece una acción explícita para limpiar filtros, sin alterar los filtros activos mientras el usuario consulta los resultados.
+- Configuración inicial comunica el requisito real de contraseña de propietario y activa la validación mínima del navegador, manteniendo la validación del servidor.
+- El detalle de producto ya no duplica el retorno al catálogo cuando existe una ruta de navegación superior; además, diferencia un producto inactivo de una existencia disponible.
+- Se añadieron pruebas de integración para comprobar que los diálogos compartidos se renderizan una sola vez y que los nuevos nombres de módulos se muestran según permisos.
+
+Estos cambios mantienen las rutas POST, los identificadores de producto/usuario, los permisos, CSRF, la persistencia y el modelo server-rendered existente.
+
 ## Contratos que se deben preservar
 
 - Backend como autoridad de permisos, validación, CSRF y persistencia.
