@@ -11,16 +11,19 @@
         return;
     }
 
-    const closeNavigation = () => {
+    const closeNavigation = (restoreFocus = false) => {
+        const wasOpen = document.body.classList.contains("mobile-nav-open");
         document.body.classList.remove("mobile-nav-open");
         mobileToggle.setAttribute("aria-expanded", "false");
         mobileToggle.setAttribute("aria-label", "Abrir menú");
+        if (wasOpen && restoreFocus) mobileToggle.focus();
     };
 
     const openNavigation = () => {
         document.body.classList.add("mobile-nav-open");
         mobileToggle.setAttribute("aria-expanded", "true");
         mobileToggle.setAttribute("aria-label", "Cerrar menú");
+        sidebar.querySelector(".sidebar-link")?.focus({preventScroll: true});
     };
 
     mobileToggle.addEventListener("click", () => {
@@ -31,7 +34,7 @@
         }
     });
 
-    backdrop.addEventListener("click", closeNavigation);
+    backdrop.addEventListener("click", () => closeNavigation(true));
 
     sidebar.addEventListener("click", (event) => {
         if (event.target instanceof Element && event.target.closest("a")) {
@@ -40,7 +43,7 @@
     });
 
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") closeNavigation();
+        if (event.key === "Escape") closeNavigation(true);
     });
 
     window.addEventListener("resize", () => {
