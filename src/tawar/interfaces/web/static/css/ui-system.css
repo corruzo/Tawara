@@ -93,6 +93,8 @@ svg {
     flex-direction:column;
     background:var(--navy);
     color:#fff;
+    height:100dvh;
+    overflow:hidden;
     padding:22px 15px 16px;
     z-index:30
 }
@@ -139,7 +141,7 @@ svg {
     color:#9eafc3;
     font-size:10px;
     font-weight:700;
-    letter-spacing:.12em;
+    letter-spacing:.13em;
     text-transform:uppercase
 }
 .sidebar-link {
@@ -353,7 +355,8 @@ svg {
     align-items:center;
     justify-content:space-between;
     gap:20px;
-    margin:0 0 28px
+    min-width:0;
+    margin:0 0 26px
 }
 .page-header h1,.dashboard-welcome h1 {
     margin:0;
@@ -472,8 +475,9 @@ svg {
     padding:34px;
     text-align:center;
     border:1px dashed #cbd5df;
-    border-radius:var(--radius);
-    background:#fff
+    border-radius:var(--radius-panel);
+    background:#fff;
+    box-shadow:var(--shadow-card)
 }
 .ui-empty h2,.ui-empty h3 {
     margin:0 0 5px;
@@ -490,10 +494,10 @@ svg {
     align-items:center;
     justify-content:center;
     gap:8px;
-    min-height:40px;
+    min-height:42px;
     padding:0 15px;
     border:1px solid transparent;
-    border-radius:8px;
+    border-radius:9px;
     font-size:12px;
     font-weight:700;
     white-space:nowrap;
@@ -532,7 +536,7 @@ svg {
     width:100%
 }
 .btn-sm {
-    min-height:32px;
+    min-height:34px;
     padding:0 10px
 }
 .table-panel {
@@ -547,7 +551,8 @@ svg {
     align-items:center;
     gap:12px;
     flex-wrap:wrap;
-    padding:16px 18px;
+    min-height:64px;
+    padding:16px 20px;
     border-bottom:1px solid var(--line)
 }
 .table-search {
@@ -594,8 +599,8 @@ svg {
     text-align:left
 }
 .data-table th {
-    padding:12px 16px;
-    background:#f8fafc;
+    padding:13px 16px;
+    background:#f7f9fb;
     color:var(--muted);
     font-size:10px;
     font-weight:750;
@@ -604,13 +609,17 @@ svg {
     white-space:nowrap
 }
 .data-table td {
-    padding:13px 16px;
+    padding:14px 16px;
     border-top:1px solid #edf0f3;
     font-size:12px;
+    line-height:1.45;
     vertical-align:middle
 }
+.data-table tbody tr {
+    transition:background .12s ease
+}
 .data-table tbody tr:hover {
-    background:#fbfcfd
+    background:#f8fafc
 }
 .user-cell {
     display:flex;
@@ -619,11 +628,17 @@ svg {
     min-width:180px
 }
 .user-avatar {
-    width:34px;
-    height:34px;
+    display:grid;
+    flex:0 0 36px;
+    width:36px;
+    height:36px;
+    place-items:center;
+    border:1px solid #e6ebf0;
+    border-radius:11px;
     background:#edf2f7;
     color:var(--navy);
-    font-size:11px
+    font-size:11px;
+    font-weight:750
 }
 .user-cell-copy {
     display:grid
@@ -638,10 +653,12 @@ svg {
 .ui-badge,.state-pill {
     display:inline-flex;
     align-items:center;
-    padding:4px 8px;
+    min-height:23px;
+    padding:4px 9px;
     border-radius:99px;
     font-size:10px;
-    font-weight:700
+    font-weight:700;
+    white-space:nowrap
 }
 .ui-badge--info {
     background:#eaf0f6;
@@ -666,7 +683,7 @@ svg {
 .row-actions {
     display:flex;
     align-items:center;
-    gap:5px
+    gap:6px
 }
 .row-actions form {
     margin:0
@@ -674,10 +691,10 @@ svg {
 .icon-action {
     display:grid;
     place-items:center;
-    width:32px;
-    height:32px;
+    width:36px;
+    height:36px;
     border:1px solid transparent;
-    border-radius:7px;
+    border-radius:9px;
     background:transparent;
     color:var(--muted)
 }
@@ -698,7 +715,7 @@ svg {
     align-items:center;
     justify-content:space-between;
     gap:15px;
-    padding:15px 18px;
+    padding:14px 18px;
     border-top:1px solid var(--line)
 }
 .pagination-summary {
@@ -713,14 +730,15 @@ svg {
 .pagination-link {
     display:grid;
     place-items:center;
-    min-width:30px;
-    height:30px;
+    min-width:34px;
+    height:34px;
     padding:0 7px;
     border:1px solid var(--line);
-    border-radius:6px;
+    border-radius:8px;
     background:#fff;
     color:var(--text);
-    font-size:11px
+    font-size:11px;
+    font-variant-numeric:tabular-nums
 }
 .pagination-link.is-current {
     border-color:var(--navy);
@@ -813,8 +831,8 @@ input,select,textarea {
     outline:none
 }
 input:focus,select:focus,textarea:focus {
-    border-color:var(--blue);
-    box-shadow:0 0 0 3px #24558a18
+    border-color:#6a8daf;
+    box-shadow:0 0 0 3px #24558a14
 }
 input[readonly] {
     background:#f5f7f9;
@@ -824,12 +842,12 @@ label,legend {
     display:block;
     margin-bottom:6px;
     color:var(--navy);
-    font-size:11px;
+    font-size:12px;
     font-weight:700
 }
 .form-field {
     display:grid;
-    gap:6px
+    gap:7px
 }
 .form-field label,.form-field legend {
     margin:0
@@ -938,10 +956,13 @@ label,legend {
     font-size:19px
 }
 .modal-close {
-    width:32px;
-    height:32px;
-    border:0;
-    border-radius:7px;
+    display:grid;
+    flex:0 0 34px;
+    width:34px;
+    height:34px;
+    place-items:center;
+    border:1px solid transparent;
+    border-radius:9px;
     background:var(--bg);
     color:var(--muted);
     font-size:22px
@@ -1043,9 +1064,11 @@ label,legend {
     background:var(--bg)
 }
 .alert {
-    padding:11px 13px;
-    border-radius:8px;
-    font-size:12px
+    margin:0 0 16px;
+    padding:13px 15px;
+    border-radius:10px;
+    font-size:12px;
+    line-height:1.5
 }
 .alert-error {
     background:#fff1f0;
@@ -1529,12 +1552,18 @@ label,legend {
 
 
 /* Page heading hierarchy */
-.page-heading-copy { display: grid; gap: 5px; }
+.page-heading-copy {
+    min-width: 0;
+    display: grid;
+    gap: 5px;
+}
 .page-heading-copy .eyebrow { margin-bottom: 2px; }
 .page-description {
+    max-width: 680px;
     margin: 0;
     color: var(--muted);
-    font-size: 12px;
+    font-size: 13px;
+    line-height: 1.55;
 }
 
 
@@ -1599,159 +1628,22 @@ label,legend {
     flex-wrap: wrap;
 }
 
-/* Shared visual language — predictable spacing, hierarchy and feedback. */
-.app-sidebar {
-    height: 100dvh;
-    overflow: hidden;
-}
-
-.sidebar-nav {
-    padding: 2px 2px 10px;
-}
-
+/* Small reusable interaction details that do not belong to a page module. */
 .sidebar-nav::-webkit-scrollbar {
     width: 5px;
 }
-
 .sidebar-nav::-webkit-scrollbar-thumb {
     border-radius: 99px;
     background: #ffffff30;
 }
-
-.sidebar-link {
-    min-height: 44px;
-    border-radius: 10px;
+.btn:active {
+    transform: translateY(1px);
 }
-
-.sidebar-link.active {
-    background: #ffffff1c;
-}
-
-.page-header,
-.dashboard-welcome {
-    min-width: 0;
-    margin-bottom: 26px;
-}
-
-.page-heading-copy {
-    min-width: 0;
-}
-
-.page-description {
-    max-width: 680px;
-    font-size: 13px;
-    line-height: 1.55;
-}
-
-.eyebrow {
-    letter-spacing: .13em;
-}
-
-.feature-card {
-    border-radius: var(--radius-panel);
-}
-
-.feature-card:focus-visible {
-    outline-offset: 4px;
-}
-
-.dashboard-section__heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.btn {
-    min-height: 42px;
-    border-radius: 9px;
-}
-
-.btn-sm {
-    min-height: 34px;
-    border-radius: 8px;
-}
-
-.icon-action {
-    width: 36px;
-    height: 36px;
-    border-radius: 9px;
-    transition: background .16s ease, border-color .16s ease, color .16s ease;
-}
-
-.table-toolbar {
-    min-height: 64px;
-    padding: 16px 20px;
-}
-
-.data-table th {
-    padding: 13px 16px;
-    background: #f7f9fb;
-    color: #647184;
-    letter-spacing: .065em;
-}
-
-.data-table td {
-    padding: 14px 16px;
-    line-height: 1.45;
-}
-
-.data-table tbody tr {
-    transition: background .12s ease;
-}
-
-.data-table tbody tr:hover {
-    background: #f8fafc;
-}
-
-.user-avatar {
-    display: grid;
-    flex: 0 0 36px;
-    width: 36px;
-    height: 36px;
-    place-items: center;
-    border: 1px solid #e6ebf0;
-    border-radius: 11px;
-    font-weight: 750;
-}
-
-.state-pill,
-.ui-badge {
-    min-height: 23px;
-    padding: 4px 9px;
-    white-space: nowrap;
-}
-
-.pagination {
-    padding: 14px 18px;
-}
-
-.pagination-link {
-    min-width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    font-variant-numeric: tabular-nums;
-}
-
-input,
-select,
-textarea {
-    border-radius: 9px;
-    transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
-}
-
 input::placeholder,
 textarea::placeholder {
     color: #8a96a5;
     opacity: 1;
 }
-
-input:focus,
-select:focus,
-textarea:focus {
-    border-color: #6a8daf;
-    box-shadow: 0 0 0 3px #24558a14;
-}
-
 input:disabled,
 select:disabled,
 textarea:disabled {
@@ -1759,50 +1651,11 @@ textarea:disabled {
     color: #8792a1;
     cursor: not-allowed;
 }
-
-.form-field {
-    gap: 7px;
-}
-
-.form-field label,
-.form-field legend,
-label,
-legend {
-    font-size: 12px;
-}
-
-.modal-card {
-    box-shadow: var(--shadow-floating);
-}
-
-.modal-header,
-.modal-footer {
-    min-height: 68px;
-}
-
-.modal-close {
-    display: grid;
-    flex: 0 0 34px;
-    width: 34px;
-    height: 34px;
-    place-items: center;
-    border: 1px solid transparent;
-    border-radius: 9px;
-    transition: background .15s ease, color .15s ease, border-color .15s ease;
-}
-
 .modal-close:hover {
     border-color: var(--line);
     background: #f4f6f8;
     color: var(--navy);
 }
-
-.ui-empty,
-.dashboard-empty {
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-card);
-}
-
 .ui-empty__icon {
     display: grid;
     width: 42px;
@@ -1813,88 +1666,10 @@ legend {
     background: #eef2f6;
     color: var(--muted);
 }
-
 .ui-empty__icon svg {
     width: 20px;
     height: 20px;
 }
-
-.alert {
-    margin: 0 0 16px;
-    padding: 13px 15px;
-    border-radius: 10px;
-    line-height: 1.5;
-}
-
-.alert-success {
-    border: 1px solid #b9dfcd;
-    background: #edf8f2;
-    color: var(--success);
-}
-
-@media (max-width: 900px) {
-    .app-main {
-        padding: 26px 22px 44px;
-    }
-}
-
-@media (max-width: 720px) {
-    .app-sidebar {
-        height: 100dvh;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-    }
-
-    .page-header,
-    .dashboard-welcome {
-        gap: 14px;
-        margin-bottom: 20px;
-    }
-
-    .page-description {
-        font-size: 12px;
-    }
-
-    .table-toolbar {
-        min-height: 0;
-        padding: 13px 14px;
-    }
-
-    .modal-header,
-    .modal-footer {
-        min-height: 58px;
-        padding: 14px 16px;
-    }
-
-    .modal-body {
-        padding: 16px;
-    }
-
-    .row-actions {
-        gap: 6px;
-    }
-
-    .page-header-actions {
-        width: 100%;
-    }
-
-    .page-header-actions .btn {
-        flex: 1 1 auto;
-    }
-}
-
-@media (max-width: 420px) {
-    .table-count {
-        font-size: 10px;
-    }
-
-    .ui-toast {
-        width: 100%;
-        min-width: 0;
-    }
-
-    .ui-empty,
-    .dashboard-empty {
-        padding: 26px 18px;
-    }
+.feature-card:focus-visible {
+    outline-offset: 4px;
 }
