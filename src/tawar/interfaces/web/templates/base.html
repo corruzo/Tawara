@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ request.state.csrf_token }}">
     <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
     <title>{% block title %}TAWAR - Sistema Offline{% endblock %}</title>
-    <link rel="stylesheet" href="/static/css/ui-system.css?v=11">
+    <link rel="stylesheet" href="/static/css/ui-system.css?v=12">
     <script src="/static/vendor/htmx.min.js" defer></script>
     <link rel="stylesheet" href="/static/css/htmx.css?v=1">
     <script src="/static/js/components.js?v=5" defer></script>
@@ -76,7 +76,7 @@
                             aria-expanded="false" aria-controls="profile-dropdown"
                             aria-label="Abrir menú de {{ profile_name }}">
                         <span class="sidebar-user-mark" aria-hidden="true">{% if name_parts|length > 1 %}{{ name_parts[0][0]|upper }}{{ name_parts[-1][0]|upper }}{% else %}{{ profile_name[:2]|upper }}{% endif %}</span>
-                        <span class="sidebar-user-copy">
+                        <span class="sidebar-user-copy" title="{{ profile_name }}">
                             <strong>{{ profile_name }}</strong>
                             <span>{{ profile_role }}</span>
                         </span>
