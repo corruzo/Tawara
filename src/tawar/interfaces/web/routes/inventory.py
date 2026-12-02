@@ -180,6 +180,7 @@ def product_detail(
             "movements": movements,
             "categories": service.list_categories(actor),
             "units": UNITS,
+            "format_quantity": format_quantity_milli,
             "error": request.query_params.get("error", ""),
             "toast": request.query_params.get("toast", ""),
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
@@ -231,9 +232,15 @@ def edit_product(
     category: str = Form(""),
     unit: str = Form(...),
     minimum_stock: str = Form(""),
+    return_to: str = Form("/inventory/catalog"),
     actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
 ) -> RedirectResponse:
+    redirect_path = (
+        f"/inventory/catalog/{product_id}"
+        if return_to == f"/inventory/catalog/{product_id}"
+        else "/inventory/catalog"
+    )
     try:
         service.update_product(
             actor,
@@ -247,11 +254,11 @@ def edit_product(
         )
     except DomainError as exc:
         return RedirectResponse(
-            url=f"/inventory/catalog/{product_id}?error={quote(exc.message, safe='')}",
+            url=f"{redirect_path}?error={quote(exc.message, safe='')}&edit_product={product_id}",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     return RedirectResponse(
-        url=f"/inventory/catalog/{product_id}?toast=product-updated",
+        url=f"{redirect_path}?toast=product-updated",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
