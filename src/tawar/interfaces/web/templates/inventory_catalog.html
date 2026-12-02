@@ -144,18 +144,20 @@
                         <td>
                             <div class="row-actions">
                                 <a class="btn btn-quiet btn-sm" href="/inventory/catalog/{{ product['id'] }}">Editar</a>
-                                {% if product["active"] %}
-                                <button type="button" class="btn btn-quiet btn-sm"
-                                        data-modal-open="movement-{{ product['id'] }}">Movimiento</button>
-                                {% endif %}
-                                <form method="POST" action="/inventory/catalog/{{ product['id'] }}/status"
-                                      data-confirm="{{ '¿Archivar este producto? Se conservarán sus existencias e historial.' if product['active'] else '¿Reactivar este producto?' }}">
-                                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-                                    <input type="hidden" name="active" value="{{ 'false' if product['active'] else 'true' }}">
-                                    <button type="submit" class="btn btn-quiet btn-sm">
-                                        {{ "Archivar" if product["active"] else "Restaurar" }}
-                                    </button>
-                                </form>
+                                <details class="row-more-actions">
+                                    <summary class="btn btn-quiet btn-sm">Más</summary>
+                                    <div class="row-more-actions__menu">
+                                        {% if product["active"] %}
+                                        <button type="button" class="row-more-actions__item" data-modal-open="movement-{{ product['id'] }}">Registrar movimiento</button>
+                                        {% endif %}
+                                        <form method="POST" action="/inventory/catalog/{{ product['id'] }}/status"
+                                              data-confirm="{{ '¿Archivar este producto? Se conservarán sus existencias e historial.' if product['active'] else '¿Reactivar este producto?' }}">
+                                            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                                            <input type="hidden" name="active" value="{{ 'false' if product['active'] else 'true' }}">
+                                            <button type="submit" class="row-more-actions__item row-more-actions__item--danger">{{ "Archivar" if product["active"] else "Restaurar" }}</button>
+                                        </form>
+                                    </div>
+                                </details>
                             </div>
                         </td>
                         {% endif %}
@@ -181,8 +183,8 @@
 
 {% if can_manage %}
 <section class="table-panel inventory-category-panel" aria-labelledby="category-panel-title">
-    <div class="table-toolbar">
-        <div><h2 id="category-panel-title">Categorías</h2><p class="page-description">Organiza los productos y conserva sus asociaciones aunque desactives una categoría.</p></div>
+    <div class="category-panel-heading">
+        <div><span class="eyebrow">ORGANIZACIÓN</span><h2 id="category-panel-title">Categorías</h2><p class="page-description">Mantén el catálogo ordenado por tipo de producto.</p></div>
         <span class="table-count">{{ categories|length }} categoría{% if categories|length != 1 %}s{% endif %}</span>
     </div>
     <form method="POST" action="/inventory/categories/create" class="category-create-form">
