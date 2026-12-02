@@ -176,18 +176,3 @@
 {% endif %}
 {% endblock %}
 
-{% block head %}
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const select = document.getElementById("catalog-state");
-    const form = document.getElementById("catalog-state-form");
-    const value = document.getElementById("catalog-state-value");
-    if (select && form && value) {
-        select.addEventListener("change", function () {
-            value.value = select.value;
-            form.submit();
-        });
-    }
-});
-</script>
-{% endblock %}
