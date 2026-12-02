@@ -47,3 +47,26 @@
 .category-product-item__stock{color:var(--text);font-size:11px;font-weight:650;white-space:nowrap}
 .category-search-empty{margin:0;padding:12px;color:var(--muted);font-size:11px}
 @media(max-width:720px){.inventory-segments{width:100%}.inventory-segment{flex:1;justify-content:center}.category-grid{grid-template-columns:1fr;padding:12px}.category-product-item{grid-template-columns:minmax(0,1fr) auto;gap:8px}.category-product-item .state-pill{grid-column:2;grid-row:1}.category-product-item__stock{grid-column:1;grid-row:2}.context-menu{right:0}}
+
+/* Product actions and editing: compact, aligned and keyboard-visible. */
+.row-more-trigger--icon{width:34px;height:34px;padding:0;border-color:transparent;background:transparent;color:var(--muted)}
+.row-more-trigger--icon:hover,.row-more-trigger--icon[aria-expanded="true"]{border-color:var(--line);background:#fff;color:var(--navy)}
+.row-more-trigger--icon svg{width:16px;height:16px}
+.row-more-trigger--icon:focus-visible,.context-menu__item:focus-visible,.category-card__browse:focus-visible{outline:3px solid #24558a35;outline-offset:2px}
+.context-menu{width:224px;padding:6px;border-color:#dbe3eb;border-radius:12px;box-shadow:0 16px 40px #0b1f3a24}
+.context-menu__item{min-height:40px;padding:0 11px;border-radius:8px;font-size:12px}
+.context-menu__item svg{width:16px;height:16px;flex:none}
+.context-menu form{margin:5px 0 0;padding-top:5px;border-top:1px solid #edf0f3}
+.context-menu form .context-menu__item{min-height:38px}
+.inventory-edit-modal{width:min(620px,calc(100vw - 28px))}
+.inventory-edit-modal .modal-card{width:100%}
+.inventory-edit-modal .modal-body{gap:16px}
+.inventory-edit-modal .modal-header h2{font-size:20px;letter-spacing:-.025em}
+.inventory-detail-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.inventory-detail-actions .btn{min-width:0}
+@media(max-width:720px){
+  .inventory-detail-actions{width:100%;justify-content:stretch}
+  .inventory-detail-actions .btn{flex:1}
+  .inventory-edit-modal .account-profile-fields{grid-template-columns:1fr}
+  .context-menu{width:min(224px,calc(100vw - 24px))}
+}
