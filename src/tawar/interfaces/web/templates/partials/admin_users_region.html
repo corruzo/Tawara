@@ -281,13 +281,14 @@
                 <div class="form-field">
                     <label for="reset-user-secret">Nuevo PIN o contraseña</label>
                     <div class="password-field">
-                        <input id="reset-user-secret" type="password" name="new_secret" required autocomplete="new-password">
+                        <input id="reset-user-secret" type="password" name="new_secret" required autocomplete="new-password" data-role-secret-input>
                         <button type="button" class="password-toggle" data-password-toggle="reset-user-secret">Mostrar</button>
                     </div>
                 </div>
             </div>
             <footer class="modal-footer">
                 <button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button>
+                <small class="field-help" data-role-secret-help>La clave debe cumplir la política del rol del usuario.</small>
                 <button type="submit" class="btn btn-primary">Restablecer acceso</button>
             </footer>
         </form>
