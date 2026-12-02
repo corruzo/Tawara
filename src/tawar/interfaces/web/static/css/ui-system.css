@@ -1539,3 +1539,18 @@ label,legend {
     color: var(--muted);
     font-size: 12px;
 }
+
+
+.alert-success {
+    border: 1px solid #b9dfcd;
+    background: #edf8f2;
+    color: var(--success);
+}
+.catalog-filter {
+    display: flex;
+    align-items: center;
+    margin: 0;
+}
+.catalog-filter select {
+    min-width: 130px;
+}
