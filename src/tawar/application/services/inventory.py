@@ -4,8 +4,8 @@ import csv
 import io
 import sqlite3
 import uuid
-from dataclasses import dataclass
 from collections.abc import Sequence
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import cast
 
@@ -120,10 +120,14 @@ class InventoryService:
             except csv.Error:
                 dialect = csv.excel
             reader = csv.DictReader(io.StringIO(content), dialect=dialect)
-            headers = {
-                (header or "").strip().lower(): header
-                for header in (reader.fieldnames or [])
-            }
+            headers: dict[str, str] = {}
+            fieldnames = reader.fieldnames or []
+            for header in fieldnames:
+                if header is not None:
+                    normalized = header.strip().lower()
+                    if normalized in headers:
+                        raise ValidationError("El CSV contiene columnas repetidas.")
+                    headers[normalized] = header
             required = {"name", "unit"}
             if not required.issubset(headers):
                 raise ValidationError(
@@ -143,10 +147,13 @@ class InventoryService:
                 if line > 502:
                     errors.append("El archivo supera el máximo de 500 productos.")
                     break
-                values = {
-                    key: (raw.get(source) or "").strip()
-                    for key, source in headers.items()
-                }
+                if raw.get(None):
+                    errors.append(f"Fila {line}: contiene más columnas de las indicadas en el encabezado.")
+                    continue
+                values: dict[str, str] = {}
+                for key, source in headers.items():
+                    raw_value = raw.get(source)
+                    values[key] = raw_value.strip() if isinstance(raw_value, str) else ""
                 if not any(values.values()):
                     continue
                 name = " ".join(values.get("name", "").split())
