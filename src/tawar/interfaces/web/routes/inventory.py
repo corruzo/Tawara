@@ -137,8 +137,14 @@ def create_category(
     try:
         service.create_category(actor, name)
     except DomainError as exc:
-        return RedirectResponse(url=f"/inventory/catalog?error={quote(exc.message, safe='')}", status_code=status.HTTP_303_SEE_OTHER)
-    return RedirectResponse(url="/inventory/catalog?toast=category-created", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse(
+            url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/catalog?toast=category-created",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
 
 
 @router.post("/categories/{category_id}/rename")
@@ -152,7 +158,10 @@ def rename_category(
         service.rename_category(actor, category_id, name)
     except DomainError as exc:
         return RedirectResponse(url=f"/inventory/catalog?error={quote(exc.message, safe='')}", status_code=status.HTTP_303_SEE_OTHER)
-    return RedirectResponse(url="/inventory/catalog?toast=category-updated", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(
+        url="/inventory/catalog?toast=category-updated",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
 
 
 @router.post("/categories/{category_id}/status")
@@ -166,4 +175,7 @@ def update_category_status(
         service.set_category_active(actor, category_id, active)
     except DomainError as exc:
         return RedirectResponse(url=f"/inventory/catalog?error={quote(exc.message, safe='')}", status_code=status.HTTP_303_SEE_OTHER)
-    return RedirectResponse(url="/inventory/catalog?toast=category-status-updated", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(
+        url="/inventory/catalog?toast=category-status-updated",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
