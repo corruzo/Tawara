@@ -24,7 +24,7 @@ Tawara es hoy un monolito modular Python/FastAPI. El proceso de aplicación y la
 | Acceso de usuarios | Parcial | Hay creación inicial del dueño, login con contraseña/PIN, sesiones almacenadas como hash, permisos, bitácora y defensa CSRF explícita. El modo HTTPS-proxy y las cookies se configuran; Tawara no instala TLS. |
 | Auditoría | Parcial | Cadena SHA-256, triggers que rechazan UPDATE/DELETE, CLI para verificar/exportar ancla y evento `database_restored`. Sin un ancla guardada fuera del equipo, una reescritura completa o truncamiento final no se detecta. |
 | HTMX | Implementado | HTMX 2.0.8 local; la verificacion de auditoria usa hx-* y se valido en navegador. SHA-256 pendiente de verificar. |
-| Actualizaciones en vivo | Parcial | SSE con outbox transaccional actualiza personal/auditoría; faltan eventos para módulos comerciales aún no implementados. |
+| Actualizaciones en vivo | Parcial | SSE con outbox transaccional actualiza personal, auditoría e inventario; otros módulos comerciales aún no cuentan con eventos. |
 | Operaciones comerciales | No implementadas | El panel muestra tarjetas «Próximamente». No existen catálogo, cuentas comerciales, turnos, caja, recargas ni despachos. |
 | Licencia | Parcial / no funcional | El migrador crea un UUID `install_id` en `app_meta`; no hay entidad de comercio/licencia, verificación firmada, protocolo remoto ni políticas de bloqueo. |
 | Copia y restauración | Implementadas por CLI | `sqlite3.Connection.backup()` genera snapshots consistentes con WAL; el snapshot cierra WAL/SHM mediante checkpoint y modo DELETE antes de publicarse. El manifiesto incluye versión de Tawara, SQLite, esquema, instalación, tamaño y checksum; valida integridad, claves foráneas y migraciones antes de restaurar. Aún no hay programación automática, cifrado ni recuperación ante pérdida física del disco local. |
@@ -72,7 +72,7 @@ flowchart LR
 3. **La base vive solo en el servidor.** Los navegadores envían comandos y leen datos por HTTP(S); no se comparte el archivo SQLite por SMB, NAS, carpeta sincronizada o acceso de red. WAL requiere acceso local fiable y no es una base multi-host.
 4. **PostgreSQL es una opción de evolución, no una migración inmediata.** Considerarlo si mediciones muestran escrituras en cola incompatibles con el SLA, se requieren varios procesos/hosts coordinados o se necesita operación de base de datos más allá de un equipo local. Antes de cambiar, medir en el equipo más débil y probar restauración, concurrencia, migraciones y semántica transaccional. No asumir que cambiar el driver es suficiente: actualmente los repositorios y el UoW son SQLite específicos.
 5. **Transacciones como frontera de consistencia.** Cada operación comercial futura debe validar reglas y persistir movimiento, idempotency key, auditoría y evento/outbox dentro de la misma transacción. Reintentar una solicitud no debe duplicar un cargo o despacho.
-6. **Actualización en vivo mediante SSE.** El outbox duradero, `Last-Event-ID`, heartbeat y refresco parcial de personal/auditoría están implementados. Los comandos continúan por HTTP. Los mensajes solo exponen tema y secuencia de auditoría; ampliar la publicación al crear módulos comerciales, sin enviar secretos ni datos completos en broadcast.
+6. **Actualización en vivo mediante SSE.** El outbox duradero, `Last-Event-ID`, heartbeat y refresco parcial de personal, auditoría e inventario están implementados. Los comandos continúan por HTTP. Los mensajes solo exponen tema y secuencia de auditoría; ampliar la publicación al crear módulos comerciales, sin enviar secretos ni datos completos en broadcast.
 7. **La licencia permanece en un módulo separado.** El adaptador de licencias consume o produce un estado local firmado; no debe estar en el camino de inicio de sesión ni de cada operación comercial. Ver [LICENSING_ARCHITECTURE.md](./LICENSING_ARCHITECTURE.md).
 
 ## SQLite y PostgreSQL frente a los requisitos
@@ -109,7 +109,7 @@ flowchart LR
 - **Resuelto en Fase 1.4 — falta de backup/restore:** la CLI crea snapshots consistentes con la API nativa de SQLite, valida checksum, integridad, claves foráneas y migraciones, y restaura con copia preventiva y reemplazo atómico. La ubicación predeterminada está junto a la base, por lo que todavía no protege contra pérdida física de todo el equipo; los backups no están cifrados ni programados automáticamente.
 - **Media — señal de salud:** `/health` devuelve el estado degradado en el cuerpo JSON, pero responde con HTTP 200 incluso cuando no puede consultar la base. Los supervisores no deben basarse solo en el código HTTP hasta corregirlo.
 - **Media — ancla de auditoría manual:** la cadena y triggers no protegen contra quien pueda editar/reemplazar la base local. El ancla externa solo sirve si se conserva fuera del equipo y se verifica.
-- **Media: eventos en vivo:** SSE cubre personal y auditoría; no hay módulo de tareas ni sincronización de operaciones comerciales. Falta prueba de carga LAN y extensión por dominio.
+- **Media: eventos en vivo:** SSE cubre personal, auditoría e inventario; otros módulos comerciales aún no cuentan con eventos. Falta prueba de carga LAN y extensión por dominio.
 - **Calidad: tipos:** mypy estricto paso el 2026-11-28 (54 archivos fuente).
 
 ## Seguridad de red objetivo
