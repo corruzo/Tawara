@@ -67,8 +67,7 @@ class InventoryService:
             clauses.append("p.active = 0")
         if search.strip():
             clauses.append(
-                "(p.name LIKE ? OR COALESCE(p.sku, '') LIKE ? "
-                "OR COALESCE(p.barcode, '') LIKE ?)"
+                "(p.name LIKE ? OR COALESCE(p.sku, '') LIKE ? OR COALESCE(p.barcode, '') LIKE ?)"
             )
             term = f"%{search.strip()}%"
             params.extend((term, term, term))
