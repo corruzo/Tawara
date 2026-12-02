@@ -95,7 +95,7 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
     assert 'data-modal-open="edit-product-modal"' in detail.text
     assert f'name="return_to" value="/inventory/catalog/{product["id"]}"' in detail.text
     assert "Historial de movimientos" in detail.text
-    assert "inventory-workspace.css?v=5" in detail.text
+    assert "inventory-workspace.css?v=6" in detail.text
     assert "<time datetime=" in detail.text
     assert "Venta de prueba" in detail.text
     assert "Existencia inicial" in detail.text
@@ -312,7 +312,7 @@ def test_csv_import_requires_preview_and_creates_products_with_opening_movements
     )
     assert preview.status_code == 200
     assert "Revisar importación" in preview.text
-    assert "inventory-workspace.css?v=5" in preview.text
+    assert "inventory-workspace.css?v=6" in preview.text
     assert "Agua 500 ml" in preview.text
     assert "No se ha guardado ningún producto todavía" in preview.text
     assert db_connection.execute("SELECT COUNT(*) FROM inventory_product").fetchone()[0] == 0
