@@ -44,6 +44,7 @@ from tawar.interfaces.web.routes.admin_users import router as admin_users_router
 from tawar.interfaces.web.routes.auth import router as auth_router
 from tawar.interfaces.web.routes.connection import router as connection_router
 from tawar.interfaces.web.routes.health import router as health_router
+from tawar.interfaces.web.routes.inventory import router as inventory_router
 from tawar.interfaces.web.routes.realtime import router as realtime_router
 from tawar.interfaces.web.routes.setup import router as setup_router
 from tawar.interfaces.web.security_headers import apply_security_headers
@@ -208,6 +209,7 @@ def create_app(
     app.include_router(connection_router)
     app.include_router(admin_users_router)
     app.include_router(admin_audit_router)
+    app.include_router(inventory_router)
     app.include_router(account_router)
     app.include_router(realtime_router)
 
