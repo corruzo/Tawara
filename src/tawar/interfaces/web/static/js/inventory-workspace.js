@@ -27,6 +27,40 @@
     });
     if (tabs.length) activate(tabs[0].dataset.inventoryTab);
 
+    const editForm = document.getElementById("edit-product-form");
+    const editFields = {
+        name: document.getElementById("edit-product-name"),
+        sku: document.getElementById("edit-product-sku"),
+        barcode: document.getElementById("edit-product-barcode"),
+        category: document.getElementById("edit-product-category"),
+        unit: document.getElementById("edit-product-unit"),
+        minimum: document.getElementById("edit-product-minimum"),
+        subtitle: document.getElementById("edit-product-subtitle")
+    };
+    const prepareProductEditor = (trigger) => {
+        if (!editForm || !(trigger instanceof HTMLElement)) return;
+        const product = trigger.dataset;
+        editForm.action = "/inventory/catalog/" + encodeURIComponent(product.productId || "") + "/edit";
+        editFields.name.value = product.productName || "";
+        editFields.sku.value = product.productSku || "";
+        editFields.barcode.value = product.productBarcode || "";
+        editFields.category.value = product.productCategory || "";
+        editFields.unit.value = product.productUnit || "";
+        editFields.minimum.value = product.productMinimum || "0";
+        editFields.subtitle.textContent = product.productName || "";
+    };
+    document.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element)) return;
+        const trigger = event.target.closest("[data-product-edit]");
+        if (trigger) prepareProductEditor(trigger);
+    });
+    const requestedEditId = new URLSearchParams(window.location.search).get("edit_product");
+    if (requestedEditId) {
+        const requestedTrigger = Array.from(document.querySelectorAll("[data-product-edit]"))
+            .find((trigger) => trigger.dataset.productId === requestedEditId);
+        if (requestedTrigger) prepareProductEditor(requestedTrigger);
+    }
+
     const menuPanels = new WeakMap();
     document.querySelectorAll("[data-context-menu]").forEach((menu, index) => {
         const panel = menu.querySelector(".context-menu");
