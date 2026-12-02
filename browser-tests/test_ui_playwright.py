@@ -110,6 +110,20 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.get_by_role("button", name="Restablecer acceso").click()
             expect(page.get_by_text("Cajero actualizado", exact=True)).to_be_visible()
             page.screenshot(path=str(artifacts / "personnel-desktop.png"), full_page=True)
+            for width in (360, 390, 768, 1024, 1366, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                dimensions = page.evaluate(
+                    "() => [innerWidth, document.documentElement.scrollWidth]"
+                )
+                assert dimensions[1] <= dimensions[0], {"personnel": width, "dimensions": dimensions}
+                if width == 360:
+                    row = page.locator(".user-table tbody tr").first
+                    expect(row.locator('td[data-label="Persona"]')).to_be_visible()
+                    expect(row.locator('td[data-label="Rol"]')).to_be_visible()
+                    expect(row.locator('td[data-label="Estado de acceso"]')).to_be_visible()
+                    expect(row.locator('td[data-label="Acciones"]')).to_be_visible()
+                    page.screenshot(path=str(artifacts / "personnel-mobile-360.png"), full_page=True)
+            page.set_viewport_size({"width": 1440, "height": 900})
             page.get_by_role("link", name="Auditoría", exact=True).click()
             page.get_by_role("button", name="Verificar integridad").click()
             expect(page.locator("#verify-result")).to_contain_text("Cadena de auditoría ÍNTEGRA")
