@@ -50,7 +50,7 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
 
     catalog = client.get("/inventory/catalog")
     assert "Cerveza Lager 330 ml" in catalog.text
-    assert "24.000" in catalog.text
+    assert "24 botella" in catalog.text
 
     product = db_connection.execute(
         "SELECT id, stock_milli FROM inventory_product WHERE sku = 'CER-330'"
@@ -425,3 +425,23 @@ def test_archiving_product_preserves_stock_history_and_can_be_reversed(
         ).fetchone()["active"]
         == 1
     )
+
+
+def test_catalog_displays_category_product_modal_and_segmented_sections(client, csrf_post, db_connection):
+    _login_owner(client, csrf_post, db_connection)
+    csrf_post("/inventory/catalog/create", data={"name": "Agua", "sku": "AGUA-MODAL", "category": "Bebidas", "unit": "botella", "initial_stock": "9", "minimum_stock": "2"}, follow_redirects=False)
+    response = client.get("/inventory/catalog")
+    assert response.status_code == 200
+    assert "data-inventory-tab=\\"products\\"" in response.text
+    assert "data-inventory-tab=\\"categories\\"" in response.text
+    assert "category-products-" in response.text
+    assert "Agua" in response.text
+    assert "9 botella" in response.text
+
+
+def test_quantity_formatter_removes_unnecessary_decimal_zeros_and_keeps_precision():
+    from tawar.application.services.inventory import format_quantity_milli
+
+    assert format_quantity_milli(9000) == "9"
+    assert format_quantity_milli(1250) == "1,25"
+    assert format_quantity_milli(1000000) == "1.000"
