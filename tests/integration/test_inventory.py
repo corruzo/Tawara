@@ -458,9 +458,7 @@ def test_catalog_displays_category_product_modal_and_segmented_sections(
     assert "9 botella" in response.text
 
 
-def test_catalog_edit_action_opens_modal_and_returns_to_catalog(
-    client, csrf_post, db_connection
-):
+def test_catalog_edit_action_opens_modal_and_returns_to_catalog(client, csrf_post, db_connection):
     _login_owner(client, csrf_post, db_connection)
     csrf_post(
         "/inventory/catalog/create",
