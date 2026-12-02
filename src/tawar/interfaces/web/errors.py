@@ -48,13 +48,19 @@ def register_error_handlers(app: FastAPI, templates: Jinja2Templates) -> None:
                     else ("error_503.html" if status_code == 503 else "error_500.html")
                 )
             )
+            display_message = message
+            if status_code == 403 and "permiso requerido" in message.casefold():
+                display_message = (
+                    "Tu cuenta no tiene acceso a esta función. "
+                    "Si necesitas utilizarla, solicita al propietario que revise tus permisos."
+                )
             response = templates.TemplateResponse(
                 request=request,
                 name=template_name,
                 context={
                     "status_code": status_code,
                     "title": title,
-                    "message": message,
+                    "message": display_message,
                 },
                 status_code=status_code,
             )
