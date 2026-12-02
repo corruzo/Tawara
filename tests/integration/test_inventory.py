@@ -132,3 +132,78 @@ def test_cashier_can_view_catalog_but_cannot_create_products(client, csrf_post, 
     )
     assert denied.status_code in {302, 303, 307, 403}
     assert db_connection.execute("SELECT COUNT(*) FROM inventory_product").fetchone()[0] == 0
+
+
+def test_category_management_preserves_products_and_low_stock_filter(client, csrf_post, db_connection):
+    _login_owner(client, csrf_post, db_connection)
+
+    created = csrf_post(
+        "/inventory/categories/create",
+        data={"name": "  Bebidas  "},
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    category = db_connection.execute(
+        "SELECT id, name FROM inventory_category WHERE name = 'Bebidas'"
+    ).fetchone()
+    assert category["name"] == "Bebidas"
+
+    product_response = csrf_post(
+        "/inventory/catalog/create",
+        data={
+            "name": "Agua mineral",
+            "sku": "AGUA-01",
+            "category": "Bebidas",
+            "unit": "botella",
+            "initial_stock": "2",
+            "minimum_stock": "5",
+        },
+        follow_redirects=False,
+    )
+    assert product_response.status_code == 303
+
+    catalog = client.get("/inventory/catalog")
+    assert "Bebidas" in catalog.text
+    assert "Agua mineral" in catalog.text
+
+    low_stock = client.get("/inventory/catalog?stock=low")
+    assert low_stock.status_code == 200
+    assert "Agua mineral" in low_stock.text
+
+    renamed = csrf_post(
+        f"/inventory/categories/{category['id']}/rename",
+        data={"name": "Aguas"},
+        follow_redirects=False,
+    )
+    assert renamed.status_code == 303
+    linked_product = db_connection.execute(
+        """
+        SELECT c.name AS category_name
+        FROM inventory_product p
+        JOIN inventory_category c ON c.id = p.category_id
+        WHERE p.sku = 'AGUA-01'
+        """
+    ).fetchone()
+    assert linked_product["category_name"] == "Aguas"
+
+    deactivated = csrf_post(
+        f"/inventory/categories/{category['id']}/status",
+        data={"active": "false"},
+        follow_redirects=False,
+    )
+    assert deactivated.status_code == 303
+    stored = db_connection.execute(
+        "SELECT active FROM inventory_category WHERE id = ?", (category["id"],)
+    ).fetchone()
+    assert stored["active"] == 0
+
+    reactivated = csrf_post(
+        f"/inventory/categories/{category['id']}/status",
+        data={"active": "true"},
+        follow_redirects=False,
+    )
+    assert reactivated.status_code == 303
+    stored = db_connection.execute(
+        "SELECT active FROM inventory_category WHERE id = ?", (category["id"],)
+    ).fetchone()
+    assert stored["active"] == 1
