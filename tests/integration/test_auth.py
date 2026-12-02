@@ -145,6 +145,8 @@ def test_dashboard_permission_navigation_and_server_status(
     assert 'class="app-sidebar"' in cashier_page.text
     assert "Gestión de personal" not in cashier_page.text
     assert "Libro de auditoría" not in cashier_page.text
+    assert "Catálogo" in cashier_page.text
+    assert "Sin módulos administrativos" not in cashier_page.text
     assert 'data-modal-open="account-modal"' in cashier_page.text
 
 
