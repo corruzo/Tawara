@@ -4,7 +4,7 @@
 <section class="error-container" aria-labelledby="error-title">
     <span class="eyebrow">PERMISOS DE CUENTA</span>
     <div class="error-code error-code--warning" aria-hidden="true">403</div>
-    <h1 id="error-title">Acceso denegado</h1>
+    <h1 id="error-title">Acceso Denegado</h1>
     <p>{{ message|default("Tu cuenta no tiene permisos para abrir este recurso. Si necesitas acceder, solicita autorización al propietario del comercio.") }}</p>
     <a href="{{ '/' if nav_user else '/login' }}" class="btn btn-primary">{{ "Volver al inicio" if nav_user else "Ir al inicio de sesión" }}</a>
 </section>
