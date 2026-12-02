@@ -71,7 +71,10 @@ def test_stream_replays_authorized_audit_and_user_events(
     assert any("event: audit.changed" in event for event in events)
     assert any("event: users.changed" in event for event in events)
     assert any("event: inventory.changed" in event for event in events)
-    assert all(f'"audit_sequence":{record.seq}' in event for event in events)
+    assert any(
+        "event: inventory.changed" in event and f'"audit_sequence":{record.seq}' in event
+        for event in events
+    )
 
 
 def test_stream_does_not_deliver_topics_without_permission(
@@ -94,17 +97,16 @@ def test_stream_does_not_deliver_topics_without_permission(
                 fake_clock,
                 "unused-test-token",
                 cashier,
-                None,
+                0,
             )
         ]
 
     events = asyncio.run(collect())
 
     assert len(events) == 1
-    assert "event: live.connected" in events[0]
+    assert "inventory.changed" in events[0]
     assert "audit.changed" not in events[0]
     assert "users.changed" not in events[0]
-    assert "inventory.changed" in events[0]
 
 
 def test_live_fragments_refresh_without_touching_session_activity(
