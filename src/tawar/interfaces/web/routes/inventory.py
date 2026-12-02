@@ -8,7 +8,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 
-from tawar.application.services.inventory import UNITS, InventoryService
+from tawar.application.services.inventory import UNITS, InventoryService, format_quantity_milli
 from tawar.domain.auth import Permission, User
 from tawar.domain.errors import DomainError
 from tawar.interfaces.web.deps import get_inventory_service, require_permission
@@ -39,6 +39,11 @@ def catalog_page(
             "category_id": category_id,
             "summary": service.inventory_summary(actor),
             "categories": service.list_categories(actor),
+            "category_products": {
+                int(category["id"]): service.list_products(actor, status_filter="all", category_id=int(category["id"]))
+                for category in service.list_categories(actor)
+            },
+            "format_quantity": format_quantity_milli,
             "units": UNITS,
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
             "error": request.query_params.get("error", ""),
