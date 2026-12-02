@@ -1,0 +1,249 @@
+"""Servicios del catálogo y libro de movimientos de inventario."""
+
+import sqlite3
+import uuid
+from collections.abc import Sequence
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+from tawar.application.ports import AuditLogPort, ClockPort, UnitOfWorkPort
+from tawar.domain.auth import Permission, User
+from tawar.domain.errors import AuthorizationError, ConflictError, NotFoundError, ValidationError
+
+
+UNITS = ("unidad", "botella", "caja", "paquete", "litro", "mililitro", "kilogramo", "gramo")
+
+
+def quantity_to_milli(value: str) -> int:
+    try:
+        quantity = Decimal(value.strip().replace(",", "."))
+    except (InvalidOperation, AttributeError) as exc:
+        raise ValidationError("Indique una cantidad válida.") from exc
+    if not quantity.is_finite() or quantity <= 0 or quantity > Decimal("999999999"):
+        raise ValidationError("La cantidad debe ser mayor que cero.")
+    scaled = (quantity * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    if quantity != scaled / 1000:
+        raise ValidationError("La cantidad admite hasta tres decimales.")
+    return int(scaled)
+
+
+class InventoryService:
+    """Opera catálogo y existencias dentro de transacciones SQLite."""
+
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        uow: UnitOfWorkPort,
+        clock: ClockPort,
+        audit: AuditLogPort,
+    ) -> None:
+        self._conn = connection
+        self._uow = uow
+        self._clock = clock
+        self._audit = audit
+
+    @staticmethod
+    def _require(actor: User, permission: Permission) -> None:
+        if not actor.has_permission(permission):
+            raise AuthorizationError("No cuenta con permisos para esta operación.")
+
+    def list_products(
+        self, actor: User, search: str = "", status_filter: str = "active"
+    ) -> Sequence[sqlite3.Row]:
+        self._require(actor, Permission.VIEW_INVENTORY)
+        clauses: list[str] = []
+        params: list[object] = []
+        if status_filter == "active":
+            clauses.append("p.active = 1")
+        elif status_filter == "inactive":
+            clauses.append("p.active = 0")
+        if search.strip():
+            clauses.append("(p.name LIKE ? OR COALESCE(p.sku, '') LIKE ? OR COALESCE(p.barcode, '') LIKE ?)")
+            term = f"%{search.strip()}%"
+            params.extend((term, term, term))
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        return self._conn.execute(
+            f"""
+            SELECT p.*, c.name AS category_name
+            FROM inventory_product p
+            LEFT JOIN inventory_category c ON c.id = p.category_id
+            {where}
+            ORDER BY p.name COLLATE NOCASE, p.id
+            """,
+            params,
+        ).fetchall()
+
+    def create_product(
+        self,
+        actor: User,
+        *,
+        name: str,
+        sku: str,
+        barcode: str,
+        category: str,
+        unit: str,
+        initial_stock: str,
+        minimum_stock: str,
+    ) -> int:
+        self._require(actor, Permission.MANAGE_INVENTORY)
+        clean_name = " ".join(name.split())
+        clean_sku = sku.strip() or None
+        clean_barcode = barcode.strip() or None
+        clean_category = " ".join(category.split())
+        if not clean_name or len(clean_name) > 160:
+            raise ValidationError("El nombre del producto es obligatorio (máximo 160 caracteres).")
+        if unit not in UNITS:
+            raise ValidationError("Seleccione una unidad de medida válida.")
+        opening = quantity_to_milli(initial_stock) if initial_stock.strip() else 0
+        minimum = quantity_to_milli(minimum_stock) if minimum_stock.strip() else 0
+        if clean_sku and len(clean_sku) > 64:
+            raise ValidationError("El código interno no puede superar 64 caracteres.")
+        if clean_barcode and len(clean_barcode) > 64:
+            raise ValidationError("El código de barras no puede superar 64 caracteres.")
+        now = self._clock.now_utc().isoformat()
+        try:
+            with self._uow.transaction(immediate=True):
+                category_id = None
+                if clean_category:
+                    self._conn.execute(
+                        "INSERT INTO inventory_category(name, created_at_utc) VALUES (?, ?) "
+                        "ON CONFLICT(name) DO UPDATE SET active = 1",
+                        (clean_category, now),
+                    )
+                    row = self._conn.execute(
+                        "SELECT id FROM inventory_category WHERE name = ? COLLATE NOCASE",
+                        (clean_category,),
+                    ).fetchone()
+                    category_id = int(row["id"])
+                cursor = self._conn.execute(
+                    """
+                    INSERT INTO inventory_product
+                    (sku, barcode, name, category_id, unit, stock_milli,
+                     minimum_stock_milli, created_at_utc, updated_at_utc)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (clean_sku, clean_barcode, clean_name, category_id, unit, opening, minimum, now, now),
+                )
+                product_id = int(cursor.lastrowid)
+                if opening:
+                    self._conn.execute(
+                        """
+                        INSERT INTO inventory_movement
+                        (product_id, movement_type, quantity_milli, delta_milli,
+                         stock_before_milli, stock_after_milli, reason,
+                         idempotency_key, actor_user_id, created_at_utc)
+                        VALUES (?, 'opening', ?, ?, 0, ?, 'Existencia inicial',
+                                ?, ?, ?)
+                        """,
+                        (product_id, opening, opening, opening, str(uuid.uuid4()), actor.id, now),
+                    )
+                self._audit.record(
+                    "inventory_product_created",
+                    actor.id,
+                    {"product_id": product_id, "sku": clean_sku, "initial_stock_milli": opening},
+                )
+                return product_id
+        except sqlite3.IntegrityError as exc:
+            if "sku" in str(exc).lower():
+                raise ConflictError("Ya existe un producto con ese código interno.") from exc
+            if "barcode" in str(exc).lower():
+                raise ConflictError("Ya existe un producto con ese código de barras.") from exc
+            raise ConflictError("No se pudo guardar el producto por un dato duplicado o inválido.") from exc
+
+    def set_product_active(self, actor: User, product_id: int, active: bool) -> None:
+        self._require(actor, Permission.MANAGE_INVENTORY)
+        with self._uow.transaction(immediate=True):
+            row = self._conn.execute(
+                "SELECT id FROM inventory_product WHERE id = ?", (product_id,)
+            ).fetchone()
+            if row is None:
+                raise NotFoundError("Producto no encontrado.")
+            self._conn.execute(
+                "UPDATE inventory_product SET active = ?, updated_at_utc = ? WHERE id = ?",
+                (int(active), self._clock.now_utc().isoformat(), product_id),
+            )
+            self._audit.record(
+                "inventory_product_status_changed",
+                actor.id,
+                {"product_id": product_id, "active": active},
+            )
+
+    def record_movement(
+        self,
+        actor: User,
+        product_id: int,
+        movement_type: str,
+        quantity: str,
+        reason: str,
+    ) -> None:
+        self._require(actor, Permission.MANAGE_INVENTORY)
+        if movement_type not in {"in", "out", "adjustment"}:
+            raise ValidationError("Seleccione un tipo de movimiento válido.")
+        quantity_milli = quantity_to_milli(quantity)
+        clean_reason = " ".join(reason.split())
+        if not clean_reason or len(clean_reason) > 240:
+            raise ValidationError("Indique un motivo (máximo 240 caracteres).")
+        now = self._clock.now_utc().isoformat()
+        with self._uow.transaction(immediate=True):
+            product = self._conn.execute(
+                "SELECT stock_milli, active FROM inventory_product WHERE id = ?",
+                (product_id,),
+            ).fetchone()
+            if product is None:
+                raise NotFoundError("Producto no encontrado.")
+            if not product["active"]:
+                raise ValidationError("No se pueden registrar movimientos en un producto inactivo.")
+            before = int(product["stock_milli"])
+            if movement_type == "in":
+                delta = quantity_milli
+            elif movement_type == "out":
+                delta = -quantity_milli
+            else:
+                delta = quantity_milli if quantity_milli > before else -quantity_milli
+                if quantity_milli == before:
+                    raise ValidationError("La nueva existencia debe ser distinta a la actual.")
+                delta = quantity_milli - before
+            after = before + delta
+            if after < 0:
+                raise ValidationError("La salida supera las existencias disponibles.")
+            self._conn.execute(
+                "UPDATE inventory_product SET stock_milli = ?, updated_at_utc = ? WHERE id = ?",
+                (after, now, product_id),
+            )
+            self._conn.execute(
+                """
+                INSERT INTO inventory_movement
+                (product_id, movement_type, quantity_milli, delta_milli,
+                 stock_before_milli, stock_after_milli, reason,
+                 idempotency_key, actor_user_id, created_at_utc)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    product_id, movement_type, quantity_milli, delta,
+                    before, after, clean_reason, str(uuid.uuid4()), actor.id, now,
+                ),
+            )
+            self._audit.record(
+                "inventory_stock_movement",
+                actor.id,
+                {
+                    "product_id": product_id,
+                    "movement_type": movement_type,
+                    "quantity_milli": quantity_milli,
+                    "stock_before_milli": before,
+                    "stock_after_milli": after,
+                    "reason": clean_reason,
+                },
+            )
+
+    def movements(self, actor: User, product_id: int) -> Sequence[sqlite3.Row]:
+        self._require(actor, Permission.VIEW_INVENTORY)
+        return self._conn.execute(
+            """
+            SELECT m.*, u.username, u.display_name
+            FROM inventory_movement m
+            JOIN user u ON u.id = m.actor_user_id
+            WHERE m.product_id = ?
+            ORDER BY m.id DESC LIMIT 50
+            """,
+            (product_id,),
+        ).fetchall()
