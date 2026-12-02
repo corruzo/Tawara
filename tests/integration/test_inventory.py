@@ -480,7 +480,7 @@ def test_catalog_edit_action_opens_modal_and_returns_to_catalog(
 
     catalog = client.get("/inventory/catalog")
     assert catalog.status_code == 200
-    assert f'data-modal-open="edit-product-{product_id}"' in catalog.text
+    assert 'data-modal-open="edit-product-modal"' in catalog.text
     assert 'id="edit-product-modal"' in catalog.text
     assert 'action="/inventory/catalog/0/edit"' in catalog.text
     assert f'data-product-id="{product_id}"' in catalog.text
