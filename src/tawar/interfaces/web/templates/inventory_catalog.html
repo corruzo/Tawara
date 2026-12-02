@@ -38,11 +38,12 @@
             <form method="GET" action="/inventory/catalog" class="catalog-filter">
                 <input type="hidden" name="search" value="{{ search }}">
                 <label class="sr-only" for="catalog-state">Estado</label>
-                <select id="catalog-state" name="state" onchange="this.form.submit()">
+                <select id="catalog-state" name="state">
                     <option value="active" {% if state == "active" %}selected{% endif %}>Activos</option>
                     <option value="inactive" {% if state == "inactive" %}selected{% endif %}>Inactivos</option>
                     <option value="all" {% if state == "all" %}selected{% endif %}>Todos</option>
                 </select>
+                <button class="btn btn-quiet btn-sm" type="submit">Filtrar</button>
             </form>
             <span class="table-count">{{ products|length }} producto{% if products|length != 1 %}s{% endif %}</span>
         </div>
