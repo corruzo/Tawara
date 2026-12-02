@@ -22,7 +22,8 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
         port=port,
         timezone="America/Caracas",
         idle_timeout_staff_seconds=180,
-        idle_timeout_owner_seconds=600, log_dir=tmp_path / "logs",
+        idle_timeout_owner_seconds=600,
+        log_dir=tmp_path / "logs",
         trusted_hosts=("127.0.0.1", "localhost"),
     )
     server = uvicorn.Server(uvicorn.Config(create_app(config), host="127.0.0.1",
