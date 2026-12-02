@@ -148,6 +148,7 @@ def test_live_fragments_refresh_without_touching_session_activity(
     catalog = client.get("/inventory/catalog", headers={"X-Tawar-Live": "true"})
     assert catalog.status_code == 200
     assert 'id="inventory-live-region"' in catalog.text
+    assert "<html" not in catalog.text
 
     session = SqliteSessionRepository(db_connection).get_by_token_hash(login.session.token_hash)
     assert session is not None
