@@ -57,7 +57,7 @@ class InventoryService:
             raise AuthorizationError("No cuenta con permisos para esta operación.")
 
     def list_products(
-        self, actor: User, search: str = "", status_filter: str = "active"
+        self, actor: User, search: str = "", status_filter: str = "active", stock_filter: str = "all"
     ) -> Sequence[sqlite3.Row]:
         self._require(actor, Permission.VIEW_INVENTORY)
         clauses: list[str] = []
@@ -66,6 +66,8 @@ class InventoryService:
             clauses.append("p.active = 1")
         elif status_filter == "inactive":
             clauses.append("p.active = 0")
+        if stock_filter == "low":
+            clauses.append("p.stock_milli <= p.minimum_stock_milli")
         if search.strip():
             clauses.append(
                 "(p.name LIKE ? OR COALESCE(p.sku, '') LIKE ? OR COALESCE(p.barcode, '') LIKE ?)"
