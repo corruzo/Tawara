@@ -9,7 +9,6 @@ from tawar.application.ports import AuditLogPort, ClockPort, UnitOfWorkPort
 from tawar.domain.auth import Permission, User
 from tawar.domain.errors import AuthorizationError, ConflictError, NotFoundError, ValidationError
 
-
 UNITS = ("unidad", "botella", "caja", "paquete", "litro", "mililitro", "kilogramo", "gramo")
 
 
