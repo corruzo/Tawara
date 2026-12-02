@@ -153,13 +153,13 @@
                                     <button type="button" class="btn btn-quiet btn-sm row-more-trigger" data-context-trigger aria-expanded="false" aria-haspopup="menu">Más <span aria-hidden="true">⌄</span></button>
                                     <div class="context-menu" role="menu" hidden>
                                         {% if product["active"] %}
-                                        <button type="button" class="context-menu__item" role="menuitem" data-modal-open="movement-{{ product['id'] }}">Registrar movimiento</button>
+                                        <button type="button" class="context-menu__item" role="menuitem" data-modal-open="movement-{{ product['id'] }}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>Registrar movimiento</button>
                                         {% endif %}
                                         <form method="POST" action="/inventory/catalog/{{ product['id'] }}/status"
                                               data-confirm="{{ '¿Archivar este producto? Se conservarán sus existencias e historial.' if product['active'] else '¿Reactivar este producto?' }}">
                                             <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
                                             <input type="hidden" name="active" value="{{ 'false' if product['active'] else 'true' }}">
-                                            <button type="submit" class="context-menu__item context-menu__item--danger" role="menuitem">{{ "Archivar" if product["active"] else "Restaurar" }}</button>
+                                            <button type="submit" class="context-menu__item context-menu__item--danger" role="menuitem">{{ "Archivar producto" if product["active"] else "Restaurar producto" }}</button>
                                         </form>
                                     </div>
                                 </div>
@@ -189,7 +189,7 @@
 {% if can_manage %}
 <section class="table-panel inventory-category-panel inventory-tab-panel" id="inventory-panel-categories" role="tabpanel" aria-labelledby="inventory-tab-categories" data-inventory-panel="categories" hidden>
     <div class="category-panel-heading">
-        <div><span class="eyebrow">ORGANIZACIÓN</span><h2 id="category-panel-title">Categorías</h2><p class="page-description">Mantén el catálogo ordenado por tipo de producto.</p></div>
+        <div><span class="eyebrow">ORGANIZACIÓN DEL CATÁLOGO</span><h2 id="category-panel-title">Tus categorías</h2><p class="page-description">Explora productos por familia y mantén cada grupo organizado.</p></div>
         <span class="table-count">{{ categories|length }} categoría{% if categories|length != 1 %}s{% endif %}</span>
     </div>
     <form method="POST" action="/inventory/categories/create" class="category-create-form">
@@ -208,7 +208,8 @@
                 <form method="POST" action="/inventory/categories/{{ category['id'] }}/rename" class="form-stack"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><div class="form-field"><label for="category-name-{{ category['id'] }}">Nombre</label><input id="category-name-{{ category['id'] }}" name="name" value="{{ category['name'] }}" required maxlength="100"></div><button type="submit" class="btn btn-quiet btn-sm">Guardar cambios</button></form>
                 <form method="POST" action="/inventory/categories/{{ category['id'] }}/status" data-confirm="{{ '¿Archivar esta categoría? Los productos conservarán su asociación.' if category['active'] else '¿Reactivar esta categoría?' }}"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="active" value="{{ 'false' if category['active'] else 'true' }}"><button type="submit" class="context-menu__item context-menu__item--danger">{{ "Archivar categoría" if category["active"] else "Restaurar categoría" }}</button></form>
             </div></details>
-        </article>        {% else %}
+        </article>
+        {% else %}
         <div class="ui-empty"><h3>Aún no hay categorías</h3><p>Crea categorías para mantener el catálogo ordenado.</p></div>
         {% endfor %}
     </div>
@@ -261,7 +262,7 @@
             <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
         </header>
         <div class="modal-body">
-            <p>Existencia actual: <strong>{{ "%.3f"|format(product["stock_milli"] / 1000) }} {{ product["unit"] }}</strong></p>
+            <p>Existencia actual: <strong>{{ format_quantity(product["stock_milli"]) }} {{ product["unit"] }}</strong></p>
             <div class="form-field"><label for="movement-type-{{ product['id'] }}">Tipo de movimiento</label>
                 <select id="movement-type-{{ product['id'] }}" name="movement_type" required>
                     <option value="in">Entrada</option><option value="out">Salida</option><option value="adjustment">Ajustar existencia al valor indicado</option>
