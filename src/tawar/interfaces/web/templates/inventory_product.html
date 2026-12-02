@@ -1,6 +1,41 @@
 {% extends "base.html" %}
 
-{% block title %}{{ product["name"] }} · Catálogo · TAWAR{% endblock %}
+{% block title %}{{ product["name"] }} · Catálogo · TAWAR{% if can_manage %}
+<dialog class="app-modal" id="edit-product-modal" aria-labelledby="edit-product-title">
+    <form method="POST" action="/inventory/catalog/{{ product['id'] }}/edit" class="modal-card">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <header class="modal-header">
+            <div><span class="eyebrow">CATÁLOGO</span><h2 id="edit-product-title">Editar producto</h2></div>
+            <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
+        </header>
+        <div class="modal-body">
+            <div class="form-field"><label for="edit-product-name">Nombre del producto</label><input id="edit-product-name" name="name" value="{{ product['name'] }}" required maxlength="160"></div>
+            <div class="account-profile-fields">
+                <div class="form-field"><label for="edit-product-sku">Código interno</label><input id="edit-product-sku" name="sku" value="{{ product['sku'] or '' }}" maxlength="64"></div>
+                <div class="form-field"><label for="edit-product-barcode">Código de barras</label><input id="edit-product-barcode" name="barcode" value="{{ product['barcode'] or '' }}" maxlength="64"></div>
+            </div>
+            <div class="account-profile-fields">
+                <div class="form-field"><label for="edit-product-category">Categoría</label>
+                    <select id="edit-product-category" name="category">
+                        <option value="">Sin categoría</option>
+                        {% for category in categories if category['active'] or category['id'] == product['category_id'] %}
+                        <option value="{{ category['name'] }}" {% if category['id'] == product['category_id'] %}selected{% endif %}>{{ category['name'] }}{% if not category['active'] %} (inactiva){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-field"><label for="edit-product-unit">Unidad de medida</label><select id="edit-product-unit" name="unit" required>{% for unit in units %}<option value="{{ unit }}" {% if unit == product['unit'] %}selected{% endif %}>{{ unit|capitalize }}</option>{% endfor %}</select></div>
+            </div>
+            <div class="form-field"><label for="edit-product-minimum">Existencia mínima</label><input id="edit-product-minimum" name="minimum_stock" value="{{ '%.3f'|format(product['minimum_stock_milli'] / 1000) }}" inputmode="decimal" required></div>
+            <small class="field-help">La existencia actual y su historial no se modifican desde esta pantalla. Usa un movimiento para corregir el stock.</small>
+        </div>
+        <footer class="modal-footer">
+            <button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+        </footer>
+    </form>
+</dialog>
+{% endif %}
+{% endblock %}
 
 {% block content %}
 <section class="page-content" aria-labelledby="page-title">
@@ -16,8 +51,12 @@
             <h1 id="page-title">{{ product["name"] }}</h1>
             <p class="page-description">{{ product["sku"] or "Sin código interno" }} · {{ product["category_name"] or "Sin categoría" }}</p>
         </div>
+        {% if can_manage %}<button type="button" class="btn btn-primary" data-modal-open="edit-product-modal">Editar producto</button>{% endif %}
         <a class="btn btn-quiet" href="/inventory/catalog">Volver al catálogo</a>
     </header>
+
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    {% if toast == "product-updated" %}<div class="alert alert-success" role="status">Producto actualizado correctamente.</div>{% endif %}
 
     <div class="dashboard-grid inventory-detail-grid">
         <section class="table-panel inventory-stock-summary">
