@@ -111,8 +111,8 @@ def test_dashboard_permission_navigation_and_server_status(
     client.cookies.set("tawar_session", owner_login.cookies["tawar_session"])
     owner_page = client.get("/")
     assert owner_page.status_code == 200
-    assert "Gestión de personal" in owner_page.text
-    assert "Libro de auditoría" in owner_page.text
+    assert "Personal y accesos" in owner_page.text
+    assert "Auditoría y actividad" in owner_page.text
     assert 'class="app-sidebar"' in owner_page.text
     assert 'href="/admin/users" class="sidebar-link' in owner_page.text
     assert 'href="/admin/audit" class="sidebar-link' in owner_page.text
@@ -143,8 +143,8 @@ def test_dashboard_permission_navigation_and_server_status(
     cashier_page = client.get("/")
     assert cashier_page.status_code == 200
     assert 'class="app-sidebar"' in cashier_page.text
-    assert "Gestión de personal" not in cashier_page.text
-    assert "Libro de auditoría" not in cashier_page.text
+    assert "Personal y accesos" not in cashier_page.text
+    assert "Auditoría y actividad" not in cashier_page.text
     assert "Catálogo" in cashier_page.text
     assert "Sin módulos administrativos" not in cashier_page.text
     assert 'data-modal-open="account-modal"' in cashier_page.text
@@ -356,6 +356,10 @@ def test_user_creation_uses_modal_and_table_actions(
     assert "Editar" in page.text
     assert "Desactivar" in page.text
     assert "Restablecer acceso" in page.text
+    assert page.text.count('id="edit-user-modal"') == 1
+    assert page.text.count('id="reset-user-modal"') == 1
+    assert "data-user-edit" in page.text
+    assert "data-user-reset" in page.text
 
     response = csrf_post(
         "/admin/users/create",
