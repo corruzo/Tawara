@@ -253,6 +253,83 @@ class InventoryService:
                 {"category_id": category_id, "active": active},
             )
 
+    def update_product(
+        self,
+        actor: User,
+        product_id: int,
+        *,
+        name: str,
+        sku: str,
+        barcode: str,
+        category: str,
+        unit: str,
+        minimum_stock: str,
+    ) -> None:
+        self._require(actor, Permission.MANAGE_INVENTORY)
+        clean_name = " ".join(name.split())
+        clean_sku = sku.strip() or None
+        clean_barcode = barcode.strip() or None
+        clean_category = " ".join(category.split())
+        if not clean_name or len(clean_name) > 160:
+            raise ValidationError("El nombre del producto es obligatorio (máximo 160 caracteres).")
+        if unit not in UNITS:
+            raise ValidationError("Seleccione una unidad de medida válida.")
+        minimum = quantity_to_milli(minimum_stock, allow_zero=True) if minimum_stock.strip() else 0
+        if clean_sku and len(clean_sku) > 64:
+            raise ValidationError("El código interno no puede superar 64 caracteres.")
+        if clean_barcode and len(clean_barcode) > 64:
+            raise ValidationError("El código de barras no puede superar 64 caracteres.")
+        now = self._clock.now_utc().isoformat()
+        try:
+            with self._uow.transaction(immediate=True):
+                product = self._conn.execute(
+                    "SELECT id FROM inventory_product WHERE id = ?", (product_id,)
+                ).fetchone()
+                if product is None:
+                    raise NotFoundError("Producto no encontrado.")
+                category_id = None
+                if clean_category:
+                    self._conn.execute(
+                        "INSERT INTO inventory_category(name, created_at_utc) VALUES (?, ?) "
+                        "ON CONFLICT(name) DO UPDATE SET active = 1",
+                        (clean_category, now),
+                    )
+                    category = self._conn.execute(
+                        "SELECT id FROM inventory_category WHERE name = ? COLLATE NOCASE",
+                        (clean_category,),
+                    ).fetchone()
+                    if category is not None:
+                        category_id = int(category["id"])
+                self._conn.execute(
+                    """
+                    UPDATE inventory_product
+                    SET name = ?, sku = ?, barcode = ?, category_id = ?, unit = ?,
+                        minimum_stock_milli = ?, updated_at_utc = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        clean_name,
+                        clean_sku,
+                        clean_barcode,
+                        category_id,
+                        unit,
+                        minimum,
+                        now,
+                        product_id,
+                    ),
+                )
+                self._audit.record(
+                    "inventory_product_updated",
+                    actor.id,
+                    {"product_id": product_id, "sku": clean_sku},
+                )
+        except sqlite3.IntegrityError as exc:
+            if "sku" in str(exc).lower():
+                raise ConflictError("Ya existe un producto con ese código interno.") from exc
+            if "barcode" in str(exc).lower():
+                raise ConflictError("Ya existe un producto con ese código de barras.") from exc
+            raise ConflictError("No se pudo actualizar el producto por un dato duplicado o inválido.") from exc
+
     def set_product_active(self, actor: User, product_id: int, active: bool) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
         with self._uow.transaction(immediate=True):
