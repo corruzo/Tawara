@@ -37,6 +37,26 @@
         });
         if (tabs.length) activate(tabs[0].dataset.inventoryTab);
 
+        const movementForm = document.querySelector("[data-movement-form]");
+        const movementTitle = document.getElementById("movement-title");
+        const movementStock = document.querySelector("[data-movement-current-stock]");
+        const movementType = document.getElementById("movement-type");
+        const movementQuantity = document.getElementById("movement-quantity");
+        const movementReason = document.getElementById("movement-reason");
+        document.addEventListener("click", (event) => {
+            if (!(event.target instanceof Element)) return;
+            const trigger = event.target.closest("[data-stock-movement]");
+            if (!trigger || !movementForm) return;
+            const product = trigger.dataset;
+            const productId = product.productId || "";
+            movementForm.action = "/inventory/catalog/" + encodeURIComponent(productId) + "/movement";
+            if (movementTitle) movementTitle.textContent = "Movimiento · " + (product.productName || "Producto");
+            if (movementStock) movementStock.textContent = (product.productStock || "0") + " " + (product.productUnit || "");
+            if (movementType) movementType.value = "in";
+            if (movementQuantity) movementQuantity.value = "";
+            if (movementReason) movementReason.value = "";
+        }, {capture: true, signal});
+
         const editForm = document.getElementById("edit-product-form");
         const editFields = {
             name: document.getElementById("edit-product-name"),
