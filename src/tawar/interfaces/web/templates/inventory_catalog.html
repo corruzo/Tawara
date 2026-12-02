@@ -33,6 +33,7 @@
                 <input id="catalog-search" type="search" name="search" value="{{ search }}"
                        placeholder="Buscar por nombre, código o barras" autocomplete="off">
                 <input type="hidden" name="state" value="{{ state }}">
+                <input type="hidden" name="stock" value="{{ stock }}">
                 <button class="btn btn-quiet" type="submit">Buscar</button>
             </form>
             <form method="GET" action="/inventory/catalog" class="catalog-filter">
@@ -45,7 +46,7 @@
                 </select>
                 <button class="btn btn-quiet btn-sm" type="submit">Filtrar</button>
             </form>
-            <span class="table-count">{{ products|length }} producto{% if products|length != 1 %}s{% endif %}</span>
+            <form method="GET" action="/inventory/catalog" class="catalog-filter"><input type="hidden" name="search" value="{{ search }}"><input type="hidden" name="state" value="{{ state }}"><label class="sr-only" for="catalog-stock">Existencias</label><select id="catalog-stock" name="stock"><option value="all" {% if stock == "all" %}selected{% endif %}>Todas las existencias</option><option value="low" {% if stock == "low" %}selected{% endif %}>Por reponer</option></select><button class="btn btn-quiet btn-sm" type="submit">Aplicar</button></form><span class="table-count">{{ products|length }} producto{% if products|length != 1 %}s{% endif %}</span>
         </div>
         <div class="table-wrap">
             <table class="data-table">
@@ -122,6 +123,45 @@
         </div>
     </section>
 </section>
+
+{% if can_manage %}
+<section class="table-panel inventory-category-panel" aria-labelledby="category-panel-title">
+    <div class="table-toolbar">
+        <div><h2 id="category-panel-title">Categorías</h2><p class="page-description">Organiza los productos y conserva sus asociaciones aunque desactives una categoría.</p></div>
+        <span class="table-count">{{ categories|length }} categoría{% if categories|length != 1 %}s{% endif %}</span>
+    </div>
+    <form method="POST" action="/inventory/categories/create" class="category-create-form">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <label class="sr-only" for="new-category-name">Nombre de la nueva categoría</label>
+        <input id="new-category-name" name="name" required maxlength="100" placeholder="Ej. Bebidas, Snacks, Limpieza">
+        <button type="submit" class="btn btn-primary">Crear categoría</button>
+    </form>
+    <div class="category-list">
+        {% for category in categories %}
+        <div class="category-row">
+            <form method="POST" action="/inventory/categories/{{ category['id'] }}/rename" class="category-rename-form">
+                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                <label class="sr-only" for="category-name-{{ category['id'] }}">Nombre de {{ category["name"] }}</label>
+                <input id="category-name-{{ category['id'] }}" name="name" value="{{ category['name'] }}" required maxlength="100">
+                <span class="category-product-count">{{ category["product_count"] }} productos</span>
+                <button type="submit" class="btn btn-quiet btn-sm">Guardar nombre</button>
+            </form>
+            <div class="category-row-actions">
+                {% if category["active"] %}<span class="state-pill state-pill--active">Activa</span>
+                {% else %}<span class="state-pill state-pill--inactive">Inactiva</span>{% endif %}
+                <form method="POST" action="/inventory/categories/{{ category['id'] }}/status" data-confirm="{{ '¿Desactivar esta categoría? Los productos conservarán su categoría.' if category['active'] else '¿Reactivar esta categoría?' }}">
+                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                    <input type="hidden" name="active" value="{{ 'false' if category['active'] else 'true' }}">
+                    <button type="submit" class="btn btn-quiet btn-sm">{{ "Desactivar" if category["active"] else "Reactivar" }}</button>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <div class="ui-empty"><h3>Aún no hay categorías</h3><p>Crea categorías para mantener el catálogo ordenado.</p></div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 
 {% if can_manage %}
 <dialog class="app-modal" id="new-product-modal" aria-labelledby="new-product-title">
