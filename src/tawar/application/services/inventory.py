@@ -1,8 +1,8 @@
 """Servicios del catálogo y libro de movimientos de inventario."""
 
+from collections.abc import Sequence
 import sqlite3
 import uuid
-from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from tawar.application.ports import AuditLogPort, ClockPort, UnitOfWorkPort
@@ -24,7 +24,12 @@ def quantity_to_milli(value: str, *, allow_zero: bool = False) -> int:
         or (quantity == 0 and not allow_zero)
         or quantity > Decimal("999999999")
     ):
-        raise ValidationError("La cantidad debe ser mayor que cero." if not allow_zero else "La cantidad no puede ser negativa.")
+        message = (
+            "La cantidad no puede ser negativa."
+            if allow_zero
+            else "La cantidad debe ser mayor que cero."
+        )
+        raise ValidationError(message)
     scaled = (quantity * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     if quantity != scaled / 1000:
         raise ValidationError("La cantidad admite hasta tres decimales.")
@@ -62,7 +67,10 @@ class InventoryService:
         elif status_filter == "inactive":
             clauses.append("p.active = 0")
         if search.strip():
-            clauses.append("(p.name LIKE ? OR COALESCE(p.sku, '') LIKE ? OR COALESCE(p.barcode, '') LIKE ?)")
+            clauses.append(
+                "(p.name LIKE ? OR COALESCE(p.sku, '') LIKE ? "
+                "OR COALESCE(p.barcode, '') LIKE ?)"
+            )
             term = f"%{search.strip()}%"
             params.extend((term, term, term))
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
@@ -126,7 +134,17 @@ class InventoryService:
                      minimum_stock_milli, created_at_utc, updated_at_utc)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (clean_sku, clean_barcode, clean_name, category_id, unit, opening, minimum, now, now),
+                    (
+                        clean_sku,
+                        clean_barcode,
+                        clean_name,
+                        category_id,
+                        unit,
+                        opening,
+                        minimum,
+                        now,
+                        now,
+                    ),
                 )
                 product_id = int(cursor.lastrowid)
                 if opening:
@@ -152,7 +170,9 @@ class InventoryService:
                 raise ConflictError("Ya existe un producto con ese código interno.") from exc
             if "barcode" in str(exc).lower():
                 raise ConflictError("Ya existe un producto con ese código de barras.") from exc
-            raise ConflictError("No se pudo guardar el producto por un dato duplicado o inválido.") from exc
+            raise ConflictError(
+                "No se pudo guardar el producto por un dato duplicado o inválido."
+            ) from exc
 
     def set_product_active(self, actor: User, product_id: int, active: bool) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
