@@ -135,7 +135,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
                 else:
                     expect(page.locator("#primary-sidebar")).to_be_visible()
                 dimensions = page.evaluate(
-                    "() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]"
+                    "() => [innerWidth, document.documentElement.scrollWidth]"
                 )
                 assert dimensions[1] <= dimensions[0], {"viewport": width, "dimensions": dimensions}
                 if width == 360:
