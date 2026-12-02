@@ -31,7 +31,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
         time.sleep(0.1)
     assert server.started, "Tawara server failed to start"
     base = f"http://127.0.0.1:{port}"
-    artifacts = tmp_path / "ui-artifacts"
+    artifacts = Path("ui-artifacts")
     artifacts.mkdir()
     try:
         with sync_playwright() as playwright:
