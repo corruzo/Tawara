@@ -88,7 +88,15 @@
             showToast("La respuesta del servidor no contiene la sección esperada.", "danger");
             return;
         }
+        const activeInventoryTab = id === "inventory-live-region"
+            ? liveRegion.querySelector("[data-inventory-tab].is-active")?.dataset.inventoryTab
+            : null;
+        document.dispatchEvent(new CustomEvent("tawar:region-before-refresh", {detail: {id}}));
         liveRegion.replaceWith(document.importNode(replacement, true));
+        if (activeInventoryTab) {
+            document.querySelector('[data-inventory-tab="' + activeInventoryTab + '"]')?.click();
+        }
+        document.dispatchEvent(new CustomEvent("tawar:region-refreshed", {detail: {id}}));
     };
 
     const refreshCurrentPage = (topics) => {
@@ -143,7 +151,7 @@
         refreshCurrentPage(new Set(["audit", "users", "inventory"]));
     });
     source.addEventListener("live.reset", () => {
-        refreshCurrentPage(new Set(["audit", "users"]));
+        refreshCurrentPage(new Set(["audit", "users", "inventory"]));
     });
     source.addEventListener("audit.changed", () => queueChange("audit"));
     source.addEventListener("users.changed", () => queueChange("users"));
