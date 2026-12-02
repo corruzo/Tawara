@@ -6,7 +6,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Form, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from tawar.application.services.inventory import InventoryService, UNITS
+from tawar.application.services.inventory import UNITS, InventoryService
 from tawar.domain.auth import Permission, User
 from tawar.domain.errors import DomainError
 from tawar.interfaces.web.deps import get_inventory_service, require_permission
