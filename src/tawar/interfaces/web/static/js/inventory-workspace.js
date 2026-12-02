@@ -47,10 +47,24 @@
             closeMenus(menu);
             panel.hidden = !opening;
             trigger.setAttribute("aria-expanded", String(opening));
+            if (opening) {
+                const rect = trigger.getBoundingClientRect();
+                const width = 218;
+                const height = panel.getBoundingClientRect().height || 110;
+                const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width));
+                const top = rect.bottom + height + 8 > window.innerHeight
+                    ? Math.max(8, rect.top - height - 8)
+                    : rect.bottom + 8;
+                panel.style.left = left + "px";
+                panel.style.top = top + "px";
+            }
             return;
         }
+        if (event.target.closest("[data-modal-open]")) { closeMenus(); return; }
         if (!event.target.closest("[data-context-menu]")) closeMenus();
     });
+    window.addEventListener("resize", () => closeMenus());
+    document.addEventListener("scroll", () => closeMenus(), true);
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") closeMenus();
     });
