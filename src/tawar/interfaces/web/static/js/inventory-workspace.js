@@ -27,10 +27,18 @@
     });
     if (tabs.length) activate(tabs[0].dataset.inventoryTab);
 
+    const menuPanels = new WeakMap();
+    document.querySelectorAll("[data-context-menu]").forEach((menu, index) => {
+        const panel = menu.querySelector(".context-menu");
+        if (!panel) return;
+        panel.id = panel.id || "inventory-context-menu-" + (index + 1);
+        menuPanels.set(menu, panel);
+    });
+
     const closeMenus = (except = null) => {
         document.querySelectorAll("[data-context-menu]").forEach((menu) => {
             if (menu === except) return;
-            const panel = menu.querySelector(".context-menu");
+            const panel = menuPanels.get(menu);
             const trigger = menu.querySelector("[data-context-trigger]");
             if (panel) panel.hidden = true;
             if (trigger) trigger.setAttribute("aria-expanded", "false");
@@ -41,13 +49,14 @@
         const trigger = event.target.closest("[data-context-trigger]");
         if (trigger) {
             const menu = trigger.closest("[data-context-menu]");
-            const panel = menu && menu.querySelector(".context-menu");
+            const panel = menu && menuPanels.get(menu);
             if (!panel) return;
             const opening = panel.hidden;
             closeMenus(menu);
             panel.hidden = !opening;
             trigger.setAttribute("aria-expanded", String(opening));
             if (opening) {
+                if (panel.parentElement !== document.body) document.body.append(panel);
                 const rect = trigger.getBoundingClientRect();
                 const width = 218;
                 const height = panel.getBoundingClientRect().height || 110;
