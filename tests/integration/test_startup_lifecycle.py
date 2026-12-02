@@ -38,4 +38,4 @@ def test_fresh_install_starts_serves_health_and_restarts(
         restarted = restarted_client.get("/health")
         assert restarted.status_code == 200
         assert restarted.json()["status"] == "ok"
-        assert restarted.json()["schema_version"] == 7
+        assert restarted.json()["schema_version"] == 8
