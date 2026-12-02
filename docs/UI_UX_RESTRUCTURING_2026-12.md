@@ -68,17 +68,64 @@ Estos cambios mantienen las rutas POST, los identificadores de producto/usuario,
 - Acciones destructivas con confirmación y errores de formulario persistentes.
 - Catálogo y auditoría con tablas dentro de contenedores de scroll, nunca con desbordamiento de toda la página.
 
-## Validación pendiente
+## Cobertura de auditoría y validación real
 
-Los cambios fueron escritos en GitHub sobre `main`, pero esta intervención no dispone de un entorno local de ejecución del proyecto ni de un navegador Playwright conectado al servidor TAWAR. Por tanto, no se declara que las pruebas automatizadas o la inspección visual en 360, 768, 1024, 1366 y 1920 px hayan sido ejecutadas.
+### Interfaces existentes revisadas
 
-La validación de aceptación pendiente incluye:
+- **Shell autenticado:** sidebar, navegación activa, estado local, perfil, menú de cuenta, cierre de sesión y acceso a conexión móvil.
+- **Inicio:** jerarquía del espacio de trabajo, accesos condicionados por permisos y presentación del estado del servidor local.
+- **Catálogo e inventario:** segmentos de productos/categorías, filtros, búsqueda, creación y edición de productos, estados, movimientos, importación CSV, exportación, detalle e historial.
+- **Categorías:** creación, renombrado, archivo/reactivación y consulta de productos.
+- **Personal y usuarios:** listado, búsqueda, roles, estado, edición, bloqueo/desbloqueo, restablecimiento de credenciales y permisos.
+- **Auditoría:** filtros por evento/usuario, historial, detalle de eventos y verificación de integridad.
+- **Autenticación:** configuración inicial, inicio de sesión, cierre de sesión, bloqueo por inactividad y desbloqueo.
+- **Cuenta:** actualización de perfil y cambio de contraseña/PIN.
+- **Conexión:** diálogo de conexión desde teléfono y estados de disponibilidad.
+- **Errores:** plantillas 403, 404, 500 y 503; rutas 403/404/503 también cuentan con cobertura automatizada específica en sus respectivos tests.
 
-- Ejecutar `ruff check .`, `ruff format --check .`, `mypy` y `pytest` según el flujo del repositorio.
-- Ejecutar la aplicación y revisar autenticación, bloqueo, cuenta, conexión QR, dashboard, catálogo, categorías, detalle, importación, personal y auditoría.
-- Probar HTMX/SSE con una edición activa y diálogos abiertos para verificar que no se pierdan cambios.
-- Inspeccionar 360×640, 768×1024, 1024×768, 1366×768 y 1920×1080.
-- Comprobar navegación por teclado, Escape, foco visible, reduced motion y scroll horizontal confinado a tablas.
-- Revisar visualmente densidad, alineación y consistencia de cada módulo y corregir cualquier regresión detectada.
+### Reestructuraciones y defectos corregidos
 
-Este documento registra una intervención inicial y no marca la reestructuración integral como finalizada hasta completar esa validación.
+- Las listas de productos por categoría dejaron de precargarse en diálogos individuales. Se usa un único diálogo y un endpoint de consulta bajo demanda, con respuesta sin caché, validación de categoría y renderizado seguro mediante textContent.
+- Los diálogos de movimientos de inventario y de edición/restablecimiento de usuarios son compartidos; ya no se multiplica el HTML oculto por cada fila.
+- Las pantallas de detalle de producto y previsualización CSV ahora cargan explícitamente la hoja de estilos del espacio de inventario. La inspección visual había revelado que el detalle estaba apareciendo sin su diseño específico.
+- El detalle del producto utiliza una jerarquía de dos columnas con resumen de existencia compacto, datos en una zona más amplia e historial tabular. En pantallas estrechas pasa a una columna.
+- Las fechas de movimientos se presentan en formato legible y mantienen su valor UTC en el atributo datetime.
+- Los formularios de alta, restablecimiento y cambio de clave muestran y validan en el navegador la política que corresponde al rol: PIN de cajero, PIN de supervisor o contraseña de propietario. El servidor sigue siendo la autoridad de validación.
+- Las pantallas 403/404 ofrecen una salida coherente según exista una sesión; 503 permite reintentar la ruta actual.
+- Los detalles desplegables de auditoría ya no muestran el marcador de flecha nativo.
+- Las notificaciones se reubicaron para no tapar las acciones principales del encabezado. Se ajustó también el espacio del perfil lateral para mejorar la lectura del nombre.
+- Se corrigió un bloque Jinja de permisos que impedía renderizar el Catálogo después de extraer el diálogo compartido.
+
+### Flujos recorridos en Chromium con Playwright
+
+La ejecución de navegador levanta una instancia aislada de Tawara con SQLite local y Chromium. Se recorrieron estos flujos:
+
+1. Configuración inicial del comercio y creación de propietario.
+2. Entrada al dashboard y navegación al catálogo.
+3. Creación de categoría y producto, apertura del navegador de productos de la categoría y consulta del detalle.
+4. Creación, edición y restablecimiento de credenciales de un usuario cajero.
+5. Verificación de integridad del libro de auditoría.
+6. Apertura de cuenta personal y comprobación de la política de contraseña.
+7. Pantalla de sesión bloqueada, cierre de sesión, inicio de sesión y apertura del diálogo de conexión móvil.
+8. Comprobación de que un cajero no puede abrir la administración de usuarios.
+9. Revisión responsive del catálogo a 360, 390, 768, 1024, 1366 y 1920 px, comprobando que no aparezca desbordamiento horizontal a nivel de documento y que la barra lateral se oculte/visualice en el breakpoint correspondiente.
+
+Las capturas del recorrido se publican como artefacto del workflow Browser UI. Se inspeccionaron visualmente capturas de Inicio, Catálogo, diálogo de categoría, detalle de producto, Personal, Auditoría, Cuenta, Login, Bloqueo y Catálogo móvil/tablet. Esa inspección permitió detectar y corregir el detalle de producto sin hoja de estilos y las notificaciones que tapaban acciones.
+
+### Cobertura de pruebas automatizadas
+
+- tests/integration/test_inventory.py: catálogo, permisos de cajero, movimientos, categorías, filtros, edición, importación CSV con previsualización, duplicados/atomicidad, exportación y formato de cantidades.
+- tests/integration/test_auth.py: login, PIN, recuperación, navegación por permisos, bloqueo por intentos, expiración de sesión, permisos, último propietario, perfil y formularios de usuarios.
+- tests/integration/test_web.py: health check, fallo de dependencia de base de datos, página 404 y respuesta JSON de error.
+- Workflow Browser UI: recorrido real en Chromium y captura de pantallas.
+- Workflow CI: tests, Ruff lint, Ruff format y Mypy en Linux y Windows.
+
+### Funcionalidades que no existen todavía en este repositorio
+
+La inspección del árbol completo de main no encontró rutas, vistas ni servicios de dominio para **Ventas, Compras, Proveedores o Clientes**. Tampoco existe una pantalla independiente de **Configuración comercial**: la configuración actual se limita al primer inicio, la cuenta personal y la conexión. La administración de usuarios está integrada en **Personal**.
+
+No se añadieron módulos vacíos ni se simuló que esas áreas estuvieran reestructuradas. Incorporarlas requiere implementar primero sus flujos y reglas de negocio, no solo crear pantallas.
+
+### Criterio de finalización
+
+Esta intervención cubre y valida las interfaces que existen hoy en el repositorio. No equivale a declarar terminados módulos comerciales que aún no están implementados. La aceptación final del estado actual queda condicionada a que el workflow más reciente de CI y el de Browser UI terminen correctamente después de los últimos cambios en main, y a que el usuario valide el comportamiento en su instalación local y en su red de dispositivos.
