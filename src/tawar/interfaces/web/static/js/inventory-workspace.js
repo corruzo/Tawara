@@ -6,16 +6,16 @@
         controller = new AbortController();
         const {signal} = controller;
         const tabs = Array.from(document.querySelectorAll("[data-inventory-tab]"));
-    const panels = Array.from(document.querySelectorAll("[data-inventory-panel]"));
-    const activate = (name, focus = false) => {
-        tabs.forEach((tab) => {
-            const active = tab.dataset.inventoryTab === name;
-            tab.classList.toggle("is-active", active);
-            tab.setAttribute("aria-selected", String(active));
-            tab.tabIndex = active ? 0 : -1;
-            if (active && focus) tab.focus();
-        });
-        panels.forEach((panel) => { panel.hidden = panel.dataset.inventoryPanel !== name; });
+        const panels = Array.from(document.querySelectorAll("[data-inventory-panel]"));
+        const activate = (name, focus = false) => {
+            tabs.forEach((tab) => {
+                const active = tab.dataset.inventoryTab === name;
+                tab.classList.toggle("is-active", active);
+                tab.setAttribute("aria-selected", String(active));
+                tab.tabIndex = active ? 0 : -1;
+                if (active && focus) tab.focus();
+            });
+            panels.forEach((panel) => { panel.hidden = panel.dataset.inventoryPanel !== name; });
     };
     tabs.forEach((tab, index) => {
         tab.addEventListener("click", () => activate(tab.dataset.inventoryTab), {signal});
@@ -167,12 +167,12 @@
         const openTrigger = document.querySelector(
             "[data-context-trigger][aria-expanded='true']"
         );
-        document.querySelectorAll("[data-context-menu]").forEach((menu) => {
-            const panel = menu.querySelector(".context-menu");
-            const trigger = menu.querySelector("[data-context-trigger]");
-            if (panel && panel.parentElement === document.body) panel.remove();
-            if (panel) panel.hidden = true;
-            if (trigger) trigger.setAttribute("aria-expanded", "false");
+        document.querySelectorAll(".context-menu").forEach((panel) => {
+            if (panel.parentElement === document.body) panel.remove();
+            else panel.hidden = true;
+        });
+        document.querySelectorAll("[data-context-trigger]").forEach((trigger) => {
+            trigger.setAttribute("aria-expanded", "false");
         });
         if (openTrigger instanceof HTMLElement) openTrigger.blur();
     });
