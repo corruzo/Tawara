@@ -277,9 +277,7 @@ def test_csv_import_requires_preview_and_creates_products_with_opening_movements
     assert "Revisar importación" in preview.text
     assert "Agua 500 ml" in preview.text
     assert "No se ha guardado ningún producto todavía" in preview.text
-    assert db_connection.execute(
-        "SELECT COUNT(*) FROM inventory_product"
-    ).fetchone()[0] == 0
+    assert db_connection.execute("SELECT COUNT(*) FROM inventory_product").fetchone()[0] == 0
 
     imported = csrf_post(
         "/inventory/catalog/import",
@@ -295,12 +293,13 @@ def test_csv_import_requires_preview_and_creates_products_with_opening_movements
         ("Agua 500 ml", 24000),
         ("Papas 150 g", 12000),
     ]
-    assert db_connection.execute(
-        "SELECT COUNT(*) FROM inventory_movement WHERE movement_type = 'opening'"
-    ).fetchone()[0] == 2
-    assert db_connection.execute(
-        "SELECT COUNT(*) FROM inventory_category"
-    ).fetchone()[0] == 2
+    assert (
+        db_connection.execute(
+            "SELECT COUNT(*) FROM inventory_movement WHERE movement_type = 'opening'"
+        ).fetchone()[0]
+        == 2
+    )
+    assert db_connection.execute("SELECT COUNT(*) FROM inventory_category").fetchone()[0] == 2
 
 
 def test_csv_import_preview_blocks_duplicate_codes_and_import_is_atomic(
@@ -337,6 +336,4 @@ def test_csv_import_preview_blocks_duplicate_codes_and_import_is_atomic(
         follow_redirects=False,
     )
     assert rejected.status_code == 303
-    assert db_connection.execute(
-        "SELECT COUNT(*) FROM inventory_product"
-    ).fetchone()[0] == 1
+    assert db_connection.execute("SELECT COUNT(*) FROM inventory_product").fetchone()[0] == 1
