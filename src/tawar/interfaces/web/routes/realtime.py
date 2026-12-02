@@ -196,7 +196,7 @@ def _single_event(event_type: str) -> StreamingResponse:
 
 @router.get("/events")
 async def realtime_events(request: Request) -> StreamingResponse:
-    """Entrega cambios de auditoría/personal sin incluir datos sensibles."""
+    """Entrega cambios de auditoría, personal e inventario sin datos sensibles."""
     raw_token = request.cookies.get(SESSION_COOKIE)
     if not raw_token:
         return _single_event("session.expired")
