@@ -76,6 +76,9 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
 
     detail = client.get(f"/inventory/catalog/{product['id']}")
     assert detail.status_code == 200
+    assert "21 botella" in detail.text
+    assert "21.000" not in detail.text
+    assert 'data-modal-open="edit-product-modal"' in detail.text
     assert "Historial de movimientos" in detail.text
     assert "Venta de prueba" in detail.text
     assert "Existencia inicial" in detail.text
@@ -480,6 +483,8 @@ def test_catalog_edit_action_opens_modal_and_returns_to_catalog(
     assert f'data-modal-open="edit-product-{product_id}"' in catalog.text
     assert f'id="edit-product-{product_id}"' in catalog.text
     assert f'action="/inventory/catalog/{product_id}/edit"' in catalog.text
+    assert 'aria-label="Más acciones para Producto editable"' in catalog.text
+    assert '<circle cx="12" cy="5" r="1"' in catalog.text
     assert 'name="return_to" value="/inventory/catalog"' in catalog.text
     assert f'href="/inventory/catalog/{product_id}">Editar</a>' not in catalog.text
 
