@@ -23,5 +23,19 @@
         if (duration > 0) window.setTimeout(() => item.remove(), duration);
     };
 
+    const consumeFlashMessages = () => {
+        document.querySelectorAll("[data-toast-message]").forEach((messageNode) => {
+            const message = (messageNode.textContent || "").replace(/\\s+/g, " ").trim();
+            if (message) toast(message, {type: "success", duration: 4800});
+            messageNode.remove();
+        });
+    };
+
     window.TawarUI = Object.freeze({toast});
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", consumeFlashMessages, {once: true});
+    } else {
+        consumeFlashMessages();
+    }
 })();
