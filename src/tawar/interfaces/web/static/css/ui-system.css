@@ -789,10 +789,14 @@ svg {
     color:var(--muted)
 }
 .audit-detail-disclosure summary {
+    list-style: none;
     color:var(--blue);
     cursor:pointer;
     font-size:11px;
     font-weight:650
+}
+.audit-detail-disclosure summary::-webkit-details-marker {
+    display: none;
 }
 .audit-detail pre {
     max-width:420px;
