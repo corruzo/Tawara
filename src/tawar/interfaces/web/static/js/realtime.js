@@ -97,6 +97,8 @@
             void refreshRegion("users-live-region");
         } else if (path === "/admin/audit" && topics.has("audit")) {
             void refreshRegion("audit-live-region");
+        } else if (path === "/inventory/catalog" && topics.has("inventory")) {
+            void refreshRegion("inventory-live-region");
         }
     };
 
@@ -115,9 +117,11 @@
             refreshCurrentPage(changedTopics);
             const message = window.location.pathname === "/admin/audit" && changedTopics.has("audit")
                 ? "El historial de actividad se actualizó."
-                : changedTopics.has("users")
+                : window.location.pathname === "/admin/users" && changedTopics.has("users")
                     ? "El personal se actualizó desde otro dispositivo."
-                    : "Se registró actividad nueva.";
+                    : window.location.pathname === "/inventory/catalog" && changedTopics.has("inventory")
+                        ? "El inventario se actualizó desde otro dispositivo."
+                        : "Se registró actividad nueva.";
             showToast(message);
         }, 180);
     };
@@ -136,13 +140,14 @@
 
     source.addEventListener("live.connected", () => {
         setStatus("connected", "En vivo");
-        refreshCurrentPage(new Set(["audit", "users"]));
+        refreshCurrentPage(new Set(["audit", "users", "inventory"]));
     });
     source.addEventListener("live.reset", () => {
         refreshCurrentPage(new Set(["audit", "users"]));
     });
     source.addEventListener("audit.changed", () => queueChange("audit"));
     source.addEventListener("users.changed", () => queueChange("users"));
+    source.addEventListener("inventory.changed", () => queueChange("inventory"));
     source.addEventListener("session.locked", () => {
         source.close();
         window.location.replace("/locked");
