@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product["name"] }} · Catálogo · TAWAR{% endblock %}
+
+{% block content %}
+<section class="page-content" aria-labelledby="page-title">
+    <nav class="breadcrumb" aria-label="Ruta de navegación">
+        <a href="/inventory/catalog">Catálogo</a>
+        <span aria-hidden="true">/</span>
+        <span>{{ product["name"] }}</span>
+    </nav>
+
+    <header class="page-header">
+        <div class="page-heading-copy">
+            <span class="eyebrow">DETALLE DEL PRODUCTO</span>
+            <h1 id="page-title">{{ product["name"] }}</h1>
+            <p class="page-description">{{ product["sku"] or "Sin código interno" }} · {{ product["category_name"] or "Sin categoría" }}</p>
+        </div>
+        <a class="btn btn-quiet" href="/inventory/catalog">Volver al catálogo</a>
+    </header>
+
+    <div class="dashboard-grid inventory-detail-grid">
+        <section class="table-panel inventory-stock-summary">
+            <span class="eyebrow">EXISTENCIA ACTUAL</span>
+            <strong>{{ "%.3f"|format(product["stock_milli"] / 1000) }}</strong>
+            <span>{{ product["unit"] }}</span>
+            {% if product["stock_milli"] == 0 %}
+            <span class="state-pill state-pill--inactive">Sin existencia</span>
+            {% elif product["stock_milli"] <= product["minimum_stock_milli"] %}
+            <span class="state-pill state-pill--locked">Bajo mínimo</span>
+            {% else %}
+            <span class="state-pill state-pill--active">Existencia disponible</span>
+            {% endif %}
+        </section>
+        <section class="table-panel inventory-product-data">
+            <h2>Datos del producto</h2>
+            <dl>
+                <div><dt>Código interno</dt><dd>{{ product["sku"] or "—" }}</dd></div>
+                <div><dt>Código de barras</dt><dd>{{ product["barcode"] or "—" }}</dd></div>
+                <div><dt>Categoría</dt><dd>{{ product["category_name"] or "Sin categoría" }}</dd></div>
+                <div><dt>Existencia mínima</dt><dd>{{ "%.3f"|format(product["minimum_stock_milli"] / 1000) }} {{ product["unit"] }}</dd></div>
+                <div><dt>Estado</dt><dd>{{ "Activo" if product["active"] else "Inactivo" }}</dd></div>
+            </dl>
+        </section>
+    </div>
+
+    <section class="table-panel inventory-movements-panel">
+        <div class="table-toolbar">
+            <div><h2>Historial de movimientos</h2><p class="page-description">Últimos 50 movimientos registrados.</p></div>
+            <span class="table-count">{{ movements|length }} movimiento{% if movements|length != 1 %}s{% endif %}</span>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>Fecha</th><th>Tipo</th><th>Cantidad</th><th>Antes</th><th>Después</th><th>Motivo</th><th>Registrado por</th></tr></thead>
+                <tbody>
+                    {% for movement in movements %}
+                    <tr>
+                        <td>{{ movement["created_at_utc"] }}</td>
+                        <td>
+                            {{ "Existencia inicial" if movement["movement_type"] == "opening" else ("Entrada" if movement["movement_type"] == "in" else ("Salida" if movement["movement_type"] == "out" else "Ajuste")) }}
+                        </td>
+                        <td>{{ "%.3f"|format(movement["quantity_milli"] / 1000) }} {{ product["unit"] }}</td>
+                        <td>{{ "%.3f"|format(movement["stock_before_milli"] / 1000) }}</td>
+                        <td>{{ "%.3f"|format(movement["stock_after_milli"] / 1000) }}</td>
+                        <td>{{ movement["reason"] }}</td>
+                        <td>{{ movement["display_name"] or movement["username"] }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7"><div class="ui-empty ui-empty--table"><h3>Sin movimientos registrados</h3><p>Los movimientos aparecerán aquí cuando se registren entradas, salidas o ajustes.</p></div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</section>
+{% endblock %}
