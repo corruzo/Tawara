@@ -1924,3 +1924,83 @@ body {
         transition: none !important;
     }
 }
+
+
+/* Page-level hierarchy and shared responsive behavior. */
+.page-heading-copy > .eyebrow,
+.dashboard-welcome .eyebrow {
+    display: none;
+}
+.page-header h1, .dashboard-welcome h1 {
+    letter-spacing: -.025em;
+}
+.page-header {
+    align-items: center;
+}
+.page-header-actions {
+    justify-content: flex-end;
+}
+.table-count, .pagination-summary {
+    font-variant-numeric: tabular-nums;
+}
+.data-table th {
+    vertical-align: middle;
+}
+.data-table td small {
+    display: inline-block;
+    margin-top: 3px;
+}
+.data-table td :where(a,button) {
+    max-width: 100%;
+}
+.state-pill, .ui-badge {
+    white-space: nowrap;
+}
+@media (max-width: 900px) and (min-width: 721px) {
+    .app-main {
+        padding-inline: 18px;
+    }
+    .page-header {
+        align-items: flex-start;
+    }
+    .page-header-actions {
+        flex-wrap: wrap;
+    }
+}
+@media (max-width: 720px) {
+    .page-header {
+        align-items: stretch;
+    }
+    .page-header-actions {
+        justify-content: stretch;
+    }
+    .page-header-actions > * {
+        flex: 1 1 140px;
+    }
+    .table-panel {
+        max-width: 100%;
+    }
+    .data-table {
+        min-width: 680px;
+    }
+    .audit-table {
+        min-width: 760px;
+    }
+    .pagination {
+        gap: 10px;
+    }
+    .pagination-controls {
+        width: 100%;
+        justify-content: flex-start;
+        overflow-x: auto;
+        padding-bottom: 2px;
+    }
+    .pagination-link {
+        min-width: 40px;
+        min-height: 40px;
+    }
+    .row-actions {
+        flex-wrap: nowrap;
+        white-space: nowrap;
+    }
+}
