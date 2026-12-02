@@ -184,6 +184,21 @@ def test_category_management_preserves_products_and_low_stock_filter(
     catalog = client.get("/inventory/catalog")
     assert "Bebidas" in catalog.text
     assert "Agua mineral" in catalog.text
+    assert catalog.text.count('id="category-products-modal"') == 1
+    assert "data-category-browse" in catalog.text
+    assert "category-products-" not in catalog.text
+
+    category_products = client.get(f"/inventory/categories/{category['id']}/products")
+    assert category_products.status_code == 200
+    category_payload = category_products.json()
+    assert category_payload["category"] == "Bebidas"
+    assert category_payload["count"] == 1
+    assert category_payload["products"][0]["name"] == "Agua mineral"
+    assert category_payload["products"][0]["stock"] == "2"
+    assert category_payload["products"][0]["active"] is True
+
+    missing_category = client.get("/inventory/categories/9999/products")
+    assert missing_category.status_code == 404
 
     low_stock = client.get("/inventory/catalog?stock=low")
     assert low_stock.status_code == 200
