@@ -24,7 +24,7 @@ def test_fresh_install_starts_serves_health_and_restarts(
         response = client.get("/health")
         assert response.status_code == 200
         assert response.json()["status"] == "ok"
-        assert response.json()["schema_version"] == 7
+        assert response.json()["schema_version"] == 8
 
         with pytest.raises(DatabaseBusyError):
             with DatabaseFileLock(lock_path, "iniciar una segunda instancia"):
