@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Revisar importación · TAWAR{% endblock %}
+
+{% block content %}
+<section class="page-content" aria-labelledby="page-title">
+    <header class="page-header">
+        <div class="page-heading-copy">
+            <span class="eyebrow">CATÁLOGO · CARGA MASIVA</span>
+            <h1 id="page-title">Revisar importación</h1>
+            <p class="page-description">Comprueba los datos antes de incorporarlos al inventario. No se ha guardado ningún producto todavía.</p>
+        </div>
+        <a class="btn btn-quiet" href="/inventory/catalog">Cancelar</a>
+    </header>
+
+    <section class="table-panel import-summary-panel">
+        <div class="table-toolbar">
+            <div>
+                <h2>Resumen del archivo</h2>
+                <p class="page-description">{{ rows|length }} producto(s) válidos detectados.</p>
+            </div>
+            {% if can_import %}
+            <span class="state-pill state-pill--active">Listo para importar</span>
+            {% else %}
+            <span class="state-pill state-pill--locked">Requiere correcciones</span>
+            {% endif %}
+        </div>
+
+        {% if errors %}
+        <div class="import-error-list" role="alert">
+            <h3>No se puede importar todavía</h3>
+            <p>Corrige el archivo y vuelve a cargarlo. No se guardará ningún producto mientras existan errores.</p>
+            <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr><th>Fila</th><th>Producto</th><th>Código</th><th>Categoría</th><th>Unidad</th><th>Existencia</th><th>Mínimo</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <td>{{ row.line }}</td>
+                        <td><strong>{{ row.name }}</strong></td>
+                        <td>{{ row.sku or "—" }}{% if row.barcode %}<small>{{ row.barcode }}</small>{% endif %}</td>
+                        <td>{{ row.category or "Sin categoría" }}</td>
+                        <td>{{ row.unit }}</td>
+                        <td>{{ "%.3f"|format(row.initial_stock_milli / 1000) }}</td>
+                        <td>{{ "%.3f"|format(row.minimum_stock_milli / 1000) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7"><div class="ui-empty"><h3>No hay filas válidas</h3><p>Revisa el formato del archivo.</p></div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <footer class="modal-footer import-preview-footer">
+            <a class="btn btn-quiet" href="/inventory/catalog">Cancelar</a>
+            {% if can_import %}
+            <form method="POST" action="/inventory/catalog/import">
+                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                <input type="hidden" name="csv_content" value="{{ csv_content }}">
+                <button class="btn btn-primary" type="submit" data-confirm="Se crearán {{ rows|length }} productos y sus existencias iniciales. ¿Continuar?">Importar {{ rows|length }} productos</button>
+            </form>
+            {% else %}
+            <span class="field-help">La importación está bloqueada hasta corregir todos los errores.</span>
+            {% endif %}
+        </footer>
+    </section>
+</section>
+{% endblock %}
