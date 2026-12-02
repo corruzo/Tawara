@@ -98,6 +98,40 @@ def create_product(
     )
 
 
+@router.post("/catalog/{product_id}/edit")
+def edit_product(
+    product_id: int,
+    name: str = Form(...),
+    sku: str = Form(""),
+    barcode: str = Form(""),
+    category: str = Form(""),
+    unit: str = Form(...),
+    minimum_stock: str = Form(""),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> RedirectResponse:
+    try:
+        service.update_product(
+            actor,
+            product_id,
+            name=name,
+            sku=sku,
+            barcode=barcode,
+            category=category,
+            unit=unit,
+            minimum_stock=minimum_stock,
+        )
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/catalog/{product_id}?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url=f"/inventory/catalog/{product_id}?toast=product-updated",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
 @router.post("/catalog/{product_id}/status")
 def update_product_status(
     product_id: int,
