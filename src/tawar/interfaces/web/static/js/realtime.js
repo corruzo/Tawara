@@ -93,10 +93,10 @@
             : null;
         document.dispatchEvent(new CustomEvent("tawar:region-before-refresh", {detail: {id}}));
         liveRegion.replaceWith(document.importNode(replacement, true));
+        document.dispatchEvent(new CustomEvent("tawar:region-refreshed", {detail: {id}}));
         if (activeInventoryTab) {
             document.querySelector('[data-inventory-tab="' + activeInventoryTab + '"]')?.click();
         }
-        document.dispatchEvent(new CustomEvent("tawar:region-refreshed", {detail: {id}}));
     };
 
     const refreshCurrentPage = (topics) => {
