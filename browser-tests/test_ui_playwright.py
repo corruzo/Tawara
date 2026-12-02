@@ -1,0 +1,94 @@
+"""Browser-level UI checks run by the dedicated Chromium workflow."""
+
+import socket
+import threading
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+import uvicorn
+from playwright.sync_api import expect, sync_playwright
+
+from tawar.config import Config
+from tawar.interfaces.web.app import create_app
+
+
+def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = int(sock.getsockname()[1])
+    config = Config(
+        db_path=tmp_path / "browser.db", host="127.0.0.1", port=port,
+        timezone="America/Caracas", idle_timeout_staff_seconds=180,
+        idle_timeout_owner_seconds=600, log_dir=tmp_path / "logs",
+        trusted_hosts=("127.0.0.1", "localhost"),
+    )
+    server = uvicorn.Server(uvicorn.Config(create_app(config), host="127.0.0.1",
+        port=port, log_level="critical", access_log=False))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 20
+    while not server.started and thread.is_alive() and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert server.started, "Tawara server failed to start"
+    base = f"http://127.0.0.1:{port}"
+    artifacts = tmp_path / "ui-artifacts"
+    artifacts.mkdir()
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.set_default_timeout(10000)
+            page.goto(base + "/setup")
+            expect(page.get_by_role("heading", name="Configura tu negocio")).to_be_visible()
+            page.get_by_label("Nombre del establecimiento").fill("Comercio demo")
+            page.get_by_label("Nombre y apellido").fill("Usuario propietario")
+            page.get_by_label("Usuario de acceso").fill("dueno")
+            page.locator("#password").fill("strongOwnerPassword!123")
+            page.locator("#password-confirm").fill("strongOwnerPassword!123")
+            page.get_by_role("button", name="Crear cuenta y comenzar").click()
+            expect(page.get_by_role("heading", name="Inicio")).to_be_visible()
+            page.screenshot(path=str(artifacts / "dashboard-desktop.png"), full_page=True)
+            page.get_by_role("link", name="Catálogo").click()
+            page.get_by_role("tab", name="Categorías").click()
+            page.locator("#new-category-name").fill("Bebidas")
+            page.get_by_role("button", name="Crear categoría").click()
+            page.get_by_role("tab", name="Productos").click()
+            page.get_by_role("button", name="Nuevo producto").click()
+            page.locator("#product-name").fill("Producto demo")
+            page.locator("#product-sku").fill("DEMO-01")
+            page.locator("#product-category").select_option(label="Bebidas")
+            page.locator("#product-stock").fill("24")
+            page.locator("#product-minimum").fill("6")
+            page.get_by_role("button", name="Guardar producto").click()
+            expect(page.get_by_text("Producto demo", exact=True).first).to_be_visible()
+            page.get_by_role("tab", name="Categorías").click()
+            page.get_by_role("button", name="Ver productos").click()
+            expect(page.locator("#category-products-modal")).to_be_visible()
+            expect(page.get_by_text("Producto demo", exact=True)).to_be_visible()
+            page.screenshot(path=str(artifacts / "category-browser-desktop.png"), full_page=True)
+            page.get_by_role("button", name="Listo").click()
+            page.get_by_role("link", name="Personal").click()
+            page.get_by_role("button", name="Nuevo usuario").click()
+            page.locator("#new-display-name").fill("Cajero demo")
+            page.locator("#new-username").fill("cajero")
+            page.locator("#new-secret").fill("4826")
+            page.get_by_role("button", name="Crear usuario").click()
+            expect(page.get_by_text("Cajero demo", exact=True)).to_be_visible()
+            page.get_by_role("link", name="Auditoría").click()
+            page.get_by_role("button", name="Verificar integridad").click()
+            expect(page.locator("#verify-result")).to_contain_text("Cadena de auditoría ÍNTEGRA")
+            page.screenshot(path=str(artifacts / "audit-desktop.png"), full_page=True)
+            page.goto(base + "/locked")
+            expect(page.get_by_role("heading", name="Vuelve a tu sesión")).to_be_visible()
+            expect(page.locator(".locked-identity")).to_contain_text("@dueno")
+            page.screenshot(path=str(artifacts / "locked-desktop.png"), full_page=True)
+            page.goto(base + "/inventory/catalog")
+            page.set_viewport_size({"width": 390, "height": 844})
+            dimensions = page.evaluate("() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]")
+            assert dimensions[1] <= dimensions[0], dimensions
+            page.screenshot(path=str(artifacts / "catalog-mobile.png"), full_page=True)
+            browser.close()
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
