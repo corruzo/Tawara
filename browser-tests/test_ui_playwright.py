@@ -121,7 +121,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.locator(".profile-logout-form").evaluate("(form) => form.requestSubmit()")
             expect(page).to_have_url(base + "/login")
             page.locator("#username").fill("cajero")
-            page.locator("#secret").fill("4826")
+            page.locator("#secret").fill("7391")
             page.get_by_role("button", name="Ingresar").click()
             page.goto(base + "/admin/users")
             expect(page.get_by_role("heading", name="Acceso Denegado")).to_be_visible()
