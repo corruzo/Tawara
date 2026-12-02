@@ -58,6 +58,10 @@ def product_detail(
             "actor": actor,
             "product": product,
             "movements": movements,
+            "categories": service.list_categories(actor),
+            "units": UNITS,
+            "error": request.query_params.get("error", ""),
+            "toast": request.query_params.get("toast", ""),
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
         },
     )
