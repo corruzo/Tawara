@@ -1,0 +1,103 @@
+"""Rutas del catálogo y control de existencias."""
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, Form, Query, Request, status
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from tawar.application.services.inventory import InventoryService, UNITS
+from tawar.domain.auth import Permission, User
+from tawar.domain.errors import DomainError
+from tawar.interfaces.web.deps import get_inventory_service, require_permission
+
+router = APIRouter(prefix="/inventory")
+
+
+@router.get("/catalog", response_class=HTMLResponse)
+def catalog_page(
+    request: Request,
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+    search: str = Query("", max_length=100),
+    state: str = Query("active", pattern="^(active|inactive|all)$"),
+) -> Any:
+    products = service.list_products(actor, search, state)
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="inventory_catalog.html",
+        context={
+            "actor": actor,
+            "products": products,
+            "search": search,
+            "state": state,
+            "units": UNITS,
+            "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
+            "error": request.query_params.get("error", ""),
+            "toast": request.query_params.get("toast", ""),
+        },
+    )
+
+
+@router.post("/catalog/create")
+def create_product(
+    request: Request,
+    name: str = Form(...),
+    sku: str = Form(""),
+    barcode: str = Form(""),
+    category: str = Form(""),
+    unit: str = Form(...),
+    initial_stock: str = Form(""),
+    minimum_stock: str = Form(""),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> Any:
+    try:
+        service.create_product(
+            actor,
+            name=name,
+            sku=sku,
+            barcode=barcode,
+            category=category,
+            unit=unit,
+            initial_stock=initial_stock,
+            minimum_stock=minimum_stock,
+        )
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/catalog?error={exc.message}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/catalog?toast=product-created",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/catalog/{product_id}/status")
+def update_product_status(
+    product_id: int,
+    active: bool = Form(...),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> RedirectResponse:
+    service.set_product_active(actor, product_id, active)
+    return RedirectResponse(
+        url="/inventory/catalog?toast=product-status-updated",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/catalog/{product_id}/movement")
+def create_stock_movement(
+    product_id: int,
+    movement_type: str = Form(...),
+    quantity: str = Form(...),
+    reason: str = Form(...),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> RedirectResponse:
+    service.record_movement(actor, product_id, movement_type, quantity, reason)
+    return RedirectResponse(
+        url="/inventory/catalog?toast=stock-updated",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
