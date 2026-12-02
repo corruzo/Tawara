@@ -159,7 +159,7 @@
                                     </button>
                                     <div class="context-menu" role="menu" hidden>
                                         {% if product["active"] %}
-                                        <button type="button" class="context-menu__item" role="menuitem" data-modal-open="movement-{{ product['id'] }}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>Registrar movimiento</button>
+                                        <button type="button" class="context-menu__item" role="menuitem" data-modal-open="movement-modal" data-stock-movement data-product-id="{{ product['id'] }}" data-product-name="{{ product['name'] }}" data-product-stock="{{ format_quantity(product['stock_milli']) }}" data-product-unit="{{ product['unit'] }}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>Registrar movimiento</button>
                                         {% endif %}
                                         <form method="POST" action="/inventory/catalog/{{ product['id'] }}/status"
                                               data-confirm="{{ '¿Archivar este producto? Se conservarán sus existencias e historial.' if product['active'] else '¿Reactivar este producto?' }}">
@@ -295,23 +295,34 @@
     </form>
 </dialog>
 
-{% for product in products if product["active"] %}
-<dialog class="app-modal" id="movement-{{ product['id'] }}" aria-labelledby="movement-title-{{ product['id'] }}">
-    <form method="POST" action="/inventory/catalog/{{ product['id'] }}/movement" class="modal-card">
+<dialog class="app-modal" id="movement-modal" aria-labelledby="movement-title">
+    <form method="POST" action="/inventory/catalog/0/movement" class="modal-card" data-movement-form>
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
         <header class="modal-header">
-            <div><span class="eyebrow">CONTROL DE EXISTENCIAS</span><h2 id="movement-title-{{ product['id'] }}">Movimiento · {{ product["name"] }}</h2></div>
+            <div>
+                <span class="eyebrow">CONTROL DE EXISTENCIAS</span>
+                <h2 id="movement-title">Registrar movimiento</h2>
+            </div>
             <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
         </header>
         <div class="modal-body">
-            <p>Existencia actual: <strong>{{ format_quantity(product["stock_milli"]) }} {{ product["unit"] }}</strong></p>
-            <div class="form-field"><label for="movement-type-{{ product['id'] }}">Tipo de movimiento</label>
-                <select id="movement-type-{{ product['id'] }}" name="movement_type" required>
-                    <option value="in">Entrada</option><option value="out">Salida</option><option value="adjustment">Ajustar existencia al valor indicado</option>
+            <p>Existencia actual: <strong data-movement-current-stock>—</strong></p>
+            <div class="form-field">
+                <label for="movement-type">Tipo de movimiento</label>
+                <select id="movement-type" name="movement_type" required>
+                    <option value="in">Entrada</option>
+                    <option value="out">Salida</option>
+                    <option value="adjustment">Ajustar existencia al valor indicado</option>
                 </select>
             </div>
-            <div class="form-field"><label for="movement-quantity-{{ product['id'] }}">Cantidad</label><input id="movement-quantity-{{ product['id'] }}" name="quantity" required inputmode="decimal" placeholder="Ej. 12"></div>
-            <div class="form-field"><label for="movement-reason-{{ product['id'] }}">Motivo</label><input id="movement-reason-{{ product['id'] }}" name="reason" required maxlength="240" placeholder="Motivo del movimiento"></div>
+            <div class="form-field">
+                <label for="movement-quantity">Cantidad</label>
+                <input id="movement-quantity" name="quantity" required inputmode="decimal" placeholder="Ej. 12">
+            </div>
+            <div class="form-field">
+                <label for="movement-reason">Motivo</label>
+                <input id="movement-reason" name="reason" required maxlength="240" placeholder="Motivo del movimiento">
+            </div>
         </div>
         <footer class="modal-footer">
             <button type="button" class="btn btn-quiet" data-modal-close>Cancelar</button>
@@ -319,6 +330,5 @@
         </footer>
     </form>
 </dialog>
-{% endfor %}
 {% endif %}
 </div>
