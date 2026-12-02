@@ -3,7 +3,7 @@
 from typing import Any
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Form, Query, Request, status
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from tawar.application.services.inventory import UNITS, InventoryService
@@ -41,6 +41,71 @@ def catalog_page(
         },
     )
 
+
+
+
+@router.post("/catalog/import/preview", response_class=HTMLResponse)
+async def preview_product_import(
+    request: Request,
+    file: UploadFile = File(...),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> Any:
+    filename = (file.filename or "").lower()
+    if not filename.endswith(".csv"):
+        return RedirectResponse(
+            url="/inventory/catalog?error=Selecciona%20un%20archivo%20CSV.",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    raw = await file.read(1_000_001)
+    if len(raw) > 1_000_000:
+        return RedirectResponse(
+            url="/inventory/catalog?error=El%20archivo%20supera%20el%20l%C3%ADmite%20de%201%20MB.",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    try:
+        content = raw.decode("utf-8-sig")
+        rows, errors = service.preview_product_import(actor, content)
+    except UnicodeDecodeError:
+        return RedirectResponse(
+            url="/inventory/catalog?error=El%20CSV%20debe%20estar%20guardado%20en%20UTF-8.",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="inventory_import_preview.html",
+        context={
+            "actor": actor,
+            "rows": rows,
+            "errors": errors,
+            "csv_content": content,
+            "can_import": bool(rows) and not errors,
+        },
+    )
+
+
+@router.post("/catalog/import")
+def import_products_csv(
+    csv_content: str = Form(...),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> RedirectResponse:
+    try:
+        count = service.import_products_from_csv(actor, csv_content)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url=f"/inventory/catalog?toast=imported-{count}",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
 
 @router.get("/catalog/{product_id}", response_class=HTMLResponse)
 def product_detail(
