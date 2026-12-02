@@ -162,6 +162,20 @@
     };
 
     initialize();
+    document.addEventListener("tawar:region-before-refresh", (event) => {
+        if (event.detail?.id !== "inventory-live-region") return;
+        const openTrigger = document.querySelector(
+            "[data-context-trigger][aria-expanded='true']"
+        );
+        document.querySelectorAll("[data-context-menu]").forEach((menu) => {
+            const panel = menu.querySelector(".context-menu");
+            const trigger = menu.querySelector("[data-context-trigger]");
+            if (panel && panel.parentElement === document.body) panel.remove();
+            if (panel) panel.hidden = true;
+            if (trigger) trigger.setAttribute("aria-expanded", "false");
+        });
+        if (openTrigger instanceof HTMLElement) openTrigger.blur();
+    });
     document.addEventListener("tawar:region-refreshed", (event) => {
         if (event.detail?.id === "inventory-live-region") initialize();
     });
