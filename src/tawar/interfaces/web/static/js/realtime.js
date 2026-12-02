@@ -52,7 +52,13 @@
             deferRefresh(currentRegion, refresh);
             return;
         }
-        if (currentRegion.contains(document.activeElement)) {
+        const focusedElement = document.activeElement;
+        const isEditingField = focusedElement instanceof HTMLTextAreaElement
+            || (focusedElement instanceof HTMLInputElement
+                && !["button", "submit", "reset", "checkbox", "radio", "file", "hidden", "range", "color"]
+                    .includes(focusedElement.type))
+            || (focusedElement instanceof HTMLElement && focusedElement.isContentEditable);
+        if (isEditingField && currentRegion.contains(focusedElement)) {
             deferRefresh(currentRegion, refresh);
             return;
         }
