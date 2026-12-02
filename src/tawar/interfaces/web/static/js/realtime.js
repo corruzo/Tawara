@@ -59,6 +59,8 @@
 
         const currentUrl = new URL(window.location.href);
         currentUrl.hash = "";
+        currentUrl.searchParams.delete("toast");
+        currentUrl.searchParams.delete("error");
         let response;
         let markup;
         try {
