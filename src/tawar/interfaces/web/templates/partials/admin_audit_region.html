@@ -1,13 +1,13 @@
 <section class="table-panel" id="audit-live-region" aria-label="Registro de auditoría">
-    <form method="GET" action="/admin/audit" class="audit-filter">
+    <form method="GET" action="/admin/audit" class="audit-filter" role="search" aria-label="Filtrar el registro de auditoría">
         <div class="form-field">
-            <label for="event-type">Evento</label>
+            <label for="event-type">Tipo de evento</label>
             <input
                 id="event-type"
                 type="search"
                 name="event_type"
                 value="{{ selected_event }}"
-                placeholder="Buscar por tipo de evento"
+                placeholder="Ej. user.created, inventory.updated"
                 autocomplete="off"
             >
         </div>
@@ -36,7 +36,7 @@
 
     <div class="table-toolbar audit-toolbar">
         <span class="table-count" aria-live="polite">
-            {{ total_records }} registro{% if total_records != 1 %}s{% endif %}
+            {{ total_records }} registro{% if total_records != 1 %}s{% endif %} encontrados
         </span>
         <span class="table-count">Página {{ page }} de {{ total_pages }}</span>
     </div>
@@ -58,7 +58,7 @@
         <table class="data-table audit-table">
             <thead>
                 <tr>
-                    <th scope="col">Fecha (UTC)</th>
+                    <th scope="col">Fecha y hora (UTC)</th>
                     <th scope="col">Evento</th>
                     <th scope="col">Usuario</th>
                     <th scope="col">Detalle</th>
@@ -90,7 +90,7 @@
                     </td>
                     <td class="audit-detail">
                         <details class="audit-detail-disclosure">
-                            <summary>Ver detalle</summary>
+                            <summary>Consultar detalle</summary>
                             <pre>{{ record.detail_json }}</pre>
                         </details>
                     </td>
