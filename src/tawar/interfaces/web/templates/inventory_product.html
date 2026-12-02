@@ -4,9 +4,11 @@
 
 {% block content %}
 {% if can_manage %}
-<dialog class="app-modal" id="edit-product-modal" aria-labelledby="edit-product-title">
+<dialog class="app-modal" id="edit-product-modal" aria-labelledby="edit-product-title"
+        {% if request.query_params.get("edit_product") == product['id']|string %}data-modal-autopen{% endif %}>
     <form method="POST" action="/inventory/catalog/{{ product['id'] }}/edit" class="modal-card">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <input type="hidden" name="return_to" value="/inventory/catalog/{{ product['id'] }}">
         <header class="modal-header">
             <div><span class="eyebrow">CATÁLOGO</span><h2 id="edit-product-title">Editar producto</h2></div>
             <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
@@ -28,7 +30,7 @@
                 </div>
                 <div class="form-field"><label for="edit-product-unit">Unidad de medida</label><select id="edit-product-unit" name="unit" required>{% for unit in units %}<option value="{{ unit }}" {% if unit == product['unit'] %}selected{% endif %}>{{ unit|capitalize }}</option>{% endfor %}</select></div>
             </div>
-            <div class="form-field"><label for="edit-product-minimum">Existencia mínima</label><input id="edit-product-minimum" name="minimum_stock" value="{{ '%.3f'|format(product['minimum_stock_milli'] / 1000) }}" inputmode="decimal" required></div>
+            <div class="form-field"><label for="edit-product-minimum">Existencia mínima</label><input id="edit-product-minimum" name="minimum_stock" value="{{ format_quantity(product['minimum_stock_milli']) }}" inputmode="decimal" required></div>
             <small class="field-help">La existencia actual y su historial no se modifican desde esta pantalla. Usa un movimiento para corregir el stock.</small>
         </div>
         <footer class="modal-footer">
@@ -52,8 +54,10 @@
             <h1 id="page-title">{{ product["name"] }}</h1>
             <p class="page-description">{{ product["sku"] or "Sin código interno" }} · {{ product["category_name"] or "Sin categoría" }}</p>
         </div>
-        {% if can_manage %}<button type="button" class="btn btn-primary" data-modal-open="edit-product-modal">Editar producto</button>{% endif %}
-        <a class="btn btn-quiet" href="/inventory/catalog">Volver al catálogo</a>
+        <div class="page-header-actions inventory-detail-actions">
+            <a class="btn btn-quiet" href="/inventory/catalog">Volver al catálogo</a>
+            {% if can_manage %}<button type="button" class="btn btn-primary" data-modal-open="edit-product-modal" aria-haspopup="dialog">Editar producto</button>{% endif %}
+        </div>
     </header>
 
     {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
@@ -62,7 +66,7 @@
     <div class="dashboard-grid inventory-detail-grid">
         <section class="table-panel inventory-stock-summary">
             <span class="eyebrow">EXISTENCIA ACTUAL</span>
-            <strong>{{ "%.3f"|format(product["stock_milli"] / 1000) }}</strong>
+            <strong>{{ format_quantity(product['stock_milli']) }}</strong>
             <span>{{ product["unit"] }}</span>
             {% if product["stock_milli"] == 0 %}
             <span class="state-pill state-pill--inactive">Sin existencia</span>
@@ -78,7 +82,7 @@
                 <div><dt>Código interno</dt><dd>{{ product["sku"] or "—" }}</dd></div>
                 <div><dt>Código de barras</dt><dd>{{ product["barcode"] or "—" }}</dd></div>
                 <div><dt>Categoría</dt><dd>{{ product["category_name"] or "Sin categoría" }}</dd></div>
-                <div><dt>Existencia mínima</dt><dd>{{ "%.3f"|format(product["minimum_stock_milli"] / 1000) }} {{ product["unit"] }}</dd></div>
+                <div><dt>Existencia mínima</dt><dd>{{ format_quantity(product['minimum_stock_milli']) }} {{ product["unit"] }}</dd></div>
                 <div><dt>Estado</dt><dd>{{ "Activo" if product["active"] else "Inactivo" }}</dd></div>
             </dl>
         </section>
@@ -99,9 +103,9 @@
                         <td>
                             {{ "Existencia inicial" if movement["movement_type"] == "opening" else ("Entrada" if movement["movement_type"] == "in" else ("Salida" if movement["movement_type"] == "out" else "Ajuste")) }}
                         </td>
-                        <td>{{ "%.3f"|format(movement["quantity_milli"] / 1000) }} {{ product["unit"] }}</td>
-                        <td>{{ "%.3f"|format(movement["stock_before_milli"] / 1000) }}</td>
-                        <td>{{ "%.3f"|format(movement["stock_after_milli"] / 1000) }}</td>
+                        <td>{{ format_quantity(movement['quantity_milli']) }} {{ product["unit"] }}</td>
+                        <td>{{ format_quantity(movement['stock_before_milli']) }}</td>
+                        <td>{{ format_quantity(movement['stock_after_milli']) }}</td>
                         <td>{{ movement["reason"] }}</td>
                         <td>{{ movement["display_name"] or movement["username"] }}</td>
                     </tr>
