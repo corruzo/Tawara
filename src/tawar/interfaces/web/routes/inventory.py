@@ -42,8 +42,6 @@ def catalog_page(
     )
 
 
-
-
 @router.post("/catalog/import/preview", response_class=HTMLResponse)
 async def preview_product_import(
     request: Request,
@@ -106,6 +104,7 @@ def import_products_csv(
         url=f"/inventory/catalog?toast=imported-{count}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
+
 
 @router.get("/catalog/{product_id}", response_class=HTMLResponse)
 def product_detail(
