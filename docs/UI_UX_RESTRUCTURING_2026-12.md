@@ -126,6 +126,36 @@ La inspección del árbol completo de main no encontró rutas, vistas ni servici
 
 No se añadieron módulos vacíos ni se simuló que esas áreas estuvieran reestructuradas. Incorporarlas requiere implementar primero sus flujos y reglas de negocio, no solo crear pantallas.
 
+## Segunda revisión visual real y correcciones responsive
+
+Se inspeccionaron capturas generadas por Chromium/Playwright en el workflow Browser UI, no solo el HTML renderizado. Esta revisión detectó defectos que las comprobaciones anteriores de desbordamiento de página no detectaban:
+
+1. **Catálogo móvil:** la tabla mantenía un ancho mínimo y obligaba a desplazarse lateralmente para consultar datos básicos. Se transformaron sus filas en registros compactos con etiquetas por campo en pantallas de hasta 560 px. El escritorio conserva la tabla de alta densidad. Para perfiles sin permiso de gestión se muestra «Solo consulta» únicamente en el formato móvil, sin crear una columna vacía en escritorio.
+2. **Personal móvil:** el listado también dependía de una tabla ancha. Se convirtió en registros apilados con Persona, Rol, Estado de acceso y Acciones claramente identificados. En escritorio se conserva la tabla.
+3. **Auditoría móvil:** se mantuvo el desplazamiento horizontal porque el historial contiene columnas densas (fecha, evento, usuario, detalle y hash), pero ahora se indica expresamente que la tabla puede deslizarse para consultar los campos restantes. No se convierte el registro de auditoría en tarjetas.
+4. **Notificaciones móviles:** las reglas responsive fijaban simultáneamente el borde superior e inferior del contenedor de toasts. Al estar posicionado de forma fija, el contenedor se expandía por toda la altura disponible y ocultaba la pantalla. Se fijó el borde inferior en automático cuando la notificación se ancla arriba. La captura posterior confirma que el aviso vuelve a ocupar solo su altura real.
+5. **Capturas responsive:** se espera a que termine la transición del menú lateral antes de tomar capturas o medir la interfaz, evitando interpretar un estado intermedio de la animación como el diseño final.
+
+## Cobertura ampliada en Chromium
+
+La suite Playwright ahora recorre adicionalmente la edición de productos y el registro de salidas de inventario, y revisa la configuración inicial en móvil. Comprueba desbordamiento horizontal del documento en seis anchos: 360, 390, 768, 1024, 1366 y 1920 px para configuración inicial, catálogo, personal, auditoría, cuenta, bloqueo e inicio de sesión. El catálogo también comprueba que la tabla adaptada no tenga desbordamiento propio y que las columnas esenciales estén visibles a 360 px; personal comprueba sus cuatro campos principales en el formato apilado.
+
+Capturas verificadas visualmente en esta última ejecución:
+- Escritorio: configuración inicial, Inicio, Catálogo, detalle de producto, navegador de categorías, Personal, Auditoría, Cuenta, bloqueo, login y acceso denegado.
+- Móvil (360 px): configuración inicial, Catálogo, Personal, Auditoría, Cuenta, bloqueo y login.
+- Tablet (768 px): Catálogo.
+
+Los flujos de importación CSV y sus validaciones se cubren mediante pruebas de integración del servidor; la previsualización CSV también se inspeccionó en la plantilla y su estructura. Los estados 404, 500 y 503 se inspeccionaron en sus plantillas y cuentan con cobertura de rutas/handlers en la suite de integración; no se declara que cada uno haya sido fotografiado en Chromium en esta ejecución.
+
+## Validación de esta revisión
+
+- Browser UI / Chromium: ejecución satisfactoria, con capturas publicadas en [el artefacto Browser UI](https://github.com/corruzo/Tawara/actions/runs/47000777940).
+- CI Linux: 138 pruebas aprobadas; Ruff lint, Ruff format y Mypy aprobados.
+- CI Windows: 136 pruebas aprobadas, 2 omitidas; Ruff lint, Ruff format y Mypy aprobados.
+- Commit validado: `e15a27a6777cb6569c885e639948c9583c7c849c`.
+
+La validación cubre las interfaces que están implementadas en el repositorio. Ventas, Compras, Proveedores y Clientes siguen sin rutas, vistas ni servicios en `main`; no se consideran módulos revisados ni terminados. Tampoco existe una pantalla independiente de configuración comercial.
+
 ### Criterio de finalización
 
 Esta intervención cubre y valida las interfaces que existen hoy en el repositorio. No equivale a declarar terminados módulos comerciales que aún no están implementados. La última validación del código en main (commit f671d316207ba2ae06a2febb727f2587b315cc5e) terminó correctamente: CI en Linux y Windows, y Browser UI en Chromium. El recorrido visual generó capturas descargables en el artefacto del workflow [Browser UI](https://github.com/corruzo/Tawara/actions/runs/46998189297). La aceptación de despliegue aún requiere que el usuario actualice su instalación local y valide el funcionamiento en su equipo y en su red de dispositivos.
