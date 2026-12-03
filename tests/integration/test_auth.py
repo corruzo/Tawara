@@ -121,8 +121,10 @@ def test_dashboard_permission_navigation_and_server_status(
     assert "Mi cuenta" not in sidebar_nav
     assert 'id="profile-dropdown"' in owner_page.text
     assert owner_page.text.count('data-modal-open="account-modal"') == 1
-    assert 'action="/account/profile" class="form-stack account-form"' in owner_page.text
-    assert 'action="/account/secret" class="form-stack account-form"' in owner_page.text
+    assert 'action="/account/update" class="account-unified-form"' in owner_page.text
+    assert owner_page.text.count('>Guardar cambios</button>') == 1
+    assert 'action="/account/profile" class="form-stack account-form"' not in owner_page.text
+    assert 'action="/account/secret" class="form-stack account-form"' not in owner_page.text
     assert 'name="current_secret"' in owner_page.text
     assert 'name="new_secret"' in owner_page.text
     assert 'action="/logout"' in owner_page.text
@@ -294,7 +296,7 @@ def test_profile_name_can_be_updated(
     assert page.status_code == 303
     assert page.headers["location"] == "/?modal=account-modal"
     modal_page = client.get(page.headers["location"])
-    assert 'action="/account/profile" class="form-stack account-form"' in modal_page.text
+    assert 'action="/account/update" class="account-unified-form"' in modal_page.text
 
     response = csrf_post(
         "/account/profile",
@@ -305,7 +307,7 @@ def test_profile_name_can_be_updated(
     assert response.headers["location"] == "/?modal=account-modal&toast=profile-saved"
     modal_page = client.get(response.headers["location"])
     assert "data-modal-autopen" in modal_page.text
-    assert 'action="/account/secret" class="form-stack account-form"' in modal_page.text
+    assert 'name="current_secret"' in modal_page.text
     assert 'id="account-new-secret"' in modal_page.text
     assert 'minlength="10" maxlength="512"' in modal_page.text
     assert "Contraseña de propietario: mínimo 10 caracteres." in modal_page.text
