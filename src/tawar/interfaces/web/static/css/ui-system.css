@@ -1148,6 +1148,7 @@ label,legend {
     .toast-container {
         top:12px;
         right:12px;
+        bottom:auto;
         width:calc(100vw - 24px)
     }
     .ui-toast {
