@@ -2538,3 +2538,119 @@ body {
         grid-column: 1 / -1;
     }
 }
+
+
+/* Login viewport layout: fit the available screen before allowing page scroll. */
+body:has(.login-shell) {
+    min-height: 100dvh;
+}
+body:has(.login-shell) .app-header {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+}
+body:has(.login-shell) .app-main:not(.app-main--authenticated) {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: calc(100dvh - 68px);
+    padding: clamp(14px, 2.8vh, 28px) 20px;
+}
+body:has(.login-shell) .login-shell {
+    width: min(100%, 460px);
+    max-width: 460px;
+    min-height: 0;
+    margin: auto;
+    padding: 0;
+}
+body:has(.login-shell) .login-card {
+    width: 100%;
+    gap: clamp(14px, 2.4vh, 22px);
+    padding: clamp(22px, 3.5vh, 34px) clamp(22px, 4vw, 36px);
+}
+body:has(.login-shell) .login-brand {
+    padding-bottom: clamp(12px, 2vh, 18px);
+}
+body:has(.login-shell) .login-heading h1 {
+    margin-top: 2px;
+    margin-bottom: 6px;
+}
+body:has(.login-shell) .login-heading p {
+    line-height: 1.45;
+}
+body:has(.login-shell) .login-form {
+    gap: clamp(11px, 1.8vh, 16px);
+}
+body:has(.login-shell) .login-form .form-field {
+    gap: 6px;
+}
+body:has(.login-shell) .login-form input {
+    min-height: 44px;
+}
+body:has(.login-shell) .login-form .btn,
+body:has(.login-shell) .connection-login-trigger {
+    min-height: 44px;
+}
+body:has(.login-shell) .connection-login-trigger {
+    margin-top: -8px;
+}
+@media (max-width: 720px) {
+    body:has(.login-shell) .app-header {
+        height: 56px;
+        min-height: 56px;
+        padding-left: max(16px, env(safe-area-inset-left));
+        padding-right: max(16px, env(safe-area-inset-right));
+    }
+    body:has(.login-shell) .app-main:not(.app-main--authenticated) {
+        min-height: calc(100dvh - 56px - env(safe-area-inset-top));
+        padding: max(12px, 2vh) 16px max(12px, env(safe-area-inset-bottom));
+    }
+    body:has(.login-shell) .login-shell {
+        width: min(100%, 440px);
+        padding: 0;
+    }
+    body:has(.login-shell) .login-card {
+        gap: 16px;
+        padding: 22px 20px;
+    }
+    body:has(.login-shell) .login-brand {
+        padding-bottom: 13px;
+    }
+    body:has(.login-shell) .login-heading h1 {
+        font-size: 27px;
+    }
+}
+@media (max-height: 700px) {
+    body:has(.login-shell) .app-main:not(.app-main--authenticated) {
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+    body:has(.login-shell) .login-card {
+        gap: 12px;
+        padding-top: 17px;
+        padding-bottom: 17px;
+    }
+    body:has(.login-shell) .login-brand {
+        padding-bottom: 10px;
+    }
+    body:has(.login-shell) .login-heading p {
+        font-size: 12px;
+    }
+    body:has(.login-shell) .login-form {
+        gap: 10px;
+    }
+    body:has(.login-shell) .login-form input,
+    body:has(.login-shell) .login-form .btn,
+    body:has(.login-shell) .connection-login-trigger {
+        min-height: 40px;
+    }
+}
+@media (max-height: 560px) {
+    body:has(.login-shell) .app-main:not(.app-main--authenticated) {
+        align-items: start;
+    }
+    body:has(.login-shell) .login-shell {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+}
