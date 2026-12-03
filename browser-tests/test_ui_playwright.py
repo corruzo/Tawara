@@ -46,6 +46,17 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.set_default_timeout(10000)
             page.goto(base + "/setup")
             expect(page.get_by_role("heading", name="Configura tu negocio")).to_be_visible()
+            page.screenshot(path=str(artifacts / "setup-desktop.png"), full_page=True)
+            for width in (360, 390, 768, 1024, 1366, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(250)
+                dimensions = page.evaluate(
+                    "() => [innerWidth, document.documentElement.scrollWidth]"
+                )
+                assert dimensions[1] <= dimensions[0], {"setup": width, "dimensions": dimensions}
+                if width == 360:
+                    page.screenshot(path=str(artifacts / "setup-mobile-360.png"), full_page=True)
+            page.set_viewport_size({"width": 1440, "height": 900})
             page.get_by_label("Nombre del establecimiento").fill("Comercio demo")
             page.get_by_label("Nombre y apellido").fill("Usuario propietario")
             page.get_by_label("Usuario de acceso").fill("dueno")
