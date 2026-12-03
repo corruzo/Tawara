@@ -10,7 +10,7 @@ if not exist "pyproject.toml" (
  pause
  exit /b 1
 )
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8000/health; if ($r.StatusCode -eq 200 -and $r.Content -match '\"status\":\"ok\"') { exit 0 } } catch {}; exit 1"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8000/health; $j=$r.Content | ConvertFrom-Json; if ($r.StatusCode -eq 200 -and $j.status -eq 'ok') { exit 0 } } catch {}; exit 1"
 if %errorlevel% equ 0 (
  echo TAWAR ya esta activo en http://127.0.0.1:8000
  start "" "http://127.0.0.1:8000"
@@ -26,7 +26,7 @@ echo Iniciando servidor TAWAR en otra ventana...
 start "TAWAR - Servidor" cmd /k "cd /d ""%~dp0"" && uv run python -m tawar"
 echo Esperando health check...
 for /l %%i in (1,1,45) do (
- powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8000/health; if ($r.StatusCode -eq 200 -and $r.Content -match '\"status\":\"ok\"') { exit 0 } } catch {}; exit 1"
+ powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8000/health; $j=$r.Content | ConvertFrom-Json; if ($r.StatusCode -eq 200 -and $j.status -eq 'ok') { exit 0 } } catch {}; exit 1"
  if not errorlevel 1 (
   echo TAWAR esta listo. Abriendo navegador...
   start "" "http://127.0.0.1:8000"
