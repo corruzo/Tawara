@@ -115,49 +115,43 @@
                 <div><span class="eyebrow">Cuenta personal</span><h2 id="account-modal-title">Mi cuenta</h2></div>
                 <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">×</button>
             </header>
-            <div class="modal-body account-modal-body">
-                <div class="account-identity">
-                    <span class="account-avatar" aria-hidden="true">{% if name_parts|length > 1 %}{{ name_parts[0][0]|upper }}{{ name_parts[-1][0]|upper }}{% else %}{{ profile_name[:2]|upper }}{% endif %}</span>
-                    <div class="account-identity-copy"><h3>{{ profile_name }}</h3><span class="role-chip">{{ profile_role }}</span></div>
-                </div>
-                {% if request.query_params.get("account_error") %}
-                <div class="alert alert-error account-form-error" role="alert">{{ request.query_params.get("account_error") }}</div>
-                {% endif %}
-                <section class="account-section" aria-labelledby="account-profile-heading">
-                    <div class="account-section-heading">
-                        <span class="account-section-icon" aria-hidden="true">01</span>
-                        <div><h3 id="account-profile-heading">Datos del perfil</h3><p>Actualiza la información que se muestra en tu cuenta.</p></div>
+            <form method="POST" action="/account/update" class="account-unified-form">
+                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                <input type="hidden" name="return_to" value="{{ request.url.path }}">
+                <div class="modal-body account-modal-body">
+                    <div class="account-identity">
+                        <span class="account-avatar" aria-hidden="true">{% if name_parts|length > 1 %}{{ name_parts[0][0]|upper }}{{ name_parts[-1][0]|upper }}{% else %}{{ profile_name[:2]|upper }}{% endif %}</span>
+                        <div class="account-identity-copy"><h3>{{ profile_name }}</h3><span class="role-chip">{{ profile_role }}</span></div>
                     </div>
-                    <form method="POST" action="/account/profile" class="form-stack account-form">
-                        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-                        <input type="hidden" name="return_to" value="{{ request.url.path }}">
+                    {% if request.query_params.get("account_error") %}
+                    <div class="alert alert-error account-form-error" role="alert">{{ request.query_params.get("account_error") }}</div>
+                    {% endif %}
+                    <section class="account-section" aria-labelledby="account-profile-heading">
+                        <div class="account-section-heading">
+                            <span class="account-section-icon" aria-hidden="true">01</span>
+                            <div><h3 id="account-profile-heading">Datos del perfil</h3><p>Actualiza tu nombre y apellido. El usuario de acceso no se puede modificar.</p></div>
+                        </div>
                         <div class="account-profile-fields">
                             <div class="form-field"><label for="account-display-name">Nombre y apellido</label><input id="account-display-name" type="text" name="display_name" value="{{ profile_name }}" required maxlength="120" autocomplete="name"></div>
                             <div class="form-field"><label for="account-username">Usuario de acceso</label><input id="account-username" type="text" value="{{ nav_user.username }}" readonly><small class="field-help">No se puede modificar.</small></div>
                         </div>
-                        <button type="submit" class="btn btn-primary">Guardar perfil</button>
-                    </form>
-                </section>
-                <section class="account-section" aria-labelledby="account-security-heading">
-                    <div class="account-section-heading">
-                        <span class="account-section-icon account-section-icon--security" aria-hidden="true">02</span>
-                        <div><h3 id="account-security-heading">Seguridad</h3><p>Confirma tu clave actual para definir una nueva.</p></div>
-                    </div>
-                    <form method="POST" action="/account/secret" class="form-stack account-form">
-                        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-                        <input type="hidden" name="return_to" value="{{ request.url.path }}">
-                        <div class="account-secret-fields">
-                            <div class="form-field"><label for="account-current-secret">Clave actual</label><div class="password-field"><input id="account-current-secret" type="password" name="current_secret" required autocomplete="current-password"><button type="button" class="password-toggle" data-password-toggle="account-current-secret">Mostrar</button></div></div>
-                            <div class="form-field"><label for="account-new-secret">Nueva contraseña o PIN</label><div class="password-field"><input id="account-new-secret" type="password" name="new_secret" required autocomplete="new-password" aria-describedby="account-secret-help" {% if nav_user.role.value == "cashier" %}inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6"{% elif nav_user.role.value == "supervisor" %}inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6"{% else %}minlength="10" maxlength="512"{% endif %}><button type="button" class="password-toggle" data-password-toggle="account-new-secret">Mostrar</button></div><small class="field-help" id="account-secret-help">{% if nav_user.role.value == "cashier" %}PIN de cajero: 4 a 6 dígitos. Evita números repetidos o consecutivos.{% elif nav_user.role.value == "supervisor" %}PIN de supervisor: exactamente 6 dígitos. Evita números repetidos o consecutivos.{% else %}Contraseña de propietario: mínimo 10 caracteres.{% endif %}</small></div>
+                    </section>
+                    <section class="account-section" aria-labelledby="account-security-heading">
+                        <div class="account-section-heading">
+                            <span class="account-section-icon account-section-icon--security" aria-hidden="true">02</span>
+                            <div><h3 id="account-security-heading">Seguridad</h3><p>Opcional. Completa ambos campos únicamente si deseas cambiar tu contraseña o PIN.</p></div>
                         </div>
-                        <button type="submit" class="btn btn-quiet">Guardar nueva clave</button>
-                    </form>
-                </section>
-            </div>
-            <footer class="modal-footer account-modal-footer">
-                <span class="account-modal-hint">Puedes gestionar el cierre de sesión desde el menú de tu perfil.</span>
-                <button type="button" class="btn btn-primary" data-modal-close>Listo</button>
-            </footer>
+                        <div class="account-secret-fields">
+                            <div class="form-field"><label for="account-current-secret">Clave actual</label><div class="password-field"><input id="account-current-secret" type="password" name="current_secret" autocomplete="current-password"><button type="button" class="password-toggle" data-password-toggle="account-current-secret">Mostrar</button></div></div>
+                            <div class="form-field"><label for="account-new-secret">Nueva contraseña o PIN</label><div class="password-field"><input id="account-new-secret" type="password" name="new_secret" autocomplete="new-password" aria-describedby="account-secret-help" {% if nav_user.role.value == "cashier" %}inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6"{% elif nav_user.role.value == "supervisor" %}inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6"{% else %}minlength="10" maxlength="512"{% endif %}><button type="button" class="password-toggle" data-password-toggle="account-new-secret">Mostrar</button></div><small class="field-help" id="account-secret-help">{% if nav_user.role.value == "cashier" %}PIN de cajero: 4 a 6 dígitos. Evita números repetidos o consecutivos.{% elif nav_user.role.value == "supervisor" %}PIN de supervisor: exactamente 6 dígitos. Evita números repetidos o consecutivos.{% else %}Contraseña de propietario: mínimo 10 caracteres.{% endif %}</small></div>
+                        </div>
+                    </section>
+                </div>
+                <footer class="modal-footer account-modal-footer">
+                    <span class="account-modal-hint">Los cambios de clave cerrarán tu sesión para volver a ingresar de forma segura.</span>
+                    <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                </footer>
+            </form>
         </div>
     </dialog>
     {% endif %}
