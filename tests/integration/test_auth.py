@@ -299,8 +299,13 @@ def test_profile_name_can_be_updated(
     assert 'action="/account/update" class="account-unified-form"' in modal_page.text
 
     response = csrf_post(
-        "/account/profile",
-        data={"display_name": "Elena García", "return_to": "/"},
+        "/account/update",
+        data={
+            "display_name": "Elena García",
+            "current_secret": "",
+            "new_secret": "",
+            "return_to": "/",
+        },
         follow_redirects=False,
     )
     assert response.status_code == 303
