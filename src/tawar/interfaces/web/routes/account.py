@@ -92,6 +92,60 @@ def profile_submit(
     )
 
 
+@router.post("/account/update")
+def account_update_submit(
+    request: Request,
+    display_name: str = Form(...),
+    current_secret: str = Form(""),
+    new_secret: str = Form(""),
+    return_to: str | None = Form(None),
+    user: User = Depends(get_current_user),
+    user_svc: UserService = Depends(get_user_service),
+    auth_svc: AuthService = Depends(get_auth_service),
+) -> Any:
+    """Guarda el perfil y, opcionalmente, cambia la clave desde una única acción."""
+    has_current = bool(current_secret.strip())
+    has_new = bool(new_secret.strip())
+    if has_current != has_new:
+        return RedirectResponse(
+            url=_account_modal_url(
+                return_to or "/", error="Para cambiar la clave debes completar ambos campos."
+            ),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    try:
+        # Validar y aplicar el cambio de clave antes de modificar el perfil.
+        if has_current and has_new:
+            auth_svc.change_own_secret(
+                user.id,
+                current_secret,
+                new_secret,
+                device_id=getattr(request.state, "device_id", "unknown-device"),
+                ip=request.client.host if request.client else "127.0.0.1",
+            )
+        user_svc.update_display_name(user, user.id, display_name)
+    except (AuthenticationError, ValidationError) as exc:
+        return RedirectResponse(
+            url=_account_modal_url(return_to or "/", error=exc.message),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    if has_current and has_new:
+        response = RedirectResponse(
+            url="/login?toast=account-updated-secret",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+        clear_session_cookie(response, request.app.state.config)
+        clear_csrf_seed_cookie(response, request.app.state.config)
+        return response
+
+    return RedirectResponse(
+        url=_account_modal_url(return_to or "/", toast="profile-saved"),
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
 @router.get("/account/secret")
 def change_secret_page(
     user: User = Depends(get_current_user),
