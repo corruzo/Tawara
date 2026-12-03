@@ -2654,3 +2654,38 @@ body:has(.login-shell) .connection-login-trigger {
         margin-bottom: 0;
     }
 }
+
+
+/* Single-submit account form keeps one clear primary action. */
+.account-unified-form {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+    overflow: hidden;
+}
+.account-unified-form .account-modal-body {
+    min-height: 0;
+}
+.account-unified-form .account-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+.account-unified-form .account-modal-footer .btn {
+    flex: 0 0 auto;
+    min-width: 156px;
+}
+@media (max-width: 520px) {
+    .account-unified-form .account-modal-footer {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .account-unified-form .account-modal-footer .btn {
+        width: 100%;
+    }
+    .account-unified-form .account-modal-hint {
+        max-width: none;
+    }
+}
