@@ -847,3 +847,11 @@
         padding: 0;
     }
 }
+
+
+.catalog-readonly-actions { display: none; }
+@media (max-width: 560px) {
+    .catalog-products-table tbody td.catalog-readonly-actions {
+        display: grid;
+    }
+}
