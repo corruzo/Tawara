@@ -2280,3 +2280,261 @@ body {
         line-height: 1.45;
     }
 }
+
+
+/* Final pass: account dialog, sign-in screen and persistent top navigation. */
+.app-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    min-height: 68px;
+    box-shadow: 0 1px 0 #0b1f3a08;
+}
+.account-modal {
+    width: min(760px, calc(100vw - 32px));
+    max-width: 760px;
+    max-height: min(820px, calc(100dvh - 32px));
+}
+.account-modal-card {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: 100%;
+    max-height: min(820px, calc(100dvh - 32px));
+    overflow: hidden;
+}
+.account-modal-card > .modal-header,
+.account-modal-card > .modal-footer {
+    position: relative;
+    z-index: 1;
+    background: #fff;
+}
+.account-modal-card > .modal-header {
+    padding: 21px 25px;
+}
+.account-modal-card > .modal-header .eyebrow {
+    margin-bottom: 4px;
+    color: var(--orange);
+    letter-spacing: .09em;
+}
+.account-modal-card > .modal-header h2 {
+    font-size: 21px;
+    letter-spacing: -.025em;
+}
+.account-modal-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 23px 25px;
+    gap: 20px;
+}
+.account-identity {
+    gap: 14px;
+    padding: 15px 16px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: #f8fafc;
+}
+.account-avatar {
+    width: 50px;
+    height: 50px;
+    border: 1px solid #f8d7c2;
+    font-size: 15px;
+}
+.account-identity-copy {
+    display: grid;
+    min-width: 0;
+    gap: 5px;
+}
+.account-identity h3 {
+    margin: 0;
+    color: var(--navy);
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+.account-identity .role-chip {
+    width: fit-content;
+}
+.account-section {
+    padding-top: 20px;
+}
+.account-section-heading {
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.account-section-heading h3 {
+    color: var(--navy);
+    font-size: 14px;
+}
+.account-section-heading p {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.account-section-icon {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 9px;
+}
+.account-form {
+    gap: 15px;
+}
+.account-form .btn {
+    justify-self: start;
+    min-width: 150px;
+}
+.account-profile-fields,
+.account-secret-fields {
+    gap: 14px;
+}
+.account-modal-footer {
+    padding: 15px 25px;
+    background: #fbfcfd;
+}
+.account-modal-hint {
+    max-width: 330px;
+    line-height: 1.45;
+}
+.login-shell {
+    width: min(100%, 500px);
+    max-width: 500px;
+    min-height: calc(100dvh - 188px);
+    padding: 42px 18px;
+}
+.login-card {
+    gap: 24px;
+    padding: clamp(28px, 5vw, 42px);
+    border-color: #e5eaf0;
+    border-radius: 18px;
+    box-shadow: 0 16px 48px #0b1f3a0d;
+}
+.login-brand {
+    gap: 12px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #edf0f3;
+}
+.login-brand .brand-mark {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--orange);
+    font-size: 26px;
+}
+.login-brand strong {
+    font-size: 16px;
+}
+.login-brand span:not(.brand-mark) {
+    margin-top: 2px;
+    font-size: 11px;
+}
+.login-heading {
+    margin: 0;
+}
+.login-heading .eyebrow {
+    color: var(--orange);
+}
+.login-heading h1 {
+    margin-bottom: 8px;
+    font-size: clamp(27px, 4vw, 32px);
+    letter-spacing: -.04em;
+}
+.login-heading p {
+    max-width: 38ch;
+    margin-bottom: 0;
+    font-size: 13px;
+    line-height: 1.6;
+}
+.login-form {
+    gap: 18px;
+}
+.login-form .form-field {
+    gap: 8px;
+}
+.login-form label {
+    font-size: 12px;
+}
+.login-form input {
+    min-height: 48px;
+    border-radius: 10px;
+}
+.login-form .btn {
+    min-height: 48px;
+    margin-top: 3px;
+    font-size: 13px;
+}
+.connection-login-trigger {
+    min-height: 46px;
+    margin-top: -9px;
+}
+@media (min-width: 721px) {
+    .app-header {
+        min-height: 68px;
+    }
+}
+@media (max-width: 720px) {
+    .mobile-topbar {
+        position: fixed;
+        inset: 0 0 auto;
+        z-index: 45;
+        height: calc(56px + env(safe-area-inset-top));
+        padding-top: env(safe-area-inset-top);
+        padding-left: max(16px, env(safe-area-inset-left));
+        padding-right: max(16px, env(safe-area-inset-right));
+        box-shadow: 0 1px 0 #0b1f3a0a;
+    }
+    .app-main {
+        padding-top: calc(80px + env(safe-area-inset-top));
+    }
+    .app-sidebar {
+        z-index: 50;
+    }
+    .mobile-nav-backdrop {
+        z-index: 49;
+    }
+    .login-shell {
+        min-height: calc(100dvh - 56px - env(safe-area-inset-top));
+        padding: 24px 0;
+    }
+    .account-modal {
+        width: calc(100vw - 20px);
+        max-height: calc(100dvh - 20px);
+    }
+    .account-modal-card {
+        max-height: calc(100dvh - 20px);
+    }
+    .account-modal-card > .modal-header {
+        padding: 16px 18px;
+    }
+    .account-modal-body {
+        padding: 17px 18px;
+        gap: 16px;
+    }
+    .account-section {
+        padding-top: 16px;
+    }
+    .account-section-heading {
+        margin-bottom: 13px;
+    }
+    .account-form .btn {
+        width: 100%;
+    }
+    .account-modal-footer {
+        padding: 13px 18px;
+    }
+}
+@media (max-width: 420px) {
+    .login-card {
+        padding: 24px 19px;
+        gap: 21px;
+    }
+    .login-brand {
+        padding-bottom: 17px;
+    }
+    .account-identity {
+        padding: 12px;
+    }
+    .account-modal-footer .btn {
+        grid-column: 1 / -1;
+    }
+}
