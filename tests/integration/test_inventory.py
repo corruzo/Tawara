@@ -312,7 +312,7 @@ def test_csv_import_requires_preview_and_creates_products_with_opening_movements
     )
     assert preview.status_code == 200
     assert "Revisar importación" in preview.text
-    assert "inventory-workspace.css?v=6" in preview.text
+    assert "inventory-workspace.css?v=7" in preview.text
     assert "Agua 500 ml" in preview.text
     assert "No se ha guardado ningún producto todavía" in preview.text
     assert db_connection.execute("SELECT COUNT(*) FROM inventory_product").fetchone()[0] == 0
