@@ -2263,3 +2263,20 @@ body {
     .user-table td:last-child { min-width: 0; }
     .user-table .row-actions { flex-wrap: wrap; }
 }
+
+
+.audit-scroll-hint {
+    display: none;
+}
+@media (max-width: 720px) {
+    .audit-scroll-hint {
+        display: block;
+        margin: 0;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+        background: #f7f9fb;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.45;
+    }
+}
