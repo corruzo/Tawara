@@ -114,6 +114,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.screenshot(path=str(artifacts / "personnel-desktop.png"), full_page=True)
             for width in (360, 390, 768, 1024, 1366, 1920):
                 page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(250)
                 dimensions = page.evaluate(
                     "() => [innerWidth, document.documentElement.scrollWidth]"
                 )
@@ -137,6 +138,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.screenshot(path=str(artifacts / "audit-desktop.png"), full_page=True)
             for width in (360, 390, 768, 1024, 1366, 1920):
                 page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(250)
                 dimensions = page.evaluate(
                     "() => [innerWidth, document.documentElement.scrollWidth]"
                 )
@@ -152,6 +154,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.screenshot(path=str(artifacts / "account-desktop.png"), full_page=True)
             for width in (360, 390, 768, 1024, 1366, 1920):
                 page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(250)
                 dimensions = page.evaluate(
                     "() => [innerWidth, document.documentElement.scrollWidth]"
                 )
@@ -166,6 +169,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.screenshot(path=str(artifacts / "locked-desktop.png"), full_page=True)
             for width in (360, 390, 768, 1024, 1366, 1920):
                 page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(250)
                 dimensions = page.evaluate(
                     "() => [innerWidth, document.documentElement.scrollWidth]"
                 )
@@ -178,6 +182,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
             page.screenshot(path=str(artifacts / "login-desktop.png"), full_page=True)
             for width in (360, 390, 768, 1024, 1366, 1920):
                 page.set_viewport_size({"width": width, "height": 900})
+                page.wait_for_timeout(250)
                 dimensions = page.evaluate(
                     "() => [innerWidth, document.documentElement.scrollWidth]"
                 )
