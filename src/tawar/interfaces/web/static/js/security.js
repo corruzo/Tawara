@@ -11,6 +11,7 @@
     const toastMessages = {
         "profile-saved": ["Perfil actualizado", "success"],
         "secret-updated": ["Clave actualizada. Inicia sesión nuevamente.", "success"],
+        "account-updated-secret": ["Cambios guardados. Inicia sesión con tu nueva clave.", "success"],
         "user-created": ["Usuario creado correctamente", "success"],
         "user-updated": ["Datos del usuario actualizados", "success"],
         "role-updated": ["Rol actualizado", "success"],
