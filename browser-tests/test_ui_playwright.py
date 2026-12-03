@@ -155,6 +155,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
                 )
                 assert dimensions[1] <= dimensions[0], {"audit": width, "dimensions": dimensions}
                 if width == 360:
+                    expect(page.locator(".audit-scroll-hint")).to_be_visible()
                     page.screenshot(path=str(artifacts / "audit-mobile-360.png"), full_page=True)
             page.set_viewport_size({"width": 1440, "height": 900})
             page.locator("[data-profile-toggle]").click()
