@@ -602,3 +602,50 @@ def test_adjustment_limit_and_missing_product_errors_are_actionable(
     )
     assert missing.status_code == 303
     assert "error=" in missing.headers["location"]
+
+
+def test_repeated_stock_movement_request_is_applied_only_once(
+    client, csrf_post, db_connection
+):
+    _login_owner(client, csrf_post, db_connection)
+    csrf_post(
+        "/inventory/catalog/create",
+        data={
+            "name": "Producto con reintento",
+            "sku": "RETRY-01",
+            "unit": "unidad",
+            "initial_stock": "8",
+            "minimum_stock": "2",
+        },
+        follow_redirects=False,
+    )
+    product = db_connection.execute(
+        "SELECT id FROM inventory_product WHERE sku = 'RETRY-01'"
+    ).fetchone()
+    assert product is not None
+    movement = {
+        "movement_type": "in",
+        "quantity": "2",
+        "reason": "Entrada con reintento",
+        "idempotency_key": "retryable-movement-0001",
+    }
+    first = csrf_post(
+        f"/inventory/catalog/{product['id']}/movement",
+        data=movement,
+        follow_redirects=False,
+    )
+    retry = csrf_post(
+        f"/inventory/catalog/{product['id']}/movement",
+        data=movement,
+        follow_redirects=False,
+    )
+    assert first.status_code == 303
+    assert retry.status_code == 303
+    stock = db_connection.execute(
+        "SELECT stock_milli FROM inventory_product WHERE id = ?", (product["id"],)
+    ).fetchone()
+    assert stock["stock_milli"] == 10000
+    movements = db_connection.execute(
+        "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?", (product["id"],)
+    ).fetchone()[0]
+    assert movements == 2
