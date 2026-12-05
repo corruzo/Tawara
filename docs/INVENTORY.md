@@ -122,6 +122,8 @@ Reportes:
 - La búsqueda existente del catálogo puede recibir lectores USB que escriben como teclado.
 - Los formularios usan claves de idempotencia para movimientos, ajustes, conteos, transferencias, órdenes y recepciones.
 - La operación de escritura usa transacciones inmediatas; una segunda salida concurrente vuelve a leer el saldo después de adquirir el lock.
+- Stock negativo permanece bloqueado. El esquema legado mantiene un CHECK sobre el saldo agregado; no se permite activar negativos mediante configuración sin una migración de reconstrucción.
+- El esquema incluye `image_path`, pero no hay todavía un flujo de carga, validación, almacenamiento ni presentación de imágenes de producto.
 - No se usa sincronización cloud ni colas remotas.
 - La cámara del teléfono no se activa en HTTP LAN: los navegadores exigen contexto seguro para `getUserMedia`/BarcodeDetector. Para habilitarla en red local hace falta configurar HTTPS y confiar el certificado en los teléfonos. No se debe prometer lectura por cámara hasta desplegar HTTPS.
 - El formulario web conserva el texto mientras la página permanezca abierta; no hay todavía cola offline persistente de formularios ni sincronización en segundo plano.
