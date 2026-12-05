@@ -313,6 +313,7 @@
 <dialog class="app-modal" id="movement-modal" aria-labelledby="movement-title">
     <form method="POST" action="/inventory/catalog/0/movement" class="modal-card" data-movement-form>
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <input type="hidden" name="idempotency_key" value="{{ movement_idempotency_key }}">
         <header class="modal-header">
             <div>
                 <span class="eyebrow">CONTROL DE EXISTENCIAS</span>
