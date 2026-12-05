@@ -118,7 +118,10 @@ async def preview_product_import(
     raw = await file.read(100_001)
     if len(raw) > 100_000:
         return RedirectResponse(
-            url="/inventory/catalog?error=El%20archivo%20supera%20el%20l%C3%ADmite%20de%20100%20KB.",
+            url=(
+                "/inventory/catalog?error="
+                "El%20archivo%20supera%20el%20l%C3%ADmite%20de%20100%20KB."
+            ),
             status_code=status.HTTP_303_SEE_OTHER,
         )
     try:
@@ -620,7 +623,8 @@ def create_inventory_transfer(
         )
     try:
         service.create_transfer(
-            actor, from_warehouse_id, to_warehouse_id, list(zip(product_ids, quantities, strict=True)),
+            actor, from_warehouse_id, to_warehouse_id,
+            list(zip(product_ids, quantities, strict=True)),
             notes, idempotency_key,
         )
     except DomainError as exc:
