@@ -617,7 +617,7 @@ class InventoryOperationsService:
                     stock_before_milli, stock_after_milli, source_cost_amount, currency,
                     exchange_rate, unit_cost_usd_micros, cost_method, reason, reference_document,
                     idempotency_key, reversal_of_id, actor_user_id, created_at_utc
-                ) VALUES (?, ?, ?, 'reversal', ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?)""",
+                ) VALUES (?, ?, ?, 'reversal', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?)""",
                 (
                     int(original["product_id"]), int(original["warehouse_id"]), original["lot_id"],
                     int(original["quantity_milli"]),
