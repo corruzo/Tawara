@@ -386,11 +386,12 @@ def create_stock_movement(
 @router.post("/categories/create")
 def create_category(
     name: str = Form(...),
+    parent_id: int | None = Form(None),
     actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
 ) -> RedirectResponse:
     try:
-        service.create_category(actor, name)
+        service.create_category(actor, name, parent_id)
     except DomainError as exc:
         return RedirectResponse(
             url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
@@ -421,6 +422,27 @@ def rename_category(
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
+
+
+
+@router.post("/categories/{category_id}/parent")
+def update_category_parent(
+    category_id: int,
+    parent_id: int | None = Form(None),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryService = Depends(get_inventory_service),
+) -> RedirectResponse:
+    try:
+        service.set_category_parent(actor, category_id, parent_id)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/catalog?toast=category-parent-updated",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
 
 @router.post("/categories/{category_id}/status")
 def update_category_status(
