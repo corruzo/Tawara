@@ -327,8 +327,12 @@ class InventoryService:
         unit: str,
         initial_stock: str,
         minimum_stock: str,
+        description: str = "",
+        maximum_stock: str = "",
+        reorder_point: str = "",
+        track_lots: bool = False,
     ) -> int:
-        self._require(actor, Permission.MANAGE_INVENTORY)
+        self._require(actor, Permission.CREATE_INVENTORY_PRODUCTS)
         clean_name = " ".join(name.split())
         clean_sku = sku.strip() or None
         clean_barcode = barcode.strip() or None
@@ -339,6 +343,15 @@ class InventoryService:
             raise ValidationError("Seleccione una unidad de medida válida.")
         opening = quantity_to_milli(initial_stock, allow_zero=True) if initial_stock.strip() else 0
         minimum = quantity_to_milli(minimum_stock, allow_zero=True) if minimum_stock.strip() else 0
+        maximum = quantity_to_milli(maximum_stock, allow_zero=True) if maximum_stock.strip() else None
+        reorder = quantity_to_milli(reorder_point, allow_zero=True) if reorder_point.strip() else minimum
+        clean_description = description.strip()
+        if len(clean_description) > 2000:
+            raise ValidationError("La descripción no puede superar 2.000 caracteres.")
+        if maximum is not None and maximum < minimum:
+            raise ValidationError("La existencia máxima no puede ser inferior al mínimo.")
+        if maximum is not None and reorder > maximum:
+            raise ValidationError("El punto de reorden no puede superar la existencia máxima.")
         if clean_sku and len(clean_sku) > 64:
             raise ValidationError("El código interno no puede superar 64 caracteres.")
         if clean_barcode and len(clean_barcode) > 64:
@@ -362,8 +375,9 @@ class InventoryService:
                     """
                     INSERT INTO inventory_product
                     (sku, barcode, name, category_id, unit, stock_milli,
-                     minimum_stock_milli, created_at_utc, updated_at_utc)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     minimum_stock_milli, description, maximum_stock_milli,
+                     reorder_point_milli, track_lots, created_at_utc, updated_at_utc)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         clean_sku,
@@ -373,6 +387,10 @@ class InventoryService:
                         unit,
                         opening,
                         minimum,
+                        clean_description,
+                        maximum,
+                        reorder,
+                        int(track_lots),
                         now,
                         now,
                     ),
@@ -394,7 +412,17 @@ class InventoryService:
                 self._audit.record(
                     "inventory_product_created",
                     actor.id,
-                    {"product_id": product_id, "sku": clean_sku, "initial_stock_milli": opening},
+                    {
+                        "product_id": product_id,
+                        "before": None,
+                        "after": {
+                            "name": clean_name, "sku": clean_sku, "barcode": clean_barcode,
+                            "category_id": category_id, "unit": unit,
+                            "stock_milli": opening, "minimum_stock_milli": minimum,
+                            "maximum_stock_milli": maximum, "reorder_point_milli": reorder,
+                            "track_lots": track_lots,
+                        },
+                    },
                 )
                 return product_id
         except sqlite3.IntegrityError as exc:
