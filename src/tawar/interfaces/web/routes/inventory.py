@@ -438,7 +438,6 @@ def rename_category(
     )
 
 
-
 @router.post("/categories/{category_id}/parent")
 def update_category_parent(
     category_id: int,
@@ -457,6 +456,7 @@ def update_category_parent(
         url="/inventory/catalog?toast=category-parent-updated",
         status_code=status.HTTP_303_SEE_OTHER,
     )
+
 
 @router.post("/categories/{category_id}/status")
 def update_category_status(
@@ -1300,8 +1300,7 @@ def export_inventory_kardex_xlsx(
         movement_type=movement_type,
         start_date=start_date,
         end_date=(
-            date.fromisoformat(end_date).isoformat() + "T23:59:59.999999"
-            if end_date else None
+            date.fromisoformat(end_date).isoformat() + "T23:59:59.999999" if end_date else None
         ),
         limit=1000,
     )
