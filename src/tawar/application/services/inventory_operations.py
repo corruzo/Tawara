@@ -607,14 +607,17 @@ class InventoryOperationsService:
                     )
             cursor = self._conn.execute(
                 """INSERT INTO inventory_ledger (
-                    product_id, warehouse_id, lot_id, movement_type, quantity_milli, delta_milli,
+                    product_id, warehouse_id, lot_id, movement_type, quantity_milli,
+                    entered_quantity_milli, unit_conversion_id, delta_milli,
                     stock_before_milli, stock_after_milli, source_cost_amount, currency,
                     exchange_rate, unit_cost_usd_micros, cost_method, reason, reference_document,
                     idempotency_key, reversal_of_id, actor_user_id, created_at_utc
                 ) VALUES (?, ?, ?, 'reversal', ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?)""",
                 (
                     int(original["product_id"]), int(original["warehouse_id"]), original["lot_id"],
-                    int(original["quantity_milli"]), -original_delta, before, after,
+                    int(original["quantity_milli"]),
+                    int(original["entered_quantity_milli"] or original["quantity_milli"]),
+                    original["unit_conversion_id"], -original_delta, before, after,
                     original["source_cost_amount"], original["currency"], original["exchange_rate"],
                     original_cost, clean_reason, f"Reverso de #{movement_id}", key, movement_id,
                     actor.id, now,
