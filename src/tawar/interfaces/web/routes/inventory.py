@@ -235,6 +235,10 @@ def create_product(
     unit: str = Form(...),
     initial_stock: str = Form(""),
     minimum_stock: str = Form(""),
+    description: str = Form(""),
+    maximum_stock: str = Form(""),
+    reorder_point: str = Form(""),
+    track_lots: bool = Form(False),
     actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
 ) -> Any:
@@ -248,6 +252,10 @@ def create_product(
             unit=unit,
             initial_stock=initial_stock,
             minimum_stock=minimum_stock,
+            description=description,
+            maximum_stock=maximum_stock,
+            reorder_point=reorder_point,
+            track_lots=track_lots,
         )
     except DomainError as exc:
         return RedirectResponse(
@@ -269,6 +277,10 @@ def edit_product(
     category: str = Form(""),
     unit: str = Form(...),
     minimum_stock: str = Form(""),
+    description: str = Form(""),
+    maximum_stock: str = Form(""),
+    reorder_point: str = Form(""),
+    track_lots: bool = Form(False),
     return_to: str = Form("/inventory/catalog"),
     actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
@@ -288,6 +300,10 @@ def edit_product(
             category=category,
             unit=unit,
             minimum_stock=minimum_stock,
+            description=description,
+            maximum_stock=maximum_stock,
+            reorder_point=reorder_point,
+            track_lots=track_lots,
         )
     except DomainError as exc:
         return RedirectResponse(
