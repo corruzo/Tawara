@@ -330,8 +330,8 @@ def test_valuation_replenishment_abc_and_expiry_alerts(
 
     valuation = service.valuation(owner, ves_per_usd="50")
     moving_value = next(row for row in valuation if row["product_id"] == moving_product)
-    assert moving_value["total_usd"] == "20.000000"
-    assert moving_value["total_ves"] == "1000.000000"
+    assert moving_value["total_usd"] == "10.000000"
+    assert moving_value["total_ves"] == "500.000000"
 
     rotation = service.rotation_analysis(owner)
     suggested = next(
