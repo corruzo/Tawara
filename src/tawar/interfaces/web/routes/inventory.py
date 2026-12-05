@@ -1108,8 +1108,8 @@ def inventory_valuation_report(
             "selected_warehouse": warehouse_id,
             "selected_category": category_id,
             "ves_per_usd": ves_per_usd,
-            "total_usd": sum(Decimal(str(row["total_usd"])) for row in rows),
-            "total_ves": sum(Decimal(str(row["total_ves"])) for row in rows),
+            "total_usd": f"{sum(Decimal(str(row['total_usd'])) for row in rows):.2f}",
+            "total_ves": f"{sum(Decimal(str(row['total_ves'])) for row in rows):.2f}",
         },
     )
 
