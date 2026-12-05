@@ -435,6 +435,7 @@ def test_unit_conversion_is_recorded_and_applied_in_base_units(
     assert movement["quantity_milli"] == 48000
     assert movement["entered_quantity_milli"] == 2000
     assert movement["unit_conversion_id"] == conversion_id
+    assert movement["unit_cost_usd_micros"] == 2_000_000
     stock = db_connection.execute(
         "SELECT quantity_milli FROM inventory_stock WHERE product_id = ?", (product_id,)
     ).fetchone()
