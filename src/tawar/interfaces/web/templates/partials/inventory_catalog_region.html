@@ -31,6 +31,7 @@
         </div>
         {% if can_manage %}
         <div class="page-header-actions">
+            <a class="btn btn-quiet" href="/inventory/workspace">Operaciones</a>
             <a class="btn btn-quiet" href="/inventory/catalog/export?search={{ search|urlencode }}&state={{ state }}&stock={{ stock }}&category_id={{ category_id }}">Exportar CSV</a>
             <button type="button" class="btn btn-quiet" data-modal-open="import-products-modal">Importar CSV</button>
             <button type="button" class="btn btn-primary" data-modal-open="new-product-modal">
