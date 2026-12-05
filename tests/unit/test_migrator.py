@@ -96,7 +96,9 @@ def test_inventory_upgrade_preserves_legacy_movements_and_stock(tmp_path: Path) 
     from tawar.infrastructure.security.hasher import hash_secret
 
     connection = create_connection(tmp_path / "legacy_inventory.db")
-    source_migrations = Path(__file__).resolve().parents[2] / "src/tawar/infrastructure/db/migrations"
+    source_migrations = (
+        Path(__file__).resolve().parents[2] / "src/tawar/infrastructure/db/migrations"
+    )
     legacy_migrations = tmp_path / "legacy_migrations"
     legacy_migrations.mkdir()
     for migration in sorted(source_migrations.glob("000[1-8]_*.sql")):
