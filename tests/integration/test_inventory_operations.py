@@ -256,15 +256,16 @@ def test_concurrent_sales_cannot_oversell_stock(temp_db_path, fake_clock):
         "SELECT quantity_milli FROM inventory_stock WHERE product_id = ?", (product_id,)
     ).fetchone()
     assert stock["quantity_milli"] == 3000
-    assert verify_conn.execute(
-        "SELECT COUNT(*) FROM inventory_ledger WHERE movement_type = 'sale_out'"
-    ).fetchone()[0] == 1
+    assert (
+        verify_conn.execute(
+            "SELECT COUNT(*) FROM inventory_ledger WHERE movement_type = 'sale_out'"
+        ).fetchone()[0]
+        == 1
+    )
     verify_conn.close()
 
 
-def test_valuation_replenishment_abc_and_expiry_alerts(
-    db_connection, uow, fake_clock
-):
+def test_valuation_replenishment_abc_and_expiry_alerts(db_connection, uow, fake_clock):
     from datetime import timedelta
 
     owner, _ = _actors(db_connection)
@@ -329,8 +330,7 @@ def test_valuation_replenishment_abc_and_expiry_alerts(
 
     rotation = service.rotation_analysis(owner)
     suggested = next(
-        row for row in rotation["reorder_suggestions"]
-        if row["product_id"] == moving_product
+        row for row in rotation["reorder_suggestions"] if row["product_id"] == moving_product
     )
     assert suggested["suggested_milli"] >= 1000
     assert any(row["product_id"] == slow_product for row in rotation["no_rotation"])
