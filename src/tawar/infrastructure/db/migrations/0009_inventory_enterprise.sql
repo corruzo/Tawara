@@ -122,6 +122,7 @@ CREATE TABLE inventory_transfer (
     from_warehouse_id INTEGER NOT NULL REFERENCES inventory_warehouse(id) ON DELETE RESTRICT,
     to_warehouse_id INTEGER NOT NULL REFERENCES inventory_warehouse(id) ON DELETE RESTRICT,
     status TEXT NOT NULL CHECK (status IN ('requested', 'in_transit', 'received', 'cancelled')),
+    idempotency_key TEXT NOT NULL UNIQUE,
     notes TEXT NOT NULL DEFAULT '',
     requested_by_user_id INTEGER NOT NULL REFERENCES user(id),
     received_by_user_id INTEGER REFERENCES user(id),
@@ -138,6 +139,7 @@ CREATE TABLE inventory_transfer_line (
     requested_quantity_milli INTEGER NOT NULL CHECK (requested_quantity_milli > 0),
     shipped_quantity_milli INTEGER NOT NULL DEFAULT 0 CHECK (shipped_quantity_milli >= 0),
     received_quantity_milli INTEGER NOT NULL DEFAULT 0 CHECK (received_quantity_milli >= 0),
+    unit_cost_usd_micros INTEGER NOT NULL DEFAULT 0 CHECK (unit_cost_usd_micros >= 0),
     UNIQUE (transfer_id, product_id, lot_id)
 );
 
