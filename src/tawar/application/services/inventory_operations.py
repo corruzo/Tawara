@@ -222,16 +222,16 @@ class InventoryOperationsService:
 
     def _cost_in_usd_micros(
         self, amount: str | None, currency: str, exchange_rate: str
-    ) -> tuple[str | None, str | None, int | None]:
-        if amount is None or not amount.strip():
-            return None, None, None
+    ) -> tuple[str | None, str, int | None]:
         clean_currency = currency.strip().upper()
         if clean_currency not in {"USD", "VES"}:
             raise ValidationError("La moneda del costo debe ser USD o VES.")
-        source_amount = _decimal(amount, "costo unitario", allow_zero=True)
         rate = _decimal(exchange_rate, "tasa de cambio")
         if clean_currency == "USD" and rate != Decimal("1"):
             raise ValidationError("Para costos USD la tasa de cambio debe ser 1.")
+        if amount is None or not amount.strip():
+            return None, clean_currency, None
+        source_amount = _decimal(amount, "costo unitario", allow_zero=True)
         usd_amount = source_amount if clean_currency == "USD" else source_amount / rate
         micros = int((usd_amount * Decimal(1_000_000)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
         return _money_text(source_amount), clean_currency, micros
@@ -264,6 +264,8 @@ class InventoryOperationsService:
         clean_reason = " ".join(reason.split())
         if not clean_reason or len(clean_reason) > 240:
             raise ValidationError("El motivo es obligatorio (máximo 240 caracteres).")
+        before = int(stock["quantity_milli"])
+        average_before = int(stock["average_cost_usd_micros"])
         source_amount, clean_currency, cost_micros = self._cost_in_usd_micros(
             unit_cost_amount, currency, exchange_rate
         )
@@ -272,7 +274,9 @@ class InventoryOperationsService:
                 raise ValidationError("El costo transferido no es válido.")
             cost_micros = unit_cost_usd_micros_override
             source_amount = None
-            clean_currency = currency.upper() if currency.upper() in {"USD", "VES"} else "USD"
+        if cost_micros is None:
+            cost_micros = average_before
+            source_amount = None
         normalized_rate = _money_text(_decimal(exchange_rate, "tasa"))
         previous = self._conn.execute(
             """SELECT id, product_id, warehouse_id, movement_type, quantity_milli,
@@ -297,8 +301,6 @@ class InventoryOperationsService:
                 return int(previous["id"])
             raise ConflictError("La clave de idempotencia ya fue utilizada por otra operación.")
 
-        before = int(stock["quantity_milli"])
-        average_before = int(stock["average_cost_usd_micros"])
         if movement_type in POSITIVE_MOVEMENTS:
             delta = quantity_milli
         elif movement_type in NEGATIVE_MOVEMENTS:
@@ -329,10 +331,6 @@ class InventoryOperationsService:
 
         if movement_type == "purchase_in" and cost_micros is None:
             raise ValidationError("La recepción por compra requiere costo unitario y tasa.")
-        if cost_micros is None:
-            cost_micros = average_before
-            clean_currency = currency.upper() if currency.upper() in {"USD", "VES"} else "USD"
-            source_amount = None
         if movement_type in POSITIVE_MOVEMENTS and after > 0:
             if before <= 0 or average_before == 0:
                 average_after = cost_micros
