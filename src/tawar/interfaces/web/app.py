@@ -53,6 +53,24 @@ from tawar.interfaces.web.security_headers import apply_security_headers
 logger = logging.getLogger(__name__)
 
 
+def backup_existing_database_before_migrations(config: Config) -> None:
+    """Create and verify a snapshot before applying any pending schema upgrade."""
+    if not config.db_path.is_file():
+        return
+    with connection_scope(config.db_path) as probe_conn:
+        current_version = Migrator(probe_conn).get_current_schema_version()
+    if current_version <= 0 or current_version >= 9:
+        return
+    backup_manager = SqliteBackupManager(config.db_path, config.backup_storage_dir)
+    manifest = backup_manager.create_backup()
+    backup_manager.validate_backup(manifest.backup_id)
+    logger.info(
+        "Backup preventivo validado antes de migrar: %s (esquema %d)",
+        manifest.backup_id,
+        manifest.schema_version,
+    )
+
+
 def create_app(
     config: Config,
     clock: ClockPort | None = None,
@@ -69,22 +87,7 @@ def create_app(
             allow_same_process_reentry=True,
         ):
             try:
-                # Before a schema upgrade, preserve and validate the existing installation.
-                # A fresh/empty database has no user data and does not need a snapshot.
-                if config.db_path.is_file():
-                    with connection_scope(config.db_path) as probe_conn:
-                        current_version = Migrator(probe_conn).get_current_schema_version()
-                    if current_version > 0 and current_version < 9:
-                        backup_manager = SqliteBackupManager(
-                            config.db_path, config.backup_storage_dir
-                        )
-                        manifest = backup_manager.create_backup()
-                        backup_manager.validate_backup(manifest.backup_id)
-                        logger.info(
-                            "Backup preventivo validado antes de migrar: %s (esquema %d)",
-                            manifest.backup_id,
-                            manifest.schema_version,
-                        )
+                backup_existing_database_before_migrations(config)
                 with connection_scope(config.db_path) as migration_conn:
                     applied = Migrator(migration_conn).run_migrations()
             except Exception:
