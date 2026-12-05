@@ -65,7 +65,7 @@ def build_xlsx(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> bytes:
         '<Relationship Id="rId1" '
         'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
         'Target="worksheets/sheet1.xml"/>'
-        '</Relationships>'
+        "</Relationships>"
     )
     output = BytesIO()
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
