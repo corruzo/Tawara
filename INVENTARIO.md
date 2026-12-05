@@ -1,50 +1,30 @@
-# Inventario Tawara — implementación y registro de cambios
+# Inventario Tawara — estado de implementación
 
 **Rama:** `feature/inventario-2026-12-04`  
-**Base de trabajo:** `auditoria/tawara-2026-12-04` (commit `1c6e89d6f202d98af5f5677588f21eff307ae745`). Esta base conserva las correcciones de auditoría que aún no están integradas en `main`.  
-**Estado:** en desarrollo; no se ha aplicado ninguna migración a una base de datos de usuario.
+**Base:** `auditoria/tawara-2026-12-04`, commit `1c6e89d6f202d98af5f5677588f21eff307ae745`.  
+**Último cambio funcional:** kardex, valorización, exportación CSV/XLSX e informe operativo.  
+**Estado:** implementación avanzada, todavía no lista para desplegar en datos reales hasta completar la verificación de migración en una copia de la base local.
 
-## 1. Estado inicial y stack detectado
+## 1. Estado inicial y stack
 
-### Stack verificado en el repositorio
+### Stack detectado en el repositorio
 
 - Python 3.12+.
-- FastAPI + Uvicorn; vistas HTML con Jinja2 y JavaScript/CSS propios (HTMX/SSE para actualizaciones parciales).
-- SQLite con SQL explícito mediante `sqlite3`; **no hay ORM**.
-- Migraciones SQL secuenciales en `src/tawar/infrastructure/db/migrations`, ejecutadas por `Migrator` con transacción por migración y checksum SHA-256.
-- Gestor: `uv`; build: Hatchling / `uv build`.
-- Calidad: `pytest`, Ruff (lint/format) y mypy estricto.
-- Design system existente: `DESIGN.md` y `docs/FRONTEND_DESIGN_SYSTEM.md`; se deben respetar. No añadir dependencias ni servicios externos.
+- FastAPI + Uvicorn; Jinja2, JavaScript y CSS propios.
+- SQLite mediante `sqlite3` y SQL explícito; no hay ORM.
+- Migraciones SQL secuenciales en `src/tawar/infrastructure/db/migrations`, con checksum SHA-256.
+- Gestor `uv`; pruebas con pytest; Ruff para lint/formato; mypy estricto; empaquetado Hatchling.
+- Sin nuevas dependencias ni servicios externos añadidos.
 
-### Cómo funciona hoy
+### Módulo previo
 
-- Tablas originales: `inventory_category`, `inventory_product` e `inventory_movement` (migración 0007); migración 0008 conecta cambios de inventario con SSE.
-- `InventoryService` contiene catálogo, categorías, importación CSV y registro simple de movimientos. Las rutas están en `src/tawar/interfaces/web/routes/inventory.py`.
-- Los productos guardan un único `stock_milli` agregado y `minimum_stock_milli`; la cantidad usa enteros en milésimas.
-- El movimiento simple acepta `opening`, `in`, `out` y `adjustment`; registra cantidad, delta, saldo antes/después, motivo, idempotencia, usuario y fecha. Triggers impiden UPDATE/DELETE del historial.
-- La creación/importación de productos genera movimiento de saldo inicial; el detalle muestra los últimos movimientos.
-- Categorías planas con desactivación; SKU y barcode únicos; productos con historial se archivan.
-- Roles: CASHIER, SUPERVISOR y OWNER. Permisos actuales de inventario: `VIEW_INVENTORY` y `MANAGE_INVENTORY`. El cajero solo consulta; supervisor y dueño administran.
-- Auditoría central encadenada SHA-256, escrita dentro de la transacción de negocio cuando el servicio la invoca.
-- No hay almacenes, saldos por ubicación, lotes, proveedores, conversiones, costos, moneda/tasa, aprobaciones, transferencias, conteos, órdenes de compra ni reportes de valorización.
-- Alertas actuales se limitan a stock agotado/bajo; el CSV existente importa catálogo y exporta productos, no un kardex/valorización.
-- Las cantidades se procesan con Decimal y se almacenan como milésimas; no existe todavía modelo de coste monetario.
+El inventario original se basaba en `inventory_product`, `inventory_category` e `inventory_movement`. El producto mantenía un único `stock_milli` agregado; los movimientos eran principalmente saldo inicial, entrada, salida y ajuste. Las categorías eran planas. No existían almacenes, stock por ubicación, lotes, proveedores, conversiones, costos, monedas/tasas históricas, aprobación de ajustes, transferencias ni conteo físico. Los permisos se reducían a consulta y administración general.
 
-### Debilidades iniciales observadas
+### Línea base antes de tocar el módulo
 
-1. El saldo único en producto no permite separar existencias por almacén.
-2. El libro existente no tiene semántica de compra/venta/merma/devoluciones/transferencias ni reversos.
-3. No hay costo unitario, moneda, tasa histórica o costo promedio ponderado.
-4. Las acciones sensibles comparten un permiso amplio y el registro de auditoría no conserva un diff normalizado de campos antes/después.
-5. Los datos maestros de productos y categorías no soportan jerarquía, máximo/reorden, descripción, proveedor, lote ni conversión.
-6. No existen flujos de aprobación de ajustes, conteo físico, recepción, compra o transferencia.
-7. Las pantallas actuales se centran en catálogo y movimientos simples.
+La rama de trabajo parte de la rama de auditoría previa, no de `main`, para conservar las correcciones ya hechas en esa auditoría. CI registrado para el árbol base:
 
-## 2. Línea base antes de modificar código
-
-La rama se creó desde un commit cuyo contenido funcional coincide con el código auditado previamente. GitHub Actions registró para ese mismo árbol:
-
-| Comprobación | Ubuntu | Windows |
+| Validación | Ubuntu | Windows |
 |---|---:|---:|
 | pytest | 141 passed, 1 warning | 139 passed, 2 skipped, 1 warning |
 | Ruff check | OK | OK |
@@ -53,61 +33,129 @@ La rama se creó desde un commit cuyo contenido funcional coincide con el códig
 | uv build | OK | OK |
 | Browser UI Chromium | OK | — |
 
-Los dos skips de Windows son pruebas condicionadas por plataforma. La advertencia de pytest ya existía en la línea base (deprecación de Starlette/httpx). Se volverá a ejecutar CI después de cada grupo de cambios. No se afirma una ejecución local: este entorno de trabajo accede al repositorio y a GitHub Actions, no al PC de desarrollo.
+Los skips de Windows son pruebas condicionadas por plataforma. La advertencia de pytest ya existía en la línea base (deprecación de Starlette/httpx). No se afirma ejecución local en el PC del usuario: esta sesión puede modificar el repositorio y consultar GitHub Actions, pero no leer la base privada del equipo.
 
-## 3. Respaldo y seguridad de migración
+## 2. Arquitectura y decisiones
 
-**Bloqueo real inicial:** el archivo de desarrollo `data/tawar.db` no está versionado ni accesible mediante GitHub; el repositorio solo contiene el código. Por tanto, no puedo copiar ni verificar el contenido de la base de datos privada del equipo. No se ha ejecutado ninguna migración sobre esa base.
+- Se conserva SQLite/SQL explícito y la estructura del proyecto.
+- Cantidades: enteros en milésimas. Dinero y tasa: `Decimal`, costos internos en micro-USD; no se usa `float` para cálculos monetarios.
+- Un almacén principal se crea como destino por defecto para los saldos históricos.
+- `inventory_ledger` es el libro canónico append-only. UPDATE/DELETE se bloquean mediante triggers; un error se corrige con movimiento de reverso.
+- `inventory_stock` es una proyección transaccional por producto/almacén. Triggers mantienen `inventory_product.stock_milli` como agregado compatible con código anterior.
+- Cada operación crítica usa transacción SQLite inmediata, valida stock dentro de la transacción y admite clave de idempotencia.
+- Stock negativo bloqueado por defecto; configuración interna permite habilitarlo explícitamente.
+- El costo promedio ponderado (WAC) es el método implementado. El modelo registra el método de costeo para permitir ampliar a FIFO, pero FIFO no está implementado.
+- Los movimientos históricos se migran con su fecha, actor y referencia de origen. Se asignan al almacén principal y se marcan como migrados; no se inventa costo ni tasa para operaciones antiguas.
+- La tasa queda congelada por operación. Cambiar la tasa de presentación del reporte no reescribe costos históricos.
+- CASHIER consulta; SUPERVISOR opera; OWNER aprueba ajustes/conteos. Los servicios vuelven a validar autorización, no dependen de ocultar botones.
+- Sin sincronización cloud ni colas externas: el diseño sigue siendo local/offline.
 
-Medida prevista: antes de aplicar migraciones nuevas a una base ya existente, el arranque debe crear un snapshot SQLite con `SqliteBackupManager`, validarlo y detener el arranque si no puede garantizar el respaldo. El backup se guardará en `config.backup_storage_dir` (por defecto `data/backups`). En una instalación local se puede crear y validar manualmente:
+## 3. Fases implementadas y pendientes
+
+| Fase | Implementación | Estado |
+|---|---|---|
+| 1. Permisos | Permisos separados para catálogo, entradas, salidas, ajustes, aprobación, transferencias, costos y reportes. Validación en rutas y servicios. Auditoría central del sistema para acciones de negocio. | Implementado; falta ampliar el diff before/after normalizado para cada campo de cada maestro |
+| 2. Modelo | SKU/barcode únicos, descripción, estados, mínimos/máximos/reorden, jerarquía de categorías, conversiones, almacenes, saldos independientes, lotes/vencimiento, proveedores y relaciones. | Implementado |
+| 3. Kardex | Tipos de movimiento, actor/fecha, saldo anterior/posterior, costo/moneda/tasa, documento/motivo, reversos, saldos transaccionales, concurrencia e idempotencia. | Implementado |
+| 4. Costeo | Promedio ponderado, costo congelado en salidas y valorización USD/Bs con tasa elegida. | Implementado; FIFO queda como evolución |
+| 5. Operaciones | Órdenes de compra, recepciones parciales, transferencias con despacho/recepción y diferencias, solicitudes de ajuste, aprobación y conteos físicos, mermas/devoluciones. | Implementado en servicios y flujos principales; el formulario de alta rápida de orden presenta una línea por envío y no hay carga de evidencia adjunta |
+| 6. Alertas | Sin stock, bajo mínimo, sobrestock, vencimientos, sugerencia de reposición, ABC y falta de rotación. | Implementado |
+| 7. Reportes | Kardex filtrable y exportable CSV/XLSX; valorización por producto/almacén/categoría en USD/Bs, exportable CSV/XLSX e imprimible. | Parcial: no existe todavía un reporte consolidado de movimientos/mermas por período ni exportación Excel de todos los filtros de kardex |
+| 8. Interfaz | Workspace operativo, catálogo/detalle, formularios de movimientos, ajustes, transferencias, conteos, proveedores/compras, alertas y valorización. Lectores USB tipo teclado pueden escribir en la búsqueda. | Parcial: revisar aceptación móvil en dispositivos reales; cámara no está habilitada porque LAN HTTP no es contexto seguro para las APIs del navegador |
+| 9. Migración/cierre | Migración aditiva 0009, conciliación de saldo, tests de concurrencia/idempotencia/costos/operaciones y documentación. | Parcial: migración aún no ejecutada en copia de la base privada del usuario; faltan seed operativo explícito y conciliación real de esa base |
+
+### Funcionalidad concreta disponible
+
+- Catálogo: `/inventory/catalog`; ficha de producto: `/inventory/products/{product_id}`.
+- Workspace de operaciones: `/inventory/workspace`.
+- Valorización: `/inventory/reports/valuation`.
+- Kardex CSV: `/inventory/reports/kardex.csv`; XLSX: `/inventory/reports/kardex.xlsx`.
+- Valorización CSV: `/inventory/reports/valuation.csv`; XLSX: `/inventory/reports/valuation.xlsx`.
+- Guía de modelo, permisos y operación: [docs/INVENTORY.md](docs/INVENTORY.md).
+
+## 4. Respaldo, migración y restauración
+
+**Bloqueo real:** el archivo privado `data/tawar.db` no está versionado ni es accesible desde GitHub. No puedo copiarlo ni verificar sus datos desde esta sesión. No se ha ejecutado una migración sobre la base real del usuario.
+
+La migración 0009 es aditiva. Antes de aplicarla sobre una base existente, el arranque crea un snapshot SQLite con `SqliteBackupManager`, valida el snapshot y detiene el arranque si no puede garantizar el respaldo. El respaldo predeterminado se guarda en `data/backups`.
+
+Comandos desde la raíz del proyecto:
 
 ```powershell
 uv run python -m tawar.interfaces.cli backup-create
 uv run python -m tawar.interfaces.cli backup-list
+uv run python -m tawar.interfaces.cli backup-validate <UUID>
 ```
 
-Para restaurar: detener el servidor y ejecutar `uv run python -m tawar.interfaces.cli backup-restore <UUID>`. La restauración valida el snapshot y crea una copia preventiva de la base actual. Consultar `docs/BACKUP_AND_RECOVERY.md`. No borrar `data/backups` ni archivos WAL/SHM manualmente.
+Restaurar con el servidor detenido:
 
-## 4. Decisiones tomadas
+```powershell
+uv run python -m tawar.interfaces.cli backup-restore <UUID>
+```
 
-- SQLite y SQL explícito se mantienen; no introducir ORM, colas, servicios cloud ni dependencias nuevas.
-- Cantidades siguen almacenadas como enteros en milésimas; cálculos de dinero y tasas usan `Decimal` y representación decimal textual o enteros escalados.
-- Un almacén principal se crea como destino por defecto para conservar el saldo histórico. Los saldos por almacén se convierten en la fuente operativa; el campo legado de producto se mantiene como agregado compatible.
-- Los movimientos nuevos serán append-only; correcciones por reverso compensatorio.
-- Los movimientos existentes se conservan y se migran con su ID/fecha/actor/saldo, marcados como legados y asignados al almacén principal. No se les inventan costo, moneda, lote ni documento.
-- Las migraciones son forward-only en el arranque actual. Se documentará una restauración de backup como rollback seguro; no se ejecutará un DROP destructivo sobre datos nuevos.
-- El acceso por rol se amplía de forma compatible: cajero consulta; supervisor opera inventario; dueño conserva aprobación de acciones sensibles. Los servicios vuelven a validar permisos.
-- Para conectividad irregular: transacciones `BEGIN IMMEDIATE`, claves de idempotencia y formularios con reintento seguro; sin sincronización externa.
+La restauración valida el snapshot y crea una copia preventiva de la base actual. Consultar [docs/BACKUP_AND_RECOVERY.md](docs/BACKUP_AND_RECOVERY.md). No borrar manualmente archivos WAL/SHM.
 
-## 5. Fases y estado
+El rollback estructural de 0009 está en `docs/migrations/0009_inventory_enterprise_down.sql`. Incluye una guarda que aborta si detecta datos nuevos. No ejecutar en producción sin respaldo validado. Si ya existen operaciones empresariales, preferir restauración controlada o migración compensatoria; nunca forzar DROP para “volver atrás”.
 
-Esta tabla se actualizará al completar cada fase.
+## 5. Pruebas y validación
 
-| Fase | Alcance | Estado |
-|---|---|---|
-| 1 | Permisos granulares y auditoría before/after | Pendiente |
-| 2 | Productos/categorías extendidos, unidades, almacenes, lotes, proveedores, moneda | Pendiente |
-| 3 | Kardex inmutable, reversos, saldos atómicos, concurrencia e idempotencia | Pendiente |
-| 4 | Costo promedio ponderado y valorización | Pendiente |
-| 5 | Recepción/compra, transferencias, conteo y mermas | Pendiente |
-| 6 | Alertas, reposición, ABC y rotación | Pendiente |
-| 7 | Kardex y reportes CSV/Excel/imprimible | Pendiente |
-| 8 | UI móvil, formularios operativos, estados y lector de barras | Pendiente |
-| 9 | Migración de historial, conciliación, pruebas, seed y README | Pendiente |
+Pruebas añadidas para:
+- WAC y costo histórico de salida.
+- Idempotencia y reverso.
+- Bloqueo de stock negativo.
+- Aprobación de ajustes por OWNER.
+- Transferencia y conteo físico.
+- Ventas concurrentes sin sobreventa.
+- Valorización, ABC, reposición y vencimientos.
+- Orden de compra con recepción parcial y cierre.
+- Conversiones de unidad.
+- Generación de XLSX OOXML sin dependencia adicional.
 
-## 6. Hallazgos y bloqueos
+En el último CI completado antes del ajuste de imports (commit `37adc53789225953fa31115d68140bd44eb25a4f`), pytest pasó en Ubuntu y Windows y Browser UI pasó. Ruff falló por orden/formato de imports y una línea de importación de más de 100 caracteres. Se corrigió en `5df55f37744085f7a527da0243aff664e8ca27a2`; el nuevo CI de Ubuntu/Windows y Browser UI quedó en ejecución al actualizar este informe. No declarar la validación final verde hasta que esos workflows terminen.
 
-| ID | Severidad | Hallazgo / archivo | Estado |
+Línea base y comandos reproducibles:
+
+```powershell
+uv sync --all-groups
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv build
+```
+
+## 6. Hallazgos abiertos y bloqueos
+
+| ID | Severidad | Hallazgo | Estado / acción |
 |---|---|---|---|
-| INV-001 | Alta | No existe acceso a la base local privada `data/tawar.db` para hacer el respaldo manual previo desde esta sesión. Se implementará backup automático validado antes de migrar; la copia local real deberá verificarse en el primer arranque. | Requiere verificación local |
-| INV-002 | Alta | Esquema actual de stock por producto sin almacenes ni costo; migración aditiva necesaria. | Pendiente |
-| INV-003 | Alta | Historial simple sin reversos ni tipos comerciales completos. | Pendiente |
-| INV-004 | Media | Permisos actuales demasiado amplios para operaciones sensibles. | Pendiente |
+| INV-001 | Alta | No se puede acceder a la base privada `data/tawar.db` desde esta sesión. | Requiere verificación local: crear y validar backup antes de primer arranque con migración |
+| INV-002 | Alta | Conciliación histórica real no puede certificarse sin ejecutar migración en copia de la base del usuario. | Requiere verificación local: comparar stock agregado antes/después y revisar `inventory_migration_reconciliation` |
+| INV-003 | Media | La bitácora central no presenta todavía diff normalizado de campos antes/después para toda edición de maestro. | Pendiente |
+| INV-004 | Media | Importación masiva de catálogo existe en CSV, pero no hay flujo de previsualización/aplicación de saldos iniciales desde XLSX/CSV. | Pendiente |
+| INV-005 | Media | Formulario rápido de órdenes de compra presenta una línea por orden; el modelo/servicio soporta múltiples líneas. | Pendiente |
+| INV-006 | Media | No hay activación de cámara para código de barras en LAN HTTP. | Requiere HTTPS confiable en los teléfonos; lector USB/teclado es compatible |
+| INV-007 | Media | Reportes avanzados de mermas/ajustes por período y exportación XLSX con rango de fechas no están completos. | Pendiente |
+| INV-008 | Baja | No hay comando seed específico para crear un catálogo demostrativo; las pruebas crean datos de fixture. | Pendiente |
 
-## 7. Resultado de migración y validación
+## 7. Guía de prueba manual
 
-Aún no se ha ejecutado una migración en una base de usuario. Los conteos de movimientos y conciliación antes/después se registrarán después de aplicar la migración sobre una copia real. El objetivo es conservar todos los movimientos previos y comprobar que el saldo agregado por producto coincide exactamente.
+Hacer primero una copia de la base de desarrollo o usar una instalación de prueba. No ejecutar con datos reales antes de validar el backup.
 
-## 8. Guía de prueba manual
+1. **Permisos:** iniciar como CASHIER y comprobar que puede consultar catálogo pero no registrar movimientos. Iniciar como SUPERVISOR y confirmar operaciones. Como OWNER, aprobar o rechazar ajustes/conteos.
+2. **Entrada:** crear/seleccionar producto y almacén; registrar compra de 10 unidades con costo USD 2 y tasa; comprobar stock y costo promedio.
+3. **Idempotencia:** reenviar la misma solicitud con la misma clave; debe existir un solo movimiento y el saldo no debe duplicarse.
+4. **Salida:** registrar venta/consumo de 3 unidades; comprobar saldo 7 y costo de salida congelado. Intentar retirar más del disponible y confirmar rechazo.
+5. **Ajuste aprobado:** como SUPERVISOR solicitar ajuste a 6 unidades con motivo; comprobar que el saldo no cambia. Como OWNER aprobar; comprobar movimiento de ajuste y saldo 6.
+6. **Transferencia:** crear segundo almacén, solicitar traslado, despachar y recibir una cantidad distinta para verificar diferencia; comprobar ambos saldos y el kardex.
+7. **Conteo físico:** iniciar sesión de conteo, introducir existencia contada, enviar diferencias y aprobar como OWNER.
+8. **Reverso:** revertir un movimiento de prueba; el original debe seguir visible y debe aparecer el movimiento compensatorio.
+9. **Compra:** crear proveedor y orden borrador, enviarla, recibir parcialmente y completar; revisar estado y movimientos.
+10. **Reportes:** filtrar valorización por almacén/categoría y tasa; imprimir y descargar CSV/XLSX. Descargar kardex CSV/XLSX y contrastar movimientos, saldos y costos según permiso.
 
-Se completará con rutas y pasos reales al terminar las fases. No probar con datos reales antes de crear y validar un backup.
+## 8. Próximo trabajo recomendado
+
+1. Esperar el resultado de CI y Browser UI del commit actual; corregir cualquier regresión.
+2. Ejecutar el flujo de migración en una copia de la base real y registrar conteos/saldos conciliados.
+3. Completar importación validada de saldos iniciales, seed demo y edición de maestros con auditoría before/after.
+4. Completar reportes restantes y prueba móvil real con lector USB; cámara requiere HTTPS confiable.
+5. No fusionar esta rama a `main` hasta resolver los hallazgos altos y completar la aceptación local.
