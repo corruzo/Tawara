@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Valorización de inventario · TAWAR{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/css/inventory-operations.css?v=2">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/inventory-operations.css?v=2"><script src="/static/js/inventory-report.js?v=1" defer></script>{% endblock %}
 {% block content %}
 <section class="page-content inventory-operations inventory-print-report" aria-labelledby="page-title">
     <nav class="breadcrumb" aria-label="Ruta"><a href="/inventory/workspace">Inventario</a><span aria-hidden="true">/</span><span>Valorización</span></nav>
     <header class="page-header">
         <div class="page-heading-copy"><span class="eyebrow">REPORTES</span><h1 id="page-title">Valorización de inventario</h1><p class="page-description">Costo promedio ponderado por producto y almacén.</p></div>
         <div class="page-header-actions no-print">
-            <button type="button" class="btn btn-quiet" onclick="window.print()">Imprimir</button>
+            <button type="button" class="btn btn-quiet" data-print-report>Imprimir</button>
             <a class="btn btn-quiet" href="/inventory/reports/valuation.csv?warehouse_id={{ selected_warehouse or '' }}&category_id={{ selected_category or '' }}&ves_per_usd={{ ves_per_usd }}">CSV</a>
             <a class="btn btn-primary" href="/inventory/reports/valuation.xlsx?warehouse_id={{ selected_warehouse or '' }}&category_id={{ selected_category or '' }}&ves_per_usd={{ ves_per_usd }}">Excel</a>
         </div>
