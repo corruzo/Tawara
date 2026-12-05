@@ -458,6 +458,16 @@ def inventory_workspace(
            JOIN inventory_warehouse w ON w.id = a.warehouse_id
            WHERE a.status = 'pending' ORDER BY a.created_at_utc"""
     ).fetchall() if actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS) else []
+    suppliers = service.list_suppliers(actor)
+    purchase_orders = service.list_purchase_orders(actor)
+    purchase_order_lines = conn.execute(
+        """SELECT l.*, p.name AS product_name, p.unit
+           FROM inventory_purchase_order_line l
+           JOIN inventory_product p ON p.id = l.product_id
+           JOIN inventory_purchase_order o ON o.id = l.purchase_order_id
+           WHERE o.status NOT IN ('closed', 'cancelled')
+           ORDER BY l.purchase_order_id, p.name COLLATE NOCASE"""
+    ).fetchall()
     transfers = conn.execute(
         """SELECT t.*, source.name AS from_name, target.name AS to_name
            FROM inventory_transfer t
@@ -492,6 +502,9 @@ def inventory_workspace(
             "pending_adjustments": pending_adjustments,
             "transfers": transfers,
             "transfer_lines": transfer_lines,
+            "suppliers": suppliers,
+            "purchase_orders": purchase_orders,
+            "purchase_order_lines": purchase_order_lines,
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
             "can_adjust": actor.has_permission(Permission.ADJUST_INVENTORY),
             "can_approve": actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS),
@@ -855,5 +868,137 @@ def create_inventory_warehouse(
         )
     return RedirectResponse(
         url="/inventory/workspace?toast=warehouse-created",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/suppliers")
+def create_inventory_supplier(
+    name: str = Form(...),
+    code: str = Form(""),
+    tax_id: str = Form(""),
+    phone: str = Form(""),
+    email: str = Form(""),
+    address: str = Form(""),
+    notes: str = Form(""),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.create_supplier(
+            actor, name, code=code, tax_id=tax_id, phone=phone,
+            email=email, address=address, notes=notes,
+        )
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=supplier-created",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/purchase-orders")
+def create_inventory_purchase_order(
+    supplier_id: int = Form(...),
+    warehouse_id: int = Form(...),
+    product_id: int = Form(...),
+    quantity: str = Form(...),
+    unit_cost_amount: str = Form(...),
+    currency: str = Form("USD"),
+    exchange_rate: str = Form("1"),
+    document_reference: str = Form(""),
+    notes: str = Form(""),
+    idempotency_key: str = Form(...),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.create_purchase_order(
+            actor, supplier_id, warehouse_id, currency, exchange_rate,
+            [(product_id, quantity, unit_cost_amount)],
+            document_reference=document_reference, notes=notes,
+            idempotency_key=idempotency_key,
+        )
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=purchase-order-created",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/purchase-orders/{order_id}/send")
+def send_inventory_purchase_order(
+    order_id: int,
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.send_purchase_order(actor, order_id)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=purchase-order-sent",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/purchase-orders/{order_id}/receive")
+def receive_inventory_purchase_order(
+    order_id: int,
+    line_ids: list[int] = Form(...),
+    quantities: list[str] = Form(...),
+    lot_numbers: list[str] = Form(...),
+    expiry_dates: list[str] = Form(...),
+    idempotency_key: str = Form(...),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    if not (len(line_ids) == len(quantities) == len(lot_numbers) == len(expiry_dates)):
+        return RedirectResponse(
+            url="/inventory/workspace?error=La%20recepci%C3%B3n%20est%C3%A1%20incompleta",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    try:
+        service.receive_purchase_order(
+            actor, order_id,
+            list(zip(line_ids, quantities, lot_numbers, expiry_dates, strict=True)),
+            idempotency_key,
+        )
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=purchase-order-received",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/purchase-orders/{order_id}/close")
+def close_inventory_purchase_order(
+    order_id: int,
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.close_purchase_order(actor, order_id)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=purchase-order-closed",
         status_code=status.HTTP_303_SEE_OTHER,
     )
