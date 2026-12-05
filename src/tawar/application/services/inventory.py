@@ -591,8 +591,12 @@ class InventoryService:
         movement_type: str,
         quantity: str,
         reason: str,
+        idempotency_key: str | None = None,
     ) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
+        movement_key = idempotency_key.strip() if idempotency_key else str(uuid.uuid4())
+        if not movement_key or len(movement_key) > 64:
+            raise ValidationError("Identificador de movimiento inválido.")
         if movement_type not in {"in", "out", "adjustment"}:
             raise ValidationError("Seleccione un tipo de movimiento válido.")
         if movement_type == "adjustment":
@@ -605,6 +609,15 @@ class InventoryService:
             raise ValidationError("Indique un motivo (máximo 240 caracteres).")
         now = self._clock.now_utc().isoformat()
         with self._uow.transaction(immediate=True):
+            previous = self._conn.execute(
+                "SELECT product_id, actor_user_id FROM inventory_movement "
+                "WHERE idempotency_key = ?",
+                (movement_key,),
+            ).fetchone()
+            if previous is not None:
+                if int(previous["product_id"]) == product_id and int(previous["actor_user_id"]) == actor.id:
+                    return
+                raise ConflictError("El identificador de movimiento ya fue utilizado.")
             product = self._conn.execute(
                 "SELECT stock_milli, active FROM inventory_product WHERE id = ?",
                 (product_id,),
@@ -645,7 +658,7 @@ class InventoryService:
                     before,
                     after,
                     clean_reason,
-                    str(uuid.uuid4()),
+                    movement_key,
                     actor.id,
                     now,
                 ),
