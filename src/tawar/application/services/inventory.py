@@ -593,43 +593,57 @@ class InventoryService:
         reason: str,
         idempotency_key: str | None = None,
     ) -> None:
+        """Compatibilidad con el formulario clásico, siempre en el almacén principal."""
         self._require(actor, Permission.MANAGE_INVENTORY)
         movement_key = idempotency_key.strip() if idempotency_key else str(uuid.uuid4())
         if not movement_key or len(movement_key) > 64:
             raise ValidationError("Identificador de movimiento inválido.")
         if movement_type not in {"in", "out", "adjustment"}:
             raise ValidationError("Seleccione un tipo de movimiento válido.")
-        if movement_type == "adjustment":
-            # Reutiliza el mismo límite y precisión que entradas, salidas y stock inicial.
-            quantity_milli = quantity_to_milli(quantity, allow_zero=True)
-        else:
-            quantity_milli = quantity_to_milli(quantity)
+        quantity_milli = quantity_to_milli(
+            quantity, allow_zero=movement_type == "adjustment"
+        )
         clean_reason = " ".join(reason.split())
         if not clean_reason or len(clean_reason) > 240:
             raise ValidationError("Indique un motivo (máximo 240 caracteres).")
         now = self._clock.now_utc().isoformat()
         with self._uow.transaction(immediate=True):
             previous = self._conn.execute(
-                "SELECT product_id, actor_user_id FROM inventory_movement "
-                "WHERE idempotency_key = ?",
+                """SELECT product_id, movement_type, quantity_milli, reason, actor_user_id
+                   FROM inventory_movement WHERE idempotency_key = ?""",
                 (movement_key,),
             ).fetchone()
             if previous is not None:
                 if (
                     int(previous["product_id"]) == product_id
+                    and str(previous["movement_type"]) == movement_type
+                    and int(previous["quantity_milli"]) == quantity_milli
+                    and str(previous["reason"]) == clean_reason
                     and int(previous["actor_user_id"]) == actor.id
                 ):
                     return
                 raise ConflictError("El identificador de movimiento ya fue utilizado.")
             product = self._conn.execute(
-                "SELECT stock_milli, active FROM inventory_product WHERE id = ?",
-                (product_id,),
+                "SELECT active FROM inventory_product WHERE id = ?", (product_id,)
             ).fetchone()
             if product is None:
                 raise NotFoundError("Producto no encontrado.")
             if not product["active"]:
                 raise ValidationError("No se pueden registrar movimientos en un producto inactivo.")
-            before = int(product["stock_milli"])
+            warehouse = self._conn.execute(
+                "SELECT id FROM inventory_warehouse WHERE is_default = 1"
+            ).fetchone()
+            if warehouse is None:
+                raise ConflictError("No existe un almacén principal configurado.")
+            warehouse_id = int(warehouse["id"])
+            stock = self._conn.execute(
+                """SELECT quantity_milli FROM inventory_stock
+                   WHERE product_id = ? AND warehouse_id = ?""",
+                (product_id, warehouse_id),
+            ).fetchone()
+            if stock is None:
+                raise NotFoundError("No existe un saldo inicial para el producto y almacén.")
+            before = int(stock["quantity_milli"])
             if movement_type == "in":
                 delta = quantity_milli
             elif movement_type == "out":
@@ -642,10 +656,6 @@ class InventoryService:
             if after < 0:
                 raise ValidationError("La salida supera las existencias disponibles.")
             self._conn.execute(
-                "UPDATE inventory_product SET stock_milli = ?, updated_at_utc = ? WHERE id = ?",
-                (after, now, product_id),
-            )
-            self._conn.execute(
                 """
                 INSERT INTO inventory_movement
                 (product_id, movement_type, quantity_milli, delta_milli,
@@ -654,16 +664,8 @@ class InventoryService:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    product_id,
-                    movement_type,
-                    abs(delta),
-                    delta,
-                    before,
-                    after,
-                    clean_reason,
-                    movement_key,
-                    actor.id,
-                    now,
+                    product_id, movement_type, abs(delta), delta, before, after,
+                    clean_reason, movement_key, actor.id, now,
                 ),
             )
             self._audit.record(
@@ -671,10 +673,11 @@ class InventoryService:
                 actor.id,
                 {
                     "product_id": product_id,
+                    "warehouse_id": warehouse_id,
                     "movement_type": movement_type,
                     "quantity_milli": quantity_milli,
-                    "stock_before_milli": before,
-                    "stock_after_milli": after,
+                    "before": {"quantity_milli": before},
+                    "after": {"quantity_milli": after},
                     "reason": clean_reason,
                 },
             )
