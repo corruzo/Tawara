@@ -805,12 +805,26 @@ class InventoryOperationsService:
                 (key,),
             ).fetchone()
             if previous is not None:
+                previous_lines = self._conn.execute(
+                    """SELECT product_id, ordered_quantity_milli, unit_cost_amount
+                       FROM inventory_purchase_order_line
+                       WHERE purchase_order_id = ? ORDER BY product_id""",
+                    (int(previous["id"]),),
+                ).fetchall()
                 if (
                     int(previous["supplier_id"]) == supplier_id
                     and int(previous["warehouse_id"]) == warehouse_id
                     and str(previous["currency"]) == clean_currency
                     and str(previous["exchange_rate"]) == _money_text(rate)
                     and int(previous["created_by_user_id"]) == actor.id
+                    and [
+                        (
+                            int(line["product_id"]),
+                            int(line["ordered_quantity_milli"]),
+                            str(line["unit_cost_amount"]),
+                        )
+                        for line in previous_lines
+                    ] == sorted(parsed)
                 ):
                     return int(previous["id"])
                 raise ConflictError("La clave de idempotencia ya corresponde a otra orden.")
@@ -902,9 +916,24 @@ class InventoryOperationsService:
                 (key,),
             ).fetchone()
             if previous is not None:
+                previous_lines = self._conn.execute(
+                    """SELECT purchase_order_line_id, received_quantity_milli, lot_number, expiry_date
+                       FROM inventory_purchase_receipt_line WHERE receipt_id = ?
+                       ORDER BY purchase_order_line_id""",
+                    (int(previous["id"]),),
+                ).fetchall()
                 if (
                     int(previous["purchase_order_id"]) == order_id
                     and int(previous["received_by_user_id"]) == actor.id
+                    and [
+                        (
+                            int(line["purchase_order_line_id"]),
+                            int(line["received_quantity_milli"]),
+                            str(line["lot_number"]),
+                            str(line["expiry_date"] or ""),
+                        )
+                        for line in previous_lines
+                    ] == sorted(parsed)
                 ):
                     return int(previous["id"])
                 raise ConflictError("La clave de idempotencia ya corresponde a otra recepción.")
