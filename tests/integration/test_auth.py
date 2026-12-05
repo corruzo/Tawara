@@ -391,3 +391,39 @@ def test_user_creation_uses_modal_and_table_actions(
     user = SqliteUserRepository(db_connection).get_by_username("cajero2")
     assert user is not None
     assert user.display_name == "Carlos Pérez"
+
+
+def test_invalid_user_roles_are_rejected_by_form_validation(
+    client: TestClient, db_connection: sqlite3.Connection, csrf_post
+) -> None:
+    setup_users(db_connection)
+    login = csrf_post(
+        "/login/owner",
+        data={"username": "el_dueno", "password": "claveDueño12345"},
+        follow_redirects=False,
+    )
+    assert login.status_code == 303
+    client.cookies.set("tawar_session", login.cookies["tawar_session"])
+
+    invalid_create = csrf_post(
+        "/admin/users/create",
+        data={
+            "username": "intruso",
+            "display_name": "Usuario inválido",
+            "role": "superadmin",
+            "secret": "4826",
+        },
+        follow_redirects=False,
+    )
+    assert invalid_create.status_code == 422
+    assert SqliteUserRepository(db_connection).get_by_username('intruso') is None
+
+    cashier = SqliteUserRepository(db_connection).get_by_username("cajero1")
+    assert cashier is not None
+    invalid_update = csrf_post(
+        f"/admin/users/{cashier.id}/role",
+        data={"role": "superadmin"},
+        follow_redirects=False,
+    )
+    assert invalid_update.status_code == 422
+    assert SqliteUserRepository(db_connection).get_by_id(cashier.id).role is Role.CASHIER
