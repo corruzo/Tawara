@@ -620,7 +620,7 @@ def create_inventory_transfer(
         )
     try:
         service.create_transfer(
-            actor, from_warehouse_id, to_warehouse_id, list(zip(product_ids, quantities)),
+            actor, from_warehouse_id, to_warehouse_id, list(zip(product_ids, quantities, strict=True)),
             notes, idempotency_key,
         )
     except DomainError as exc:
@@ -667,7 +667,7 @@ def receive_inventory_transfer(
             status_code=status.HTTP_303_SEE_OTHER,
         )
     try:
-        service.receive_transfer(actor, transfer_id, list(zip(line_ids, quantities)))
+        service.receive_transfer(actor, transfer_id, list(zip(line_ids, quantities, strict=True)))
     except DomainError as exc:
         return RedirectResponse(
             url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
