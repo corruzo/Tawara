@@ -138,6 +138,7 @@
             {% if warehouses|length > 1 %}
             <form method="POST" action="/inventory/transfers" class="inventory-ops-form">
                 <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                <input type="hidden" name="idempotency_key" value="{{ movement_key }}-transfer">
                 <div class="form-field"><label for="transfer-from">Origen</label><select id="transfer-from" name="from_warehouse_id">{% for w in warehouses if w['active'] %}<option value="{{ w['id'] }}">{{ w['name'] }}</option>{% endfor %}</select></div>
                 <div class="form-field"><label for="transfer-to">Destino</label><select id="transfer-to" name="to_warehouse_id">{% for w in warehouses if w['active'] %}<option value="{{ w['id'] }}"{% if not w['is_default'] %} selected{% endif %}>{{ w['name'] }}</option>{% endfor %}</select></div>
                 <div class="form-field"><label for="transfer-product">Producto</label><select id="transfer-product" name="product_ids" required>{% for p in products %}<option value="{{ p['id'] }}">{{ p['name'] }}</option>{% endfor %}</select></div>
@@ -210,6 +211,7 @@
         <header class="inventory-ops-panel__header"><div><h2>Conteo físico</h2><p>Captura el inventario real y envía diferencias a aprobación.</p></div></header>
         <form method="POST" action="/inventory/counts" class="inventory-ops-form inventory-ops-form--inline">
             <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+            <input type="hidden" name="idempotency_key" value="{{ movement_key }}-count">
             <div class="form-field"><label for="count-warehouse">Almacén</label><select id="count-warehouse" name="warehouse_id">{% for w in warehouses if w['active'] %}<option value="{{ w['id'] }}">{{ w['name'] }}</option>{% endfor %}</select></div>
             <div class="form-field"><label for="count-notes">Notas</label><input id="count-notes" name="notes" maxlength="500"></div>
             <button class="btn btn-primary" type="submit">Iniciar conteo</button>
