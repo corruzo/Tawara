@@ -93,7 +93,7 @@
         <section class="table-panel inventory-ops-panel" id="alerts">
             <header class="inventory-ops-panel__header"><div><h2>Alertas operativas</h2><p>Estado actual por almacén; sin notificaciones externas.</p></div></header>
             <div class="inventory-alert-groups">
-                {% for key, label in [("out_of_stock", "Sin existencia"), ("low_stock", "Stock bajo"), ("overstock", "Sobrestock"), ("expiring", "Lotes por vencer o vencidos")] %}
+                {% for key, label in [("out_of_stock", "Sin existencia"), ("low_stock", "Stock bajo"), ("overstock", "Sobrestock"), ("expired", "Lotes vencidos"), ("expiring", "Lotes por vencer")] %}
                 <details class="inventory-alert-group" {% if alerts[key] %}open{% endif %}>
                     <summary><span>{{ label }}</span><strong>{{ alerts[key]|length }}</strong></summary>
                     {% if alerts[key] %}
@@ -165,6 +165,38 @@
         </section>
         {% endif %}
     </div>
+
+    {% if can_view_reports %}
+    <section class="table-panel inventory-ops-panel">
+        <header class="inventory-ops-panel__header"><div><h2>Reposición y rotación</h2><p>Recomendaciones calculadas localmente con el consumo reciente.</p></div></header>
+        <div class="inventory-insight-grid">
+            <div><h3>Compras sugeridas</h3>
+                {% if rotation["reorder_suggestions"] %}
+                <ul>{% for item in rotation["reorder_suggestions"] %}
+                    <li><span><strong>{{ item["product"] }}</strong><small>{{ item["warehouse"] }} · Stock {{ format_quantity(item["stock_milli"]) }}</small></span>
+                    <span>{{ format_quantity(item["suggested_milli"]) }} {{ item["unit"] }}</span></li>
+                {% endfor %}</ul>
+                {% else %}<p class="inventory-ops-empty">No hay reposiciones sugeridas.</p>{% endif %}
+            </div>
+            <div><h3>Sin rotación (90 días)</h3>
+                {% if rotation["no_rotation"] %}
+                <ul>{% for item in rotation["no_rotation"] %}
+                    <li><span><strong>{{ item["name"] }}</strong><small>{{ item["sku"] or "Sin SKU" }}</small></span>
+                    <span>{{ format_quantity(item["quantity_milli"]) }} {{ item["unit"] }}</span></li>
+                {% endfor %}</ul>
+                {% else %}<p class="inventory-ops-empty">No hay productos sin rotación.</p>{% endif %}
+            </div>
+            <div><h3>Clasificación ABC</h3>
+                {% if rotation["abc"] %}
+                <ul>{% for item in rotation["abc"] %}
+                    <li><span><strong>{{ item["product"] }}</strong><small>{{ item["consumption_value_usd"] }} USD consumidos</small></span>
+                    <span class="inventory-abc-tag">{{ item["classification"] }}</span></li>
+                {% endfor %}</ul>
+                {% else %}<p class="inventory-ops-empty">Aún no hay consumo registrado para clasificar.</p>{% endif %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
 
     {% if can_manage %}
     <section class="table-panel inventory-ops-panel">
