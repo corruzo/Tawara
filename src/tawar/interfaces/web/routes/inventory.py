@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Stre
 
 from tawar.application.services.inventory import UNITS, InventoryService, format_quantity_milli
 from tawar.application.services.inventory_operations import InventoryOperationsService
+from tawar.application.services.xlsx_export import build_xlsx
 from tawar.domain.auth import Permission, User
 from tawar.domain.errors import DomainError
 from tawar.interfaces.web.deps import (
@@ -21,6 +22,13 @@ from tawar.interfaces.web.deps import (
 )
 
 router = APIRouter(prefix="/inventory")
+
+
+def _safe_csv_cell(value: object) -> str:
+    text = str(value)
+    if text.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
 
 
 @router.get("/catalog", response_class=HTMLResponse)
@@ -849,8 +857,17 @@ def export_inventory_valuation(
     )
     for row in rows:
         writer.writerow(
-            [row["product"], row["sku"], row["category"], row["warehouse"], row["quantity"],
-             row["unit"], row["unit_cost_usd"], row["total_usd"], row["total_ves"]]
+            [
+                _safe_csv_cell(row["product"]),
+                _safe_csv_cell(row["sku"]),
+                _safe_csv_cell(row["category"]),
+                _safe_csv_cell(row["warehouse"]),
+                row["quantity"],
+                _safe_csv_cell(row["unit"]),
+                row["unit_cost_usd"],
+                row["total_usd"],
+                row["total_ves"],
+            ]
         )
     return StreamingResponse(
         iter([output.getvalue()]),
