@@ -198,6 +198,8 @@ CREATE TABLE inventory_ledger (
         'legacy_reconciliation'
     )),
     quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+    entered_quantity_milli INTEGER NOT NULL DEFAULT 0 CHECK (entered_quantity_milli >= 0),
+    unit_conversion_id INTEGER REFERENCES inventory_unit_conversion(id) ON DELETE RESTRICT,
     delta_milli INTEGER NOT NULL CHECK (delta_milli <> 0),
     stock_before_milli INTEGER NOT NULL,
     stock_after_milli INTEGER NOT NULL,
