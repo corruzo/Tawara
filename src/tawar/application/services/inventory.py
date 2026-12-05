@@ -343,8 +343,16 @@ class InventoryService:
             raise ValidationError("Seleccione una unidad de medida válida.")
         opening = quantity_to_milli(initial_stock, allow_zero=True) if initial_stock.strip() else 0
         minimum = quantity_to_milli(minimum_stock, allow_zero=True) if minimum_stock.strip() else 0
-        maximum = quantity_to_milli(maximum_stock, allow_zero=True) if maximum_stock.strip() else None
-        reorder = quantity_to_milli(reorder_point, allow_zero=True) if reorder_point.strip() else minimum
+        maximum = (
+            quantity_to_milli(maximum_stock, allow_zero=True)
+            if maximum_stock.strip()
+            else None
+        )
+        reorder = (
+            quantity_to_milli(reorder_point, allow_zero=True)
+            if reorder_point.strip()
+            else minimum
+        )
         clean_description = description.strip()
         if len(clean_description) > 2000:
             raise ValidationError("La descripción no puede superar 2.000 caracteres.")
