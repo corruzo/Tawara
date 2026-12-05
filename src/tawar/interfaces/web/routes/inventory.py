@@ -439,7 +439,6 @@ def rename_category(
 
 
 
-
 @router.post("/categories/{category_id}/parent")
 def update_category_parent(
     category_id: int,
@@ -1219,9 +1218,7 @@ def export_inventory_kardex_csv(
         movement_type=movement_type,
         start_date=start_date,
         end_date=(
-            date.fromisoformat(end_date).isoformat() + "T23:59:59.999999"
-            if end_date
-            else None
+            date.fromisoformat(end_date).isoformat() + "T23:59:59.999999" if end_date else None
         ),
         limit=1000,
     )
@@ -1309,8 +1306,17 @@ def export_inventory_kardex_xlsx(
         limit=1000,
     )
     headers = [
-        "Fecha", "Producto", "SKU", "Almacén", "Tipo", "Cantidad",
-        "Saldo anterior", "Saldo posterior", "Motivo", "Documento", "Usuario",
+        "Fecha",
+        "Producto",
+        "SKU",
+        "Almacén",
+        "Tipo",
+        "Cantidad",
+        "Saldo anterior",
+        "Saldo posterior",
+        "Motivo",
+        "Documento",
+        "Usuario",
     ]
     include_costs = actor.has_permission(Permission.VIEW_INVENTORY_COSTS)
     if include_costs:
