@@ -698,9 +698,10 @@ class InventoryService:
         self._require(actor, Permission.VIEW_INVENTORY)
         return self._conn.execute(
             """
-            SELECT m.*, u.username, u.display_name
-            FROM inventory_movement m
-            JOIN user u ON u.id = m.actor_user_id
+            SELECT m.*, u.username, u.display_name, w.name AS warehouse_name
+            FROM inventory_ledger m
+            LEFT JOIN user u ON u.id = m.actor_user_id
+            JOIN inventory_warehouse w ON w.id = m.warehouse_id
             WHERE m.product_id = ?
             ORDER BY m.id DESC LIMIT 50
             """,
