@@ -175,12 +175,25 @@ def product_detail(
 ) -> Any:
     product = service.get_product(actor, product_id)
     movements = service.movements(actor, product_id)
-    stock_by_warehouse = request.state.db_connection.execute(
+    stock_rows = request.state.db_connection.execute(
         """SELECT w.id, w.name, s.quantity_milli, s.average_cost_usd_micros
            FROM inventory_stock s JOIN inventory_warehouse w ON w.id = s.warehouse_id
            WHERE s.product_id = ? ORDER BY w.is_default DESC, w.name COLLATE NOCASE""",
         (product_id,),
     ).fetchall()
+    stock_by_warehouse = []
+    for stock_row in stock_rows:
+        average_cost = Decimal(int(stock_row["average_cost_usd_micros"])) / Decimal(1_000_000)
+        quantity = Decimal(int(stock_row["quantity_milli"])) / Decimal(1000)
+        stock_by_warehouse.append(
+            {
+                "id": int(stock_row["id"]),
+                "name": str(stock_row["name"]),
+                "quantity_milli": int(stock_row["quantity_milli"]),
+                "average_cost_usd_display": f"{average_cost:.6f}",
+                "total_value_usd_display": f"{quantity * average_cost:.2f}",
+            }
+        )
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="inventory_product.html",
@@ -474,6 +487,7 @@ def inventory_workspace(
             "can_transfer": actor.has_permission(Permission.TRANSFER_INVENTORY),
             "can_view_costs": actor.has_permission(Permission.VIEW_INVENTORY_COSTS),
             "movement_key": uuid.uuid4().hex,
+            "format_quantity": format_quantity_milli,
         },
     )
 
