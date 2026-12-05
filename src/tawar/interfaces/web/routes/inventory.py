@@ -537,6 +537,14 @@ def inventory_workspace(
             "purchase_orders": purchase_orders,
             "purchase_order_lines": purchase_order_lines,
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
+            "can_operate": any(
+                actor.has_permission(permission)
+                for permission in (
+                    Permission.REGISTER_INVENTORY_ENTRY,
+                    Permission.REGISTER_INVENTORY_EXIT,
+                    Permission.ADJUST_INVENTORY,
+                )
+            ),
             "can_adjust": actor.has_permission(Permission.ADJUST_INVENTORY),
             "can_approve": actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS),
             "can_transfer": actor.has_permission(Permission.TRANSFER_INVENTORY),
