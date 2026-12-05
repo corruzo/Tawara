@@ -33,6 +33,49 @@ uv run python -m tawar
 
 El servidor quedará escuchando en `http://0.0.0.0:8000`.
 
+## Configuración
+
+TAWAR lee primero `config.toml` en la raíz del repositorio y permite sobrescribir cada
+opción mediante variables de entorno con prefijo `TAWAR_`. Ejemplo para una instalación
+local en Venezuela:
+
+```toml
+db_path = "data/tawar.db"
+host = "0.0.0.0"
+port = 8000
+timezone = "America/Caracas"
+idle_timeout_staff_seconds = 180
+idle_timeout_owner_seconds = 600
+log_dir = "data/logs"
+backup_dir = "data/backups"
+transport_mode = "lan_http"
+trusted_hosts = []
+```
+
+Para una instalación detrás de un proxy que termina TLS, configure
+`transport_mode = "https_proxy"` y enumere los hosts exactos en `trusted_hosts`.
+El modo predeterminado `lan_http` no cifra el tráfico de la red local: úselo solo en
+una LAN privada y controlada, con firewall restringido. No exponga directamente el
+puerto 8000 a Internet.
+
+Variables equivalentes: `TAWAR_DB_PATH`, `TAWAR_HOST`, `TAWAR_PORT`,
+`TAWAR_TIMEZONE`, `TAWAR_IDLE_TIMEOUT_STAFF_SECONDS`,
+`TAWAR_IDLE_TIMEOUT_OWNER_SECONDS`, `TAWAR_LOG_DIR`, `TAWAR_BACKUP_DIR`,
+`TAWAR_TRANSPORT_MODE` y `TAWAR_TRUSTED_HOSTS`. Esta última acepta hosts
+separados por comas.
+
+## Validación de calidad
+
+Desde la raíz del repositorio, con dependencias sincronizadas:
+
+```bash
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv build
+```
+
 ## Backups y recuperación SQLite
 
 Los backups locales se crean con la API nativa de SQLite y se validan antes de publicarse:
