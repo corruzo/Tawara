@@ -1224,12 +1224,32 @@ def export_inventory_kardex_xlsx(
     product_id: int | None = Query(None, ge=1),
     warehouse_id: int | None = Query(None, ge=1),
     movement_type: str | None = Query(None, max_length=40),
+    start_date: str | None = Query(None, max_length=10),
+    end_date: str | None = Query(None, max_length=10),
     actor: User = Depends(require_permission(Permission.VIEW_INVENTORY_REPORTS)),
     service: InventoryOperationsService = Depends(get_inventory_operations_service),
 ) -> Response:
+    from datetime import date
+
+    for value in (start_date, end_date):
+        if value:
+            try:
+                date.fromisoformat(value)
+            except ValueError as exc:
+                raise DomainError("Las fechas deben usar AAAA-MM-DD.") from exc
+    if start_date and end_date and start_date > end_date:
+        raise DomainError("La fecha inicial no puede superar la fecha final.")
     rows = service.list_ledger(
-        actor, product_id=product_id, warehouse_id=warehouse_id,
-        movement_type=movement_type, limit=1000,
+        actor,
+        product_id=product_id,
+        warehouse_id=warehouse_id,
+        movement_type=movement_type,
+        start_date=start_date,
+        end_date=(
+            date.fromisoformat(end_date).isoformat() + "T23:59:59.999999"
+            if end_date else None
+        ),
+        limit=1000,
     )
     headers = [
         "Fecha", "Producto", "SKU", "Almacén", "Tipo", "Cantidad",
