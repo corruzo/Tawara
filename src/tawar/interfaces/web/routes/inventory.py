@@ -57,7 +57,7 @@ def catalog_page(
 
 @router.get("/catalog/export")
 def export_catalog_csv(
-    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
     search: str = Query("", max_length=100),
     state: str = Query("active", pattern="^(active|inactive|all)$"),
