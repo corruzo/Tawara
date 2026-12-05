@@ -205,6 +205,7 @@ def product_detail(
             "product": product,
             "movements": movements,
             "stock_by_warehouse": stock_by_warehouse,
+            "unit_conversions": operations.list_unit_conversions(actor, product_id),
             "categories": service.list_categories(actor),
             "units": UNITS,
             "format_quantity": format_quantity_milli,
@@ -548,6 +549,7 @@ def post_inventory_movement(
     quantity: str = Form(...),
     reason: str = Form(...),
     idempotency_key: str = Form(...),
+    unit_conversion_id: int | None = Form(None),
     currency: str = Form("USD"),
     exchange_rate: str = Form("1"),
     unit_cost_amount: str = Form(""),
@@ -566,6 +568,7 @@ def post_inventory_movement(
             quantity=quantity,
             reason=reason,
             idempotency_key=idempotency_key,
+            unit_conversion_id=unit_conversion_id,
             currency=currency,
             exchange_rate=exchange_rate,
             unit_cost_amount=unit_cost_amount or None,
@@ -1023,5 +1026,27 @@ def close_inventory_purchase_order(
         )
     return RedirectResponse(
         url="/inventory/workspace?toast=purchase-order-closed",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/products/{product_id}/unit-conversions")
+def create_inventory_unit_conversion(
+    product_id: int,
+    unit_name: str = Form(...),
+    base_quantity: str = Form(...),
+    barcode: str = Form(""),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.create_unit_conversion(actor, product_id, unit_name, base_quantity, barcode)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/catalog/{product_id}?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url=f"/inventory/catalog/{product_id}?toast=unit-conversion-created",
         status_code=status.HTTP_303_SEE_OTHER,
     )
