@@ -175,6 +175,7 @@ def product_detail(
     product_id: int,
     actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
+    operations: InventoryOperationsService = Depends(get_inventory_operations_service),
 ) -> Any:
     product = service.get_product(actor, product_id)
     movements = service.movements(actor, product_id)
