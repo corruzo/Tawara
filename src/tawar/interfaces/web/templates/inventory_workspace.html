@@ -49,6 +49,7 @@
     </div>
 
     <div class="inventory-ops-grid">
+        {% if can_operate %}
         <section class="table-panel inventory-ops-panel">
             <header class="inventory-ops-panel__header">
                 <div><h2>Registrar movimiento</h2><p>La operación se guarda una sola vez, incluso si se reintenta.</p></div>
@@ -96,6 +97,12 @@
             </form>
         </section>
 
+        {% else %}
+        <section class="table-panel inventory-ops-panel">
+            <header class="inventory-ops-panel__header"><div><h2>Movimientos</h2><p>Tu rol permite consultar existencias e historial, pero no registrar operaciones.</p></div></header>
+            <p class="inventory-ops-empty">Solicita al propietario que asigne permisos de operación si necesitas registrar entradas o salidas.</p>
+        </section>
+        {% endif %}
         <section class="table-panel inventory-ops-panel" id="alerts">
             <header class="inventory-ops-panel__header"><div><h2>Alertas operativas</h2><p>Estado actual por almacén; sin notificaciones externas.</p></div></header>
             <div class="inventory-alert-groups">
