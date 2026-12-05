@@ -677,6 +677,347 @@ class InventoryOperationsService:
             )
             return movement_id
 
+    def list_suppliers(self, actor: User) -> Sequence[sqlite3.Row]:
+        self._require(actor, Permission.VIEW_INVENTORY)
+        return self._conn.execute(
+            "SELECT * FROM inventory_supplier WHERE active = 1 ORDER BY name COLLATE NOCASE"
+        ).fetchall()
+
+    def create_supplier(
+        self, actor: User, name: str, *, code: str = "", tax_id: str = "",
+        phone: str = "", email: str = "", address: str = "", notes: str = "",
+    ) -> int:
+        self._require(actor, Permission.MANAGE_INVENTORY)
+        clean_name = " ".join(name.split())
+        clean_code = code.strip().upper() or None
+        clean_email = email.strip().lower()
+        if not clean_name or len(clean_name) > 160:
+            raise ValidationError("El nombre del proveedor es obligatorio (máximo 160 caracteres).")
+        if clean_code and len(clean_code) > 32:
+            raise ValidationError("El código del proveedor no puede superar 32 caracteres.")
+        if clean_email and ("@" not in clean_email or len(clean_email) > 160):
+            raise ValidationError("El correo del proveedor no es válido.")
+        now = self._clock.now_utc().isoformat()
+        try:
+            with self._uow.transaction(immediate=True):
+                cursor = self._conn.execute(
+                    """INSERT INTO inventory_supplier
+                       (code, name, tax_id, phone, email, address, notes, created_at_utc, updated_at_utc)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        clean_code, clean_name, tax_id.strip()[:40], phone.strip()[:40],
+                        clean_email, address.strip()[:240], notes.strip()[:500], now, now,
+                    ),
+                )
+                assert cursor.lastrowid is not None
+                supplier_id = int(cursor.lastrowid)
+                self._audit.record(
+                    "inventory_supplier_created", actor.id,
+                    {"supplier_id": supplier_id, "before": None,
+                     "after": {"code": clean_code, "name": clean_name, "tax_id": tax_id.strip()}},
+                )
+                return supplier_id
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError("Ya existe un proveedor con ese código.") from exc
+
+    def link_product_supplier(
+        self, actor: User, product_id: int, supplier_id: int, *,
+        supplier_sku: str = "", lead_time_days: int = 0, preferred: bool = False,
+    ) -> None:
+        self._require(actor, Permission.EDIT_INVENTORY_PRODUCTS)
+        if lead_time_days < 0 or lead_time_days > 365:
+            raise ValidationError("El tiempo de entrega debe estar entre 0 y 365 días.")
+        with self._uow.transaction(immediate=True):
+            if self._conn.execute(
+                "SELECT 1 FROM inventory_product WHERE id = ?", (product_id,)
+            ).fetchone() is None:
+                raise NotFoundError("Producto no encontrado.")
+            if self._conn.execute(
+                "SELECT 1 FROM inventory_supplier WHERE id = ? AND active = 1", (supplier_id,)
+            ).fetchone() is None:
+                raise NotFoundError("Proveedor no encontrado o inactivo.")
+            previous = self._conn.execute(
+                """SELECT supplier_sku, lead_time_days, is_preferred
+                   FROM inventory_product_supplier WHERE product_id = ? AND supplier_id = ?""",
+                (product_id, supplier_id),
+            ).fetchone()
+            self._conn.execute(
+                """INSERT INTO inventory_product_supplier
+                   (product_id, supplier_id, supplier_sku, lead_time_days, is_preferred)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(product_id, supplier_id) DO UPDATE SET
+                       supplier_sku = excluded.supplier_sku,
+                       lead_time_days = excluded.lead_time_days,
+                       is_preferred = excluded.is_preferred""",
+                (product_id, supplier_id, supplier_sku.strip()[:64], lead_time_days, int(preferred)),
+            )
+            self._audit.record(
+                "inventory_product_supplier_changed", actor.id,
+                {"product_id": product_id, "supplier_id": supplier_id,
+                 "before": dict(previous) if previous is not None else None,
+                 "after": {"supplier_sku": supplier_sku.strip()[:64],
+                           "lead_time_days": lead_time_days, "is_preferred": preferred}},
+            )
+
+    def list_purchase_orders(self, actor: User) -> Sequence[sqlite3.Row]:
+        self._require(actor, Permission.VIEW_INVENTORY)
+        return self._conn.execute(
+            """SELECT o.*, s.name AS supplier_name, w.name AS warehouse_name,
+                      COUNT(l.id) AS line_count,
+                      SUM(l.ordered_quantity_milli - l.received_quantity_milli) AS pending_quantity_milli
+               FROM inventory_purchase_order o
+               JOIN inventory_supplier s ON s.id = o.supplier_id
+               JOIN inventory_warehouse w ON w.id = o.warehouse_id
+               LEFT JOIN inventory_purchase_order_line l ON l.purchase_order_id = o.id
+               WHERE o.status NOT IN ('closed', 'cancelled')
+               GROUP BY o.id ORDER BY o.created_at_utc DESC LIMIT 100"""
+        ).fetchall()
+
+    def create_purchase_order(
+        self, actor: User, supplier_id: int, warehouse_id: int, currency: str,
+        exchange_rate: str, items: Sequence[tuple[int, str, str]], *,
+        document_reference: str = "", notes: str = "", idempotency_key: str,
+    ) -> int:
+        self._require(actor, Permission.REGISTER_INVENTORY_ENTRY)
+        clean_currency = currency.strip().upper()
+        rate = _decimal(exchange_rate, "tasa de cambio")
+        if clean_currency not in {"USD", "VES"}:
+            raise ValidationError("Seleccione USD o Bs como moneda de compra.")
+        if clean_currency == "USD" and rate != Decimal("1"):
+            raise ValidationError("Para compras en USD la tasa debe ser 1.")
+        key = idempotency_key.strip()
+        if not key or len(key) > 64:
+            raise ValidationError("Clave de idempotencia de orden inválida.")
+        if not items or len({item[0] for item in items}) != len(items):
+            raise ValidationError("La orden requiere productos únicos.")
+        parsed: list[tuple[int, int, str]] = []
+        for product_id, quantity, unit_cost in items:
+            qty = quantity_to_milli(quantity)
+            cost = _decimal(unit_cost, "costo unitario", allow_zero=True)
+            parsed.append((product_id, qty, _money_text(cost)))
+        now = self._clock.now_utc().isoformat()
+        order_number = f"OC-{now[:10].replace('-', '')}-{uuid.uuid4().hex[:6].upper()}"
+        with self._uow.transaction(immediate=True):
+            previous = self._conn.execute(
+                """SELECT id, supplier_id, warehouse_id, currency, exchange_rate,
+                          created_by_user_id FROM inventory_purchase_order
+                   WHERE idempotency_key = ?""",
+                (key,),
+            ).fetchone()
+            if previous is not None:
+                if (
+                    int(previous["supplier_id"]) == supplier_id
+                    and int(previous["warehouse_id"]) == warehouse_id
+                    and str(previous["currency"]) == clean_currency
+                    and str(previous["exchange_rate"]) == _money_text(rate)
+                    and int(previous["created_by_user_id"]) == actor.id
+                ):
+                    return int(previous["id"])
+                raise ConflictError("La clave de idempotencia ya corresponde a otra orden.")
+            if self._conn.execute(
+                "SELECT 1 FROM inventory_supplier WHERE id = ? AND active = 1", (supplier_id,)
+            ).fetchone() is None:
+                raise NotFoundError("Proveedor no encontrado o inactivo.")
+            if self._conn.execute(
+                "SELECT 1 FROM inventory_warehouse WHERE id = ? AND active = 1", (warehouse_id,)
+            ).fetchone() is None:
+                raise NotFoundError("Almacén no encontrado o inactivo.")
+            cursor = self._conn.execute(
+                """INSERT INTO inventory_purchase_order (
+                    order_number, supplier_id, warehouse_id, idempotency_key, status,
+                    currency, exchange_rate, document_reference, notes,
+                    created_by_user_id, created_at_utc, updated_at_utc
+                ) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    order_number, supplier_id, warehouse_id, key, clean_currency, _money_text(rate),
+                    document_reference.strip()[:120], notes.strip()[:500], actor.id, now, now,
+                ),
+            )
+            assert cursor.lastrowid is not None
+            order_id = int(cursor.lastrowid)
+            for product_id, quantity, unit_cost in parsed:
+                self._conn.execute(
+                    """INSERT INTO inventory_purchase_order_line
+                       (purchase_order_id, product_id, ordered_quantity_milli, unit_cost_amount)
+                       VALUES (?, ?, ?, ?)""",
+                    (order_id, product_id, quantity, unit_cost),
+                )
+            self._audit.record(
+                "inventory_purchase_order_created", actor.id,
+                {"order_id": order_id, "before": None,
+                 "after": {"number": order_number, "supplier_id": supplier_id,
+                           "warehouse_id": warehouse_id, "currency": clean_currency,
+                           "exchange_rate": _money_text(rate), "lines": len(parsed),
+                           "status": "draft"}},
+            )
+            return order_id
+
+    def send_purchase_order(self, actor: User, order_id: int) -> None:
+        self._require(actor, Permission.REGISTER_INVENTORY_ENTRY)
+        with self._uow.transaction(immediate=True):
+            order = self._conn.execute(
+                "SELECT status FROM inventory_purchase_order WHERE id = ?", (order_id,)
+            ).fetchone()
+            if order is None:
+                raise NotFoundError("Orden de compra no encontrada.")
+            if str(order["status"]) in {"sent", "partially_received", "received"}:
+                return
+            if str(order["status"]) != "draft":
+                raise ConflictError("La orden no se puede enviar en su estado actual.")
+            line_count = int(self._conn.execute(
+                "SELECT COUNT(*) AS total FROM inventory_purchase_order_line WHERE purchase_order_id = ?",
+                (order_id,),
+            ).fetchone()["total"])
+            if line_count == 0:
+                raise ValidationError("Agregue productos antes de enviar la orden.")
+            now = self._clock.now_utc().isoformat()
+            self._conn.execute(
+                "UPDATE inventory_purchase_order SET status = 'sent', updated_at_utc = ? WHERE id = ?",
+                (now, order_id),
+            )
+            self._audit.record(
+                "inventory_purchase_order_sent", actor.id,
+                {"order_id": order_id, "before": "draft", "after": "sent"},
+            )
+
+    def receive_purchase_order(
+        self, actor: User, order_id: int,
+        received_lines: Sequence[tuple[int, str, str, str]], idempotency_key: str,
+    ) -> int:
+        self._require(actor, Permission.REGISTER_INVENTORY_ENTRY)
+        key = idempotency_key.strip()
+        if not key or len(key) > 64:
+            raise ValidationError("Clave de idempotencia de recepción inválida.")
+        if len({line[0] for line in received_lines}) != len(received_lines) or not received_lines:
+            raise ValidationError("Seleccione al menos una línea y no repita productos.")
+        parsed = [
+            (line_id, quantity_to_milli(quantity), lot.strip(), expiry.strip())
+            for line_id, quantity, lot, expiry in received_lines
+        ]
+        now = self._clock.now_utc().isoformat()
+        with self._uow.transaction(immediate=True):
+            previous = self._conn.execute(
+                """SELECT id, purchase_order_id, received_by_user_id
+                   FROM inventory_purchase_receipt WHERE idempotency_key = ?""",
+                (key,),
+            ).fetchone()
+            if previous is not None:
+                if (
+                    int(previous["purchase_order_id"]) == order_id
+                    and int(previous["received_by_user_id"]) == actor.id
+                ):
+                    return int(previous["id"])
+                raise ConflictError("La clave de idempotencia ya corresponde a otra recepción.")
+            order = self._conn.execute(
+                "SELECT * FROM inventory_purchase_order WHERE id = ?", (order_id,)
+            ).fetchone()
+            if order is None:
+                raise NotFoundError("Orden de compra no encontrada.")
+            if str(order["status"]) not in {"sent", "partially_received"}:
+                raise ConflictError("La orden no está disponible para recepción.")
+            line_ids = {line[0] for line in parsed}
+            placeholders = ",".join("?" for _ in line_ids)
+            lines = self._conn.execute(
+                f"""SELECT l.*, p.track_lots FROM inventory_purchase_order_line l
+                    JOIN inventory_product p ON p.id = l.product_id
+                    WHERE l.purchase_order_id = ? AND l.id IN ({placeholders})""",
+                (order_id, *sorted(line_ids)),
+            ).fetchall()
+            if len(lines) != len(parsed):
+                raise ValidationError("La recepción incluye líneas ajenas a la orden.")
+            receipt_number = f"REC-{now[:10].replace('-', '')}-{uuid.uuid4().hex[:6].upper()}"
+            cursor = self._conn.execute(
+                """INSERT INTO inventory_purchase_receipt
+                   (receipt_number, purchase_order_id, warehouse_id, document_reference,
+                    idempotency_key, received_by_user_id, created_at_utc)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    receipt_number, order_id, int(order["warehouse_id"]),
+                    str(order["document_reference"]), key, actor.id, now,
+                ),
+            )
+            assert cursor.lastrowid is not None
+            receipt_id = int(cursor.lastrowid)
+            line_by_id = {int(line["id"]): line for line in lines}
+            for line_id, quantity, lot_number, expiry_date in parsed:
+                line = line_by_id[line_id]
+                remaining = int(line["ordered_quantity_milli"]) - int(line["received_quantity_milli"])
+                if quantity <= 0 or quantity > remaining:
+                    raise ValidationError("La cantidad recibida supera lo pendiente de la orden.")
+                product_id = int(line["product_id"])
+                lot_id = self._lot_id(
+                    product_id, int(order["warehouse_id"]), lot_number or None, expiry_date or None
+                )
+                if bool(line["track_lots"]) and lot_id is None:
+                    raise ValidationError("Este producto requiere lote y vencimiento.")
+                movement_id = self._post_in_transaction(
+                    actor,
+                    product_id=product_id,
+                    warehouse_id=int(order["warehouse_id"]),
+                    movement_type="purchase_in",
+                    quantity_milli=quantity,
+                    reason=f"Recepción {receipt_number}",
+                    idempotency_key=f"purchase-receipt-{receipt_id}-{line_id}",
+                    currency=str(order["currency"]),
+                    exchange_rate=str(order["exchange_rate"]),
+                    unit_cost_amount=str(line["unit_cost_amount"]),
+                    reference_document=str(order["document_reference"]),
+                    lot_id=lot_id,
+                )
+                self._conn.execute(
+                    """UPDATE inventory_purchase_order_line
+                       SET received_quantity_milli = received_quantity_milli + ?
+                       WHERE id = ?""",
+                    (quantity, line_id),
+                )
+                self._conn.execute(
+                    """INSERT INTO inventory_purchase_receipt_line
+                       (receipt_id, purchase_order_line_id, received_quantity_milli,
+                        movement_id, lot_number, expiry_date)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (receipt_id, line_id, quantity, movement_id, lot_number, expiry_date or None),
+                )
+            pending = int(self._conn.execute(
+                """SELECT COUNT(*) AS total FROM inventory_purchase_order_line
+                   WHERE purchase_order_id = ?
+                     AND received_quantity_milli < ordered_quantity_milli""",
+                (order_id,),
+            ).fetchone()["total"])
+            new_status = "partially_received" if pending else "received"
+            self._conn.execute(
+                "UPDATE inventory_purchase_order SET status = ?, updated_at_utc = ? WHERE id = ?",
+                (new_status, now, order_id),
+            )
+            self._audit.record(
+                "inventory_purchase_order_received", actor.id,
+                {"order_id": order_id, "receipt_id": receipt_id,
+                 "before": str(order["status"]), "after": new_status,
+                 "lines": len(parsed)},
+            )
+            return receipt_id
+
+    def close_purchase_order(self, actor: User, order_id: int) -> None:
+        self._require(actor, Permission.REGISTER_INVENTORY_ENTRY)
+        with self._uow.transaction(immediate=True):
+            order = self._conn.execute(
+                "SELECT status FROM inventory_purchase_order WHERE id = ?", (order_id,)
+            ).fetchone()
+            if order is None:
+                raise NotFoundError("Orden de compra no encontrada.")
+            if str(order["status"]) == "closed":
+                return
+            if str(order["status"]) != "received":
+                raise ConflictError("Solo se pueden cerrar órdenes recibidas por completo.")
+            now = self._clock.now_utc().isoformat()
+            self._conn.execute(
+                "UPDATE inventory_purchase_order SET status = 'closed', updated_at_utc = ? WHERE id = ?",
+                (now, order_id),
+            )
+            self._audit.record(
+                "inventory_purchase_order_closed", actor.id,
+                {"order_id": order_id, "before": "received", "after": "closed"},
+            )
+
     def create_transfer(
         self, actor: User, from_warehouse_id: int, to_warehouse_id: int,
         items: Sequence[tuple[int, str]], notes: str = "", idempotency_key: str | None = None,
