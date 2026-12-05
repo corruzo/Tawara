@@ -105,7 +105,8 @@ def test_catalog_is_visible_and_product_stock_workflow_is_connected(
         data={"movement_type": "out", "quantity": "22", "reason": "Salida excesiva"},
         follow_redirects=False,
     )
-    assert rejected.status_code == 400
+    assert rejected.status_code == 303
+    assert "error=" in rejected.headers["location"]
     stock_after_rejected = db_connection.execute(
         "SELECT stock_milli FROM inventory_product WHERE id = ?", (product["id"],)
     ).fetchone()
