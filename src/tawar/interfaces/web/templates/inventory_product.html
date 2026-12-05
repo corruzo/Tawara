@@ -108,8 +108,8 @@
             <thead><tr><th>Almacén</th><th>Existencia</th><th>Costo promedio USD</th><th>Valor USD</th></tr></thead>
             <tbody>{% for stock in stock_by_warehouse %}
                 <tr><td>{{ stock["name"] }}</td><td>{{ format_quantity(stock["quantity_milli"]) }} {{ product["unit"] }}</td>
-                <td>{% if can_manage %}{{ stock["average_cost_usd_display"] }}{% else %}—{% endif %}</td>
-                <td>{% if can_manage %}{{ stock["total_value_usd_display"] }}{% else %}—{% endif %}</td></tr>
+                <td>{% if can_view_costs %}{{ stock["average_cost_usd_display"] }}{% else %}—{% endif %}</td>
+                <td>{% if can_view_costs %}{{ stock["total_value_usd_display"] }}{% else %}—{% endif %}</td></tr>
             {% else %}<tr><td colspan="4">No hay saldos por almacén.</td></tr>{% endfor %}</tbody>
         </table></div>
     </section>
