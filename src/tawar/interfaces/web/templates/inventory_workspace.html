@@ -32,6 +32,11 @@
         {% elif toast == "transfer-shipped" %}Transferencia despachada.
         {% elif toast == "transfer-received" %}Transferencia recibida.
         {% elif toast == "warehouse-created" %}Almacén creado.
+        {% elif toast == "supplier-created" %}Proveedor creado.
+        {% elif toast == "purchase-order-created" %}Orden de compra creada.
+        {% elif toast == "purchase-order-sent" %}Orden enviada al proveedor.
+        {% elif toast == "purchase-order-received" %}Recepción registrada.
+        {% elif toast == "purchase-order-closed" %}Orden cerrada.
         {% else %}Operación completada.{% endif %}
     </div>
     {% endif %}
@@ -194,6 +199,83 @@
                 {% endfor %}</ul>
                 {% else %}<p class="inventory-ops-empty">Aún no hay consumo registrado para clasificar.</p>{% endif %}
             </div>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if can_manage %}
+    <section class="table-panel inventory-ops-panel">
+        <header class="inventory-ops-panel__header"><div><h2>Proveedores</h2><p>Registra los datos básicos para compras y recepción.</p></div></header>
+        <form method="POST" action="/inventory/suppliers" class="inventory-ops-form inventory-ops-form--inline">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+            <div class="form-field"><label for="supplier-name">Nombre</label><input id="supplier-name" name="name" maxlength="160" required></div>
+            <div class="form-field"><label for="supplier-code">Código</label><input id="supplier-code" name="code" maxlength="32"></div>
+            <div class="form-field"><label for="supplier-tax">RIF / Identificación</label><input id="supplier-tax" name="tax_id" maxlength="40"></div>
+            <div class="form-field"><label for="supplier-phone">Teléfono</label><input id="supplier-phone" name="phone" maxlength="40"></div>
+            <div class="form-field"><label for="supplier-email">Correo</label><input id="supplier-email" name="email" type="email" maxlength="160"></div>
+            <div class="form-field"><label for="supplier-address">Dirección</label><input id="supplier-address" name="address" maxlength="240"></div>
+            <button class="btn btn-primary" type="submit">Guardar proveedor</button>
+        </form>
+    </section>
+    {% endif %}
+
+    {% if can_receive %}
+    <section class="table-panel inventory-ops-panel">
+        <header class="inventory-ops-panel__header"><div><h2>Orden de compra</h2><p>Crea un borrador y registra las recepciones parciales o completas.</p></div></header>
+        {% if suppliers %}
+        <form method="POST" action="/inventory/purchase-orders" class="inventory-ops-form inventory-ops-form--inline">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+            <input type="hidden" name="idempotency_key" value="{{ movement_key }}-purchase">
+            <div class="form-field"><label for="po-supplier">Proveedor</label><select id="po-supplier" name="supplier_id" required>{% for supplier in suppliers %}<option value="{{ supplier['id'] }}">{{ supplier['name'] }}</option>{% endfor %}</select></div>
+            <div class="form-field"><label for="po-warehouse">Almacén</label><select id="po-warehouse" name="warehouse_id">{% for w in warehouses if w['active'] %}<option value="{{ w['id'] }}">{{ w['name'] }}</option>{% endfor %}</select></div>
+            <div class="form-field"><label for="po-product">Producto</label><select id="po-product" name="product_id" required>{% for p in products %}<option value="{{ p['id'] }}">{{ p['name'] }}</option>{% endfor %}</select></div>
+            <div class="form-field"><label for="po-quantity">Cantidad solicitada</label><input id="po-quantity" name="quantity" inputmode="decimal" required></div>
+            <div class="form-field"><label for="po-cost">Costo unitario</label><input id="po-cost" name="unit_cost_amount" inputmode="decimal" required></div>
+            <div class="form-field"><label for="po-currency">Moneda</label><select id="po-currency" name="currency"><option value="USD">USD</option><option value="VES">Bs</option></select></div>
+            <div class="form-field"><label for="po-rate">Tasa Bs/USD</label><input id="po-rate" name="exchange_rate" value="1" inputmode="decimal" required></div>
+            <div class="form-field"><label for="po-document">Factura / referencia</label><input id="po-document" name="document_reference" maxlength="120"></div>
+            <div class="form-field"><label for="po-notes">Notas</label><input id="po-notes" name="notes" maxlength="500"></div>
+            <button class="btn btn-primary" type="submit">Crear borrador</button>
+        </form>
+        {% else %}<p class="inventory-ops-empty">Registra un proveedor antes de crear órdenes.</p>{% endif %}
+    </section>
+    {% endif %}
+
+    {% if purchase_orders %}
+    <section class="table-panel inventory-ops-panel">
+        <header class="inventory-ops-panel__header"><div><h2>Órdenes abiertas</h2><p>Recepción parcial o total, con costo y tasa fijados al crear la orden.</p></div></header>
+        <div class="inventory-purchase-list">
+        {% for order in purchase_orders %}
+            <article class="inventory-purchase-item">
+                <div class="inventory-purchase-heading">
+                    <div><strong>{{ order["order_number"] }}</strong><span>{{ order["supplier_name"] }} · {{ order["warehouse_name"] }}</span><small>{{ order["currency"] }} · Tasa {{ order["exchange_rate"] }} · {{ order["status"] }}</small></div>
+                    {% if order["status"] == "draft" and can_receive %}
+                    <form method="POST" action="/inventory/purchase-orders/{{ order['id'] }}/send"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="btn btn-primary btn-sm" type="submit">Enviar orden</button></form>
+                    {% elif order["status"] == "received" and can_receive %}
+                    <form method="POST" action="/inventory/purchase-orders/{{ order['id'] }}/close"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="btn btn-quiet btn-sm" type="submit">Cerrar orden</button></form>
+                    {% endif %}
+                </div>
+                {% if order["status"] in ["sent", "partially_received"] and can_receive %}
+                <form method="POST" action="/inventory/purchase-orders/{{ order['id'] }}/receive" class="inventory-purchase-receive">
+                    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                    <input type="hidden" name="idempotency_key" value="{{ movement_key }}-receipt-{{ order['id'] }}">
+                    {% for line in purchase_order_lines if line["purchase_order_id"] == order["id"] %}
+                    {% set remaining = line["ordered_quantity_milli"] - line["received_quantity_milli"] %}
+                    {% if remaining > 0 %}
+                    <div class="inventory-purchase-line">
+                        <div><strong>{{ line["product_name"] }}</strong><small>Pendiente: {{ format_quantity(remaining) }} {{ line["unit"] }}</small></div>
+                        <input type="hidden" name="line_ids" value="{{ line['id'] }}">
+                        <label>Cantidad recibida<input name="quantities" inputmode="decimal" value="{{ format_quantity(remaining) }}" required></label>
+                        {% if line["track_lots"] %}<label>Lote<input name="lot_numbers" maxlength="80" required></label>{% else %}<input type="hidden" name="lot_numbers" value="">{% endif %}
+                        <label>Vencimiento<input name="expiry_dates" type="date" value=""></label>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                    <button class="btn btn-primary btn-sm" type="submit">Registrar recepción</button>
+                </form>
+                {% endif %}
+            </article>
+        {% endfor %}
         </div>
     </section>
     {% endif %}
