@@ -253,6 +253,7 @@ class InventoryOperationsService:
         lot_id: int | None = None,
         reversal_of_id: int | None = None,
         transfer_id: int | None = None,
+        unit_cost_usd_micros_override: int | None = None,
         allow_inactive: bool = False,
     ) -> int:
         stock = self._stock(product_id, warehouse_id)
@@ -263,9 +264,21 @@ class InventoryOperationsService:
         clean_reason = " ".join(reason.split())
         if not clean_reason or len(clean_reason) > 240:
             raise ValidationError("El motivo es obligatorio (máximo 240 caracteres).")
+        source_amount, clean_currency, cost_micros = self._cost_in_usd_micros(
+            unit_cost_amount, currency, exchange_rate
+        )
+        if unit_cost_usd_micros_override is not None:
+            if unit_cost_usd_micros_override < 0:
+                raise ValidationError("El costo transferido no es válido.")
+            cost_micros = unit_cost_usd_micros_override
+            source_amount = None
+            clean_currency = currency.upper() if currency.upper() in {"USD", "VES"} else "USD"
+        normalized_rate = _money_text(_decimal(exchange_rate, "tasa"))
         previous = self._conn.execute(
-            "SELECT id, product_id, warehouse_id, movement_type, quantity_milli, actor_user_id "
-            "FROM inventory_ledger WHERE idempotency_key = ?",
+            """SELECT id, product_id, warehouse_id, movement_type, quantity_milli,
+                      actor_user_id, reason, source_cost_amount, currency, exchange_rate,
+                      reference_document
+               FROM inventory_ledger WHERE idempotency_key = ?""",
             (idempotency_key,),
         ).fetchone()
         if previous is not None:
@@ -275,6 +288,11 @@ class InventoryOperationsService:
                 and str(previous["movement_type"]) == movement_type
                 and int(previous["quantity_milli"]) == quantity_milli
                 and (actor is None or previous["actor_user_id"] == actor.id)
+                and str(previous["reason"]) == clean_reason
+                and previous["source_cost_amount"] == source_amount
+                and previous["currency"] == clean_currency
+                and previous["exchange_rate"] == normalized_rate
+                and str(previous["reference_document"]) == reference_document.strip()[:120]
             ):
                 return int(previous["id"])
             raise ConflictError("La clave de idempotencia ya fue utilizada por otra operación.")
@@ -301,9 +319,14 @@ class InventoryOperationsService:
             if lot is None:
                 raise ValidationError("El lote no corresponde al producto y almacén seleccionados.")
 
-        source_amount, clean_currency, cost_micros = self._cost_in_usd_micros(
-            unit_cost_amount, currency, exchange_rate
-        )
+            if delta < 0:
+                lot_stock = self._conn.execute(
+                    "SELECT quantity_milli FROM inventory_stock_lot WHERE lot_id = ?",
+                    (lot_id,),
+                ).fetchone()
+                if lot_stock is None or int(lot_stock["quantity_milli"]) < quantity_milli:
+                    raise ValidationError("El lote no tiene existencias suficientes.")
+
         if movement_type == "purchase_in" and cost_micros is None:
             raise ValidationError("La recepción por compra requiere costo unitario y tasa.")
         if cost_micros is None:
@@ -311,7 +334,7 @@ class InventoryOperationsService:
             clean_currency = currency.upper() if currency.upper() in {"USD", "VES"} else "USD"
             source_amount = None
         if movement_type in POSITIVE_MOVEMENTS and after > 0:
-            if before <= 0:
+            if before <= 0 or average_before == 0:
                 average_after = cost_micros
             else:
                 total = before * average_before + quantity_milli * cost_micros
@@ -333,7 +356,7 @@ class InventoryOperationsService:
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?, ?)""",
             (
                 product_id, warehouse_id, lot_id, movement_type, quantity_milli, delta,
-                before, after, source_amount, clean_currency, _money_text(_decimal(exchange_rate, "tasa")),
+                before, after, source_amount, clean_currency, normalized_rate,
                 cost_micros, clean_reason, reference_document.strip()[:120], idempotency_key,
                 reversal_of_id, transfer_id, actor.id if actor else None, now,
             ),
