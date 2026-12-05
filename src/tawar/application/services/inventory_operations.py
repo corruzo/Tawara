@@ -698,6 +698,8 @@ class InventoryOperationsService:
             ).fetchone()
             if transfer is None:
                 raise NotFoundError("Transferencia no encontrada.")
+            if str(transfer["status"]) in {"in_transit", "received"}:
+                return
             if str(transfer["status"]) != "requested":
                 raise ConflictError("La transferencia no está pendiente de despacho.")
             lines = self._conn.execute(
@@ -737,14 +739,30 @@ class InventoryOperationsService:
         self, actor: User, transfer_id: int, received_quantities: Sequence[tuple[int, str]]
     ) -> None:
         self._require(actor, Permission.TRANSFER_INVENTORY)
-        quantities = {line_id: quantity_to_milli(value, allow_zero=True)
-                      for line_id, value in received_quantities}
+        if len({line_id for line_id, _ in received_quantities}) != len(received_quantities):
+            raise ValidationError("No repita líneas en la recepción.")
+        quantities = {
+            line_id: quantity_to_milli(value, allow_zero=True)
+            for line_id, value in received_quantities
+        }
         with self._uow.transaction(immediate=True):
             transfer = self._conn.execute(
                 "SELECT * FROM inventory_transfer WHERE id = ?", (transfer_id,)
             ).fetchone()
             if transfer is None:
                 raise NotFoundError("Transferencia no encontrada.")
+            if str(transfer["status"]) == "received":
+                completed = self._conn.execute(
+                    "SELECT id, received_quantity_milli FROM inventory_transfer_line WHERE transfer_id = ?",
+                    (transfer_id,),
+                ).fetchall()
+                if all(
+                    quantities.get(int(line["id"]), int(line["received_quantity_milli"]))
+                    == int(line["received_quantity_milli"])
+                    for line in completed
+                ):
+                    return
+                raise ConflictError("La transferencia ya fue recibida con cantidades diferentes.")
             if str(transfer["status"]) != "in_transit":
                 raise ConflictError("La transferencia no está en tránsito.")
             lines = self._conn.execute(
@@ -752,6 +770,9 @@ class InventoryOperationsService:
                 (transfer_id,),
             ).fetchall()
             now = self._clock.now_utc().isoformat()
+            line_ids = {int(line["id"]) for line in lines}
+            if set(quantities) - line_ids:
+                raise ValidationError("La recepción contiene líneas que no pertenecen a la transferencia.")
             for line in lines:
                 line_id = int(line["id"])
                 shipped = int(line["shipped_quantity_milli"])
