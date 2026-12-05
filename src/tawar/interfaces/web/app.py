@@ -87,7 +87,7 @@ def create_app(
                         )
                 with connection_scope(config.db_path) as migration_conn:
                     applied = Migrator(migration_conn).run_migrations()
-            except (BackupError, Exception):
+            except Exception:
                 logger.exception(
                     "No se pudo respaldar o migrar la base de datos; el arranque se detiene."
                 )
