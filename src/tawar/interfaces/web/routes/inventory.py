@@ -2,6 +2,7 @@
 
 import csv
 import io
+import uuid
 from typing import Any
 from urllib.parse import quote
 
@@ -48,6 +49,7 @@ def catalog_page(
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
             "error": request.query_params.get("error", ""),
             "toast": request.query_params.get("toast", ""),
+            "movement_idempotency_key": uuid.uuid4().hex,
         },
     )
 
@@ -318,11 +320,14 @@ def create_stock_movement(
     movement_type: str = Form(...),
     quantity: str = Form(...),
     reason: str = Form(...),
+    idempotency_key: str = Form(""),
     actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
 ) -> RedirectResponse:
     try:
-        service.record_movement(actor, product_id, movement_type, quantity, reason)
+        service.record_movement(
+            actor, product_id, movement_type, quantity, reason, idempotency_key
+        )
     except DomainError as exc:
         return RedirectResponse(
             url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
