@@ -86,3 +86,75 @@ def test_migration_failure_rolls_back(tmp_path: Path) -> None:
     assert cursor.fetchone()["cnt"] == 0
     cursor.close()
     conn.close()
+
+
+def test_inventory_upgrade_preserves_legacy_movements_and_stock(tmp_path: Path) -> None:
+    import shutil
+
+    from tawar.domain.auth import Role
+    from tawar.infrastructure.repositories.user import SqliteUserRepository
+    from tawar.infrastructure.security.hasher import hash_secret
+
+    connection = create_connection(tmp_path / "legacy_inventory.db")
+    source_migrations = Path(__file__).resolve().parents[2] / "src/tawar/infrastructure/db/migrations"
+    legacy_migrations = tmp_path / "legacy_migrations"
+    legacy_migrations.mkdir()
+    for migration in sorted(source_migrations.glob("000[1-8]_*.sql")):
+        shutil.copy2(migration, legacy_migrations / migration.name)
+
+    Migrator(connection, migrations_dir=legacy_migrations).run_migrations()
+    owner = SqliteUserRepository(connection).create(
+        "legacy_owner", Role.OWNER, hash_secret("strongOwnerPassword!"), display_name="Legacy Owner"
+    )
+    now = "2026-01-15T10:00:00+00:00"
+    category = connection.execute(
+        "INSERT INTO inventory_category(name, created_at_utc) VALUES (?, ?)",
+        ("Legacy", now),
+    )
+    product = connection.execute(
+        """INSERT INTO inventory_product
+           (sku, barcode, name, category_id, unit, stock_milli, minimum_stock_milli,
+            created_at_utc, updated_at_utc)
+           VALUES (?, ?, ?, ?, 'unidad', 5000, 1000, ?, ?)""",
+        ("OLD-001", "750000000010", "Producto legado", int(category.lastrowid), now, now),
+    )
+    product_id = int(product.lastrowid)
+    movement = connection.execute(
+        """INSERT INTO inventory_movement
+           (product_id, movement_type, quantity_milli, delta_milli,
+            stock_before_milli, stock_after_milli, reason, idempotency_key,
+            actor_user_id, created_at_utc)
+           VALUES (?, 'opening', 5000, 5000, 0, 5000, 'Existencia inicial',
+                   'legacy-opening-001', ?, ?)""",
+        (product_id, owner.id, now),
+    )
+    legacy_movement_id = int(movement.lastrowid)
+
+    applied = Migrator(connection).run_migrations()
+    assert applied == ["0009_inventory_enterprise.sql"]
+
+    migrated = connection.execute(
+        """SELECT * FROM inventory_ledger WHERE legacy_movement_id = ?""",
+        (legacy_movement_id,),
+    ).fetchone()
+    assert migrated is not None
+    assert migrated["legacy_migrated"] == 1
+    assert migrated["movement_type"] == "opening_balance"
+    assert migrated["actor_user_id"] == owner.id
+    assert migrated["created_at_utc"] == now
+    assert migrated["stock_before_milli"] == 0
+    assert migrated["stock_after_milli"] == 5000
+
+    stock = connection.execute(
+        "SELECT quantity_milli FROM inventory_stock WHERE product_id = ? AND warehouse_id = 1",
+        (product_id,),
+    ).fetchone()
+    assert stock["quantity_milli"] == 5000
+    assert connection.execute(
+        "SELECT COUNT(*) FROM inventory_migration_reconciliation WHERE product_id = ?",
+        (product_id,),
+    ).fetchone()[0] == 0
+    assert connection.execute(
+        "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?", (product_id,)
+    ).fetchone()[0] == 1
+    connection.close()
