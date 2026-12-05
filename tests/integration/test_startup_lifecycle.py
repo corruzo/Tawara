@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from tawar.config import Config
 from tawar.infrastructure.clock import FakeClock
-from tawar.infrastructure.db.backup import SqliteBackupManager
+from tawar.infrastructure.db.backup import BackupError, SqliteBackupManager
 from tawar.infrastructure.db.connection import create_connection
 from tawar.infrastructure.db.locks import (
     DatabaseBusyError,
@@ -98,7 +98,7 @@ def test_backup_failure_blocks_pre_migration_progress(
     config = replace(
         test_config, db_path=legacy_db, backup_dir=invalid_backup_dir
     )
-    with pytest.raises(Exception):
+    with pytest.raises(BackupError):
         backup_existing_database_before_migrations(config)
 
     verify = create_connection(legacy_db)
