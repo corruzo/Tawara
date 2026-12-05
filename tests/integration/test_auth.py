@@ -416,7 +416,7 @@ def test_invalid_user_roles_are_rejected_by_form_validation(
         follow_redirects=False,
     )
     assert invalid_create.status_code == 422
-    assert SqliteUserRepository(db_connection).get_by_username('intruso') is None
+    assert SqliteUserRepository(db_connection).get_by_username("intruso") is None
 
     cashier = SqliteUserRepository(db_connection).get_by_username("cajero1")
     assert cashier is not None
@@ -426,4 +426,6 @@ def test_invalid_user_roles_are_rejected_by_form_validation(
         follow_redirects=False,
     )
     assert invalid_update.status_code == 422
-    assert SqliteUserRepository(db_connection).get_by_id(cashier.id).role is Role.CASHIER
+    updated_cashier = SqliteUserRepository(db_connection).get_by_id(cashier.id)
+    assert updated_cashier is not None
+    assert updated_cashier.role is Role.CASHIER
