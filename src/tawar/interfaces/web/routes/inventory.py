@@ -175,6 +175,12 @@ def product_detail(
 ) -> Any:
     product = service.get_product(actor, product_id)
     movements = service.movements(actor, product_id)
+    stock_by_warehouse = request.state.db_connection.execute(
+        """SELECT w.id, w.name, s.quantity_milli, s.average_cost_usd_micros
+           FROM inventory_stock s JOIN inventory_warehouse w ON w.id = s.warehouse_id
+           WHERE s.product_id = ? ORDER BY w.is_default DESC, w.name COLLATE NOCASE""",
+        (product_id,),
+    ).fetchall()
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="inventory_product.html",
@@ -182,6 +188,7 @@ def product_detail(
             "actor": actor,
             "product": product,
             "movements": movements,
+            "stock_by_warehouse": stock_by_warehouse,
             "categories": service.list_categories(actor),
             "units": UNITS,
             "format_quantity": format_quantity_milli,
