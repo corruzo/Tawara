@@ -62,7 +62,7 @@ def test_backup_has_manifest_checksum_and_verified_sqlite(tmp_path: Path) -> Non
 
     assert manager.validate_backup(manifest.backup_id) == manifest
     assert _read_backup_values(backup_dir / "database.sqlite3") == ["stable"]
-    assert manifest.schema_version == 8
+    assert manifest.schema_version == 9
     assert manifest.database_size_bytes == (backup_dir / "database.sqlite3").stat().st_size
     assert len(manifest.database_sha256) == 64
     assert manifest.integrity_check == "ok"
