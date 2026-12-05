@@ -681,11 +681,12 @@ def receive_inventory_transfer(
 def create_inventory_count(
     warehouse_id: int = Form(...),
     notes: str = Form(""),
+    idempotency_key: str = Form(...),
     actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
     service: InventoryOperationsService = Depends(get_inventory_operations_service),
 ) -> RedirectResponse:
     try:
-        session_id = service.create_count_session(actor, warehouse_id, notes)
+        session_id = service.create_count_session(actor, warehouse_id, notes, idempotency_key)
     except DomainError as exc:
         return RedirectResponse(
             url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
