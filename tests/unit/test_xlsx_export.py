@@ -8,7 +8,7 @@ from tawar.application.services.xlsx_export import build_xlsx
 def test_xlsx_export_is_a_valid_inline_string_workbook() -> None:
     data = build_xlsx(
         ["Producto", "Observación"],
-        [["=HYPERLINK(\"https://example.invalid\")", "Bebidas & snacks"]],
+        [['=HYPERLINK("https://example.invalid")', "Bebidas & snacks"]],
     )
     with ZipFile(BytesIO(data)) as archive:
         assert set(archive.namelist()) == {
