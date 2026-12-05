@@ -63,9 +63,7 @@ def _purchase(service, owner, product_id, key, quantity="10", cost="2"):
     )
 
 
-def test_weighted_average_cost_idempotency_and_reversal(
-    db_connection, uow, fake_clock
-):
+def test_weighted_average_cost_idempotency_and_reversal(db_connection, uow, fake_clock):
     owner, _ = _actors(db_connection)
     catalog, service = _services(db_connection, uow, fake_clock)
     product_id = _product(catalog, owner)
@@ -159,9 +157,7 @@ def test_adjustment_requires_owner_approval(db_connection, uow, fake_clock):
     assert status["status"] == "approved"
 
 
-def test_transfer_and_physical_count_apply_atomic_movements(
-    db_connection, uow, fake_clock
-):
+def test_transfer_and_physical_count_apply_atomic_movements(db_connection, uow, fake_clock):
     owner, supervisor = _actors(db_connection)
     catalog, service = _services(db_connection, uow, fake_clock)
     product_id = _product(catalog, owner)
@@ -211,9 +207,7 @@ def test_transfer_and_physical_count_apply_atomic_movements(
     assert state["status"] == "approved"
 
 
-def test_concurrent_sales_cannot_oversell_stock(
-    temp_db_path, fake_clock
-):
+def test_concurrent_sales_cannot_oversell_stock(temp_db_path, fake_clock):
     setup_conn = create_connection(temp_db_path)
     from tawar.infrastructure.db.migrator import Migrator
     from tawar.infrastructure.db.uow import SqliteUnitOfWork
