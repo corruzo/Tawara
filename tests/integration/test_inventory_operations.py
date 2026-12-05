@@ -344,3 +344,66 @@ def test_valuation_replenishment_abc_and_expiry_alerts(
 
     alerts = service.alerts(owner)
     assert any(row["lot_number"] == "LOT-OLD" for row in alerts["expired"])
+
+
+def test_supplier_purchase_order_partial_receipt_and_close(db_connection, uow, fake_clock):
+    owner, supervisor = _actors(db_connection)
+    catalog, service = _services(db_connection, uow, fake_clock)
+    product_id = _product(catalog, owner)
+    supplier_id = service.create_supplier(
+        owner, "Distribuidora de prueba", code="SUP-TEST", tax_id="J-12345678-9"
+    )
+    service.link_product_supplier(
+        owner, product_id, supplier_id, supplier_sku="SUP-P-01", lead_time_days=5, preferred=True
+    )
+    order_id = service.create_purchase_order(
+        supervisor, supplier_id, 1, "USD", "1",
+        [(product_id, "10", "2")],
+        document_reference="FACT-PO-001",
+        notes="Reposición mensual",
+        idempotency_key="po-create-001",
+    )
+    assert service.create_purchase_order(
+        supervisor, supplier_id, 1, "USD", "1",
+        [(product_id, "10", "2")],
+        document_reference="FACT-PO-001",
+        notes="Reposición mensual",
+        idempotency_key="po-create-001",
+    ) == order_id
+
+    service.send_purchase_order(supervisor, order_id)
+    line = db_connection.execute(
+        "SELECT id FROM inventory_purchase_order_line WHERE purchase_order_id = ?",
+        (order_id,),
+    ).fetchone()
+    line_id = int(line["id"])
+
+    first_receipt = service.receive_purchase_order(
+        supervisor, order_id, [(line_id, "4", "", "")], "po-receipt-001"
+    )
+    assert service.receive_purchase_order(
+        supervisor, order_id, [(line_id, "4", "", "")], "po-receipt-001"
+    ) == first_receipt
+    state = db_connection.execute(
+        "SELECT status FROM inventory_purchase_order WHERE id = ?", (order_id,)
+    ).fetchone()
+    assert state["status"] == "partially_received"
+
+    service.receive_purchase_order(
+        supervisor, order_id, [(line_id, "6", "", "")], "po-receipt-002"
+    )
+    service.close_purchase_order(supervisor, order_id)
+    final_state = db_connection.execute(
+        "SELECT status FROM inventory_purchase_order WHERE id = ?", (order_id,)
+    ).fetchone()
+    assert final_state["status"] == "closed"
+    stock = db_connection.execute(
+        "SELECT quantity_milli, average_cost_usd_micros FROM inventory_stock WHERE product_id = ? AND warehouse_id = 1",
+        (product_id,),
+    ).fetchone()
+    assert stock["quantity_milli"] == 10000
+    assert stock["average_cost_usd_micros"] == 2_000_000
+    assert db_connection.execute(
+        "SELECT COUNT(*) FROM inventory_purchase_receipt_line WHERE movement_id IN "
+        "(SELECT id FROM inventory_ledger WHERE reference_document = 'FACT-PO-001')"
+    ).fetchone()[0] == 2
