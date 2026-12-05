@@ -50,7 +50,7 @@ La suite funcional de backend ya pasaba en la línea base; esos 138 resultados n
 
 | ID | Severidad | Archivo / línea | Descripción y causa | Estado |
 |---|---|---|---|---|
-| AUTH-002 | Media | `src/tawar/interfaces/web/routes/admin_users.py:62-110` | Las rutas convertían manualmente el rol recibido desde el formulario con `Role(role)`; un valor desconocido podía convertirse en error 500. Ahora FastAPI valida el enum en la frontera HTTP y responde 422 sin mutar datos. | Corregido |
+| AUTH-002 | Media | `src/tawar/interfaces/web/routes/admin_users.py:62-110` | Las rutas de actualización recibían el rol como `str`, una conversión manual podía lanzar `ValueError` para roles desconocidos y la ruta de cambio de rol pasaba el `str` al servicio, que esperaba `Role` (fallo observado en Chromium: `AttributeError: 'str' object has no attribute 'value'`). Ahora FastAPI valida `Role` en las tres rutas y rechaza valores desconocidos con 422. | Corregido |
 | AUTH-001 | Alta | `src/tawar/interfaces/web/routes/inventory.py:56-58` | La exportación CSV estaba protegida solo por `VIEW_INVENTORY`, aunque la interfaz reserva la exportación a gestores; un cajero podía invocar el endpoint directamente. | Corregido |
 | QUA-001 | Media | `tests/integration/test_auth.py:125` | Aserción fuera del formato Ruff configurado; bloqueaba mypy y la finalización de CI. | Corregido |
 | QUA-002 | Media | `browser-tests/test_ui_playwright.py:177` | El test intentaba cerrar «Mi cuenta» con el botón «Listo», que pertenece al modal de categorías y no existe en el modal de cuenta. | Corregido |
