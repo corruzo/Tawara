@@ -78,9 +78,7 @@ def test_existing_schema_is_backed_up_and_verified_before_upgrade(
     verify.close()
 
 
-def test_backup_failure_blocks_pre_migration_progress(
-    test_config: Config, tmp_path: Path
-) -> None:
+def test_backup_failure_blocks_pre_migration_progress(test_config: Config, tmp_path: Path) -> None:
     legacy_db = tmp_path / "legacy-backup-failure.db"
     legacy_dir = tmp_path / "legacy-migrations-failure"
     legacy_dir.mkdir()
@@ -95,9 +93,7 @@ def test_backup_failure_blocks_pre_migration_progress(
 
     invalid_backup_dir = tmp_path / "not-a-directory"
     invalid_backup_dir.write_text("block backup path", encoding="utf-8")
-    config = replace(
-        test_config, db_path=legacy_db, backup_dir=invalid_backup_dir
-    )
+    config = replace(test_config, db_path=legacy_db, backup_dir=invalid_backup_dir)
     with pytest.raises(BackupError):
         backup_existing_database_before_migrations(config)
 
