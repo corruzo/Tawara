@@ -110,7 +110,7 @@ def test_weighted_average_cost_idempotency_and_reversal(
         db_connection.execute(
             "UPDATE inventory_ledger SET reason = 'alterado' WHERE id = ?", (first,)
         )
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         db_connection.execute("DELETE FROM inventory_ledger WHERE id = ?", (first,))
 
 
