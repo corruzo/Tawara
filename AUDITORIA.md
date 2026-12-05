@@ -50,6 +50,7 @@ La suite funcional de backend ya pasaba en la línea base; esos 138 resultados n
 
 | ID | Severidad | Archivo / línea | Descripción y causa | Estado |
 |---|---|---|---|---|
+| AUTH-001 | Alta | `src/tawar/interfaces/web/routes/inventory.py:56-58` | La exportación CSV estaba protegida solo por `VIEW_INVENTORY`, aunque la interfaz reserva la exportación a gestores; un cajero podía invocar el endpoint directamente. | Corregido |
 | QUA-001 | Media | `tests/integration/test_auth.py:125` | Aserción fuera del formato Ruff configurado; bloqueaba mypy y la finalización de CI. | Corregido |
 | QUA-002 | Media | `browser-tests/test_ui_playwright.py:177` | El test intentaba cerrar «Mi cuenta» con el botón «Listo», que pertenece al modal de categorías y no existe en el modal de cuenta. | Corregido |
 | INV-001 | Alta | `src/tawar/application/services/inventory.py:587-661` | Cada ejecución generaba una clave UUID nueva; un reenvío HTTP por conexión inestable podía aplicar dos veces el mismo movimiento pese a existir una columna única `idempotency_key`. | Corregido |
@@ -84,6 +85,7 @@ La suite funcional de backend ya pasaba en la línea base; esos 138 resultados n
 ### Fase 1 — Inicio de sesión, sesiones y roles
 - Revisados login unificado y endpoints de compatibilidad, logout, desbloqueo, repositorio de sesiones y permisos.
 - Verificado que rutas de personal, auditoría e inventario declaran permisos de servidor y que los servicios vuelven a validarlos.
+- Corregido el permiso de exportación CSV: ahora exige `MANAGE_INVENTORY`, igual que la interfaz, y se añadió prueba de denegación para Cajero.
 - No se cambió autenticación porque las defensas existentes y su cobertura eran coherentes con la arquitectura actual.
 
 ### Fase 2 — Seguridad transversal
