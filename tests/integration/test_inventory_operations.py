@@ -1,5 +1,6 @@
 """Integration tests for the enterprise inventory ledger and workflows."""
 
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
@@ -84,7 +85,8 @@ def test_weighted_average_cost_idempotency_and_reversal(
         idempotency_key="sale-wac-1",
     )
     stock = db_connection.execute(
-        "SELECT quantity_milli, average_cost_usd_micros FROM inventory_stock WHERE product_id = ? AND warehouse_id = 1",
+        """SELECT quantity_milli, average_cost_usd_micros FROM inventory_stock
+           WHERE product_id = ? AND warehouse_id = 1""",
         (product_id,),
     ).fetchone()
     assert stock["quantity_milli"] == 15000
@@ -104,7 +106,7 @@ def test_weighted_average_cost_idempotency_and_reversal(
     ).fetchone()
     assert after_reverse["quantity_milli"] == 20000
 
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         db_connection.execute(
             "UPDATE inventory_ledger SET reason = 'alterado' WHERE id = ?", (first,)
         )
@@ -184,7 +186,8 @@ def test_transfer_and_physical_count_apply_atomic_movements(
     assert destination["quantity_milli"] == 3000
 
     transfer_line = db_connection.execute(
-        "SELECT shipped_quantity_milli, received_quantity_milli FROM inventory_transfer_line WHERE transfer_id = ?",
+        """SELECT shipped_quantity_milli, received_quantity_milli
+           FROM inventory_transfer_line WHERE transfer_id = ?""",
         (transfer_id,),
     ).fetchone()
     assert transfer_line["shipped_quantity_milli"] == 4000
