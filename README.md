@@ -76,6 +76,15 @@ uv run mypy
 uv build
 ```
 
+## Inventario
+
+El inventario avanzado (productos, almacenes, kardex, costos USD/Bs, compras,
+transferencias, conteos, alertas y reportes) está documentado en
+[docs/INVENTORY.md](docs/INVENTORY.md). La migración 0009 es aditiva; antes de
+actualizar una base existente, confirme que hay un backup válido con los comandos
+de esta sección. Para el estado de implementación, limitaciones y validación,
+consulte [INVENTARIO.md](INVENTARIO.md).
+
 ## Backups y recuperación SQLite
 
 Los backups locales se crean con la API nativa de SQLite y se validan antes de publicarse:
