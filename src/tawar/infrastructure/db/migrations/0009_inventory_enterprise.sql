@@ -257,8 +257,8 @@ CREATE TABLE inventory_migration_reconciliation (
 
 -- Copia exacta de los movimientos históricos. Los campos no existentes quedan NULL/vacíos.
 INSERT INTO inventory_ledger (
-    product_id, warehouse_id, movement_type, quantity_milli, delta_milli,
-    stock_before_milli, stock_after_milli, reason, idempotency_key,
+    product_id, warehouse_id, movement_type, quantity_milli, entered_quantity_milli,
+    delta_milli, stock_before_milli, stock_after_milli, reason, idempotency_key,
     legacy_movement_id, legacy_migrated, actor_user_id, created_at_utc, cost_method
 )
 SELECT
@@ -271,7 +271,8 @@ SELECT
         WHEN m.movement_type = 'adjustment' THEN 'negative_adjustment'
         ELSE 'legacy_reconciliation'
     END,
-    ABS(m.delta_milli), m.delta_milli, m.stock_before_milli, m.stock_after_milli,
+    ABS(m.delta_milli), ABS(m.delta_milli), m.delta_milli,
+    m.stock_before_milli, m.stock_after_milli,
     m.reason, m.idempotency_key, m.id, 1, m.actor_user_id, m.created_at_utc, 'LEGACY'
 FROM inventory_movement m
 ORDER BY m.id;
@@ -295,13 +296,14 @@ WHERE p.stock_milli <> COALESCE(
 );
 
 INSERT INTO inventory_ledger (
-    product_id, warehouse_id, movement_type, quantity_milli, delta_milli,
-    stock_before_milli, stock_after_milli, reason, idempotency_key,
+    product_id, warehouse_id, movement_type, quantity_milli, entered_quantity_milli,
+    delta_milli, stock_before_milli, stock_after_milli, reason, idempotency_key,
     legacy_migrated, actor_user_id, created_at_utc, cost_method
 )
 SELECT
     r.product_id, 1, 'legacy_reconciliation', ABS(r.reconciliation_delta_milli),
-    r.reconciliation_delta_milli, r.ledger_quantity_milli, r.product_stock_milli,
+    ABS(r.reconciliation_delta_milli), r.reconciliation_delta_milli,
+    r.ledger_quantity_milli, r.product_stock_milli,
     'Conciliación de migración del saldo legado', 'legacy-reconcile-' || r.product_id,
     1, NULL, r.reconciled_at_utc, 'LEGACY'
 FROM inventory_migration_reconciliation r
@@ -367,8 +369,8 @@ CREATE TRIGGER trg_inventory_legacy_movement_mirror
 AFTER INSERT ON inventory_movement
 BEGIN
     INSERT INTO inventory_ledger (
-        product_id, warehouse_id, movement_type, quantity_milli, delta_milli,
-        stock_before_milli, stock_after_milli, reason, idempotency_key,
+        product_id, warehouse_id, movement_type, quantity_milli, entered_quantity_milli,
+        delta_milli, stock_before_milli, stock_after_milli, reason, idempotency_key,
         legacy_movement_id, legacy_migrated, actor_user_id, created_at_utc, cost_method
     ) VALUES (
         NEW.product_id, 1,
@@ -379,7 +381,7 @@ BEGIN
             WHEN NEW.delta_milli > 0 THEN 'positive_adjustment'
             ELSE 'negative_adjustment'
         END,
-        ABS(NEW.delta_milli), NEW.delta_milli, NEW.stock_before_milli,
+        ABS(NEW.delta_milli), ABS(NEW.delta_milli), NEW.delta_milli, NEW.stock_before_milli,
         NEW.stock_after_milli, NEW.reason, NEW.idempotency_key,
         NEW.id, 0, NEW.actor_user_id, NEW.created_at_utc, 'LEGACY'
     );
