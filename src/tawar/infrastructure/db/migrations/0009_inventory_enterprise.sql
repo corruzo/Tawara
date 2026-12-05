@@ -148,6 +148,7 @@ CREATE TABLE inventory_count_session (
     count_number TEXT NOT NULL COLLATE NOCASE UNIQUE,
     warehouse_id INTEGER NOT NULL REFERENCES inventory_warehouse(id) ON DELETE RESTRICT,
     status TEXT NOT NULL CHECK (status IN ('draft', 'counting', 'pending_approval', 'approved', 'rejected', 'cancelled')),
+    idempotency_key TEXT NOT NULL UNIQUE,
     notes TEXT NOT NULL DEFAULT '',
     created_by_user_id INTEGER NOT NULL REFERENCES user(id),
     approved_by_user_id INTEGER REFERENCES user(id),
