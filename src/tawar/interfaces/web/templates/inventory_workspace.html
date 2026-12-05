@@ -99,7 +99,7 @@
                     {% if alerts[key] %}
                     <ul>{% for item in alerts[key] %}
                         <li><span><strong>{{ item["name"] if key != "expiring" else item["product_name"] }}</strong><small>{{ item["warehouse"] }}</small></span>
-                        <span class="inventory-alert-value">{% if key == "expiring" %}{{ item["lot_number"] }} · {{ item["expiry_date"] }}{% else %}{{ item["quantity_milli"] }} milésimas{% endif %}</span></li>
+                        <span class="inventory-alert-value">{% if key == "expiring" %}{{ item["lot_number"] }} · {{ item["expiry_date"] }}{% else %}{{ format_quantity(item["quantity_milli"]) }} {{ item["unit"] }}{% endif %}</span></li>
                     {% endfor %}</ul>
                     {% else %}<p class="inventory-ops-empty">No hay alertas en esta categoría.</p>{% endif %}
                 </details>
@@ -191,9 +191,9 @@
                 <form method="POST" action="/inventory/transfers/{{ transfer['id'] }}/receive" class="inventory-transfer-receive">
                     <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
                     {% for line in transfer_lines if line["transfer_id"] == transfer["id"] %}
-                    <label>{{ line["product_name"] }} · enviado {{ line["shipped_quantity_milli"] / 1000 }} {{ line["unit"] }}
+                    <label>{{ line["product_name"] }} · enviado {{ format_quantity(line["shipped_quantity_milli"]) }} {{ line["unit"] }}
                         <input type="hidden" name="line_ids" value="{{ line['id'] }}">
-                        <input name="quantities" inputmode="decimal" value="{{ line['shipped_quantity_milli'] / 1000 }}" aria-label="Cantidad recibida de {{ line['product_name'] }}" required>
+                        <input name="quantities" inputmode="decimal" value="{{ format_quantity(line['shipped_quantity_milli']) }}" aria-label="Cantidad recibida de {{ line['product_name'] }}" required>
                     </label>
                     {% endfor %}
                     <button class="btn btn-primary btn-sm" type="submit">Confirmar recepción</button>
@@ -226,7 +226,7 @@
                 <td><time datetime="{{ movement['created_at_utc'] }}">{{ movement['created_at_utc']|replace('T', ' ')|truncate(16, True, '') }}</time></td>
                 <td><a href="/inventory/catalog/{{ movement['product_id'] }}">{{ movement['product_name'] }}</a></td>
                 <td>{{ movement['warehouse_name'] }}</td><td>{{ movement['movement_type']|replace('_', ' ')|capitalize }}</td>
-                <td>{{ movement['quantity_milli'] / 1000 }}</td><td>{{ movement['stock_after_milli'] / 1000 }}</td>
+                <td>{{ format_quantity(movement['quantity_milli']) }}</td><td>{{ format_quantity(movement['stock_after_milli']) }}</td>
                 <td>{{ movement['display_name'] or movement['username'] or 'Sistema' }}</td>
             </tr>{% endfor %}</tbody>
         </table></div>
