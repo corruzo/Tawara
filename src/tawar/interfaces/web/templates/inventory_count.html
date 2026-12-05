@@ -12,7 +12,7 @@
             <thead><tr><th>Producto</th><th>Stock del sistema</th><th>Contado</th><th>Diferencia</th><th>Registro</th></tr></thead>
             <tbody>{% for line in lines %}<tr>
                 <td>{{ line["product_name"] }}<small>{{ line["sku"] or "" }}</small></td>
-                <td>{{ line["system_quantity_milli"] / 1000 }} {{ line["unit"] }}</td>
+                <td>{{ format_quantity(line["system_quantity_milli"]) }} {{ line["unit"] }}</td>
                 <td>{% if session["status"] == "counting" and can_adjust %}
                     <form method="POST" action="/inventory/counts/{{ session['id'] }}/lines" class="inventory-inline-count">
                         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
@@ -20,9 +20,9 @@
                         <input name="counted_quantity" inputmode="decimal" aria-label="Cantidad contada de {{ line['product_name'] }}" value="{% if line['counted_quantity_milli'] is not none %}{{ line['counted_quantity_milli'] / 1000 }}{% endif %}" required>
                         <button class="btn btn-quiet btn-sm" type="submit">Guardar</button>
                     </form>
-                    {% elif line["counted_quantity_milli"] is not none %}{{ line["counted_quantity_milli"] / 1000 }}{% else %}Pendiente{% endif %}
+                    {% elif line["counted_quantity_milli"] is not none %}{{ format_quantity(line["counted_quantity_milli"]) }}{% else %}Pendiente{% endif %}
                 </td>
-                <td>{{ (line["difference_milli"] or 0) / 1000 }}</td>
+                <td>{{ format_quantity(line["difference_milli"] or 0) }}</td>
                 <td>{{ line["notes"] }}</td>
             </tr>{% endfor %}</tbody>
         </table></div>
