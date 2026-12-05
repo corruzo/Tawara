@@ -57,7 +57,7 @@ La suite funcional de backend ya pasaba en la línea base; esos 138 resultados n
 | INV-003 | Media | `src/tawar/interfaces/web/routes/inventory.py:299-338` | Archivar/reactivar y registrar movimientos no convertían errores de dominio en feedback del catálogo. | Corregido |
 | INV-004 | Baja | `src/tawar/interfaces/web/routes/inventory.py:82-83` | La exportación CSV convertía cantidades enteras a `float`; ahora usa `Decimal`. | Corregido |
 | OPS-001 | Media | `src/tawar/config.py:17-22`, `src/tawar/main.py:27-36` | El modo predeterminado es HTTP en LAN y no cifra tráfico. Es aceptable solo en una red privada y controlada. | Requiere decisión |
-| OPS-002 | Media | `README.md:36-56`, `docs/BACKUP_AND_RECOVERY.md` | Los respaldos locales no están cifrados ni sustituyen una copia externa. Falta definir política y custodia. | Requiere decisión |
+| OPS-002 | Media | `README.md:95-99`, `docs/BACKUP_AND_RECOVERY.md:11-12,47 | Los respaldos locales no están cifrados ni sustituyen una copia externa. Falta definir política y custodia. | Requiere decisión |
 | DATA-001 | Media | Alcance funcional actual | No se encontró flujo de ventas/caja ni cálculos de importes USD/Bs. No es seguro inventar reglas de tasa, redondeo o persistencia monetaria sin el módulo y sus reglas. | Pendiente |
 | SEC-001 | Media | `uv.lock`, `.github/workflows/ci.yml` | Las dependencias están bloqueadas y CI instala desde lockfile, pero no se pudo ejecutar una auditoría de advisories ni consultar alertas de seguridad de GitHub desde esta sesión. | Pendiente |
 | OPS-003 | Media | Entorno de despliegue | No fue posible probar launcher, Windows, recuperación real SQLite, múltiples dispositivos ni cortes de red en el equipo/establecimiento. | Pendiente |
@@ -112,6 +112,7 @@ La suite funcional de backend ya pasaba en la línea base; esos 138 resultados n
 ### Fase 6 — Calidad y mantenibilidad
 - Corregido formato Ruff que bloqueaba CI.
 - Actualizado README con ejemplo de configuración, variables de entorno, advertencia HTTP LAN y comandos de validación.
+- Añadido `uv build` al workflow CI para comprobar explícitamente el artefacto distribuible.
 - Añadidas pruebas de regresión de inventario.
 
 ## 6. Pendientes y decisiones necesarias
@@ -126,7 +127,7 @@ No se detectó operación que exigiera borrar o transformar datos existentes. Es
 
 ## 7. Resultado de calidad posterior a los cambios
 
-**Pendiente de CI posterior a esta rama.** La línea base está en la sección 3. Esta sesión no tiene terminal local; no se afirma que pytest, Ruff, mypy, `uv build` ni Chromium se hayan ejecutado sobre los nuevos commits. La validación se actualizará con GitHub Actions.
+En el primer run de esta rama, `pytest` completó con **140 passed** y la prueba Browser UI completó correctamente. Ruff detectó una línea E501 en la nueva guarda de idempotencia; se corrigió en un commit posterior. El run final de CI (incluido `uv build`) se encuentra pendiente de terminar. Esta sesión no tiene terminal local; los resultados se registran desde GitHub Actions, no desde una ejecución local.
 
 ```powershell
 uv sync
