@@ -952,11 +952,18 @@ class InventoryOperationsService:
                 ),
             )
             self._audit.record(
-                "inventory_product_supplier_changed", actor.id,
-                {"product_id": product_id, "supplier_id": supplier_id,
-                 "before": dict(previous) if previous is not None else None,
-                 "after": {"supplier_sku": supplier_sku.strip()[:64],
-                           "lead_time_days": lead_time_days, "is_preferred": preferred}},
+                "inventory_product_supplier_changed",
+                actor.id,
+                {
+                    "product_id": product_id,
+                    "supplier_id": supplier_id,
+                    "before": dict(previous) if previous is not None else None,
+                    "after": {
+                        "supplier_sku": supplier_sku.strip()[:64],
+                        "lead_time_days": lead_time_days,
+                        "is_preferred": preferred,
+                    },
+                },
             )
 
     def list_purchase_orders(self, actor: User) -> Sequence[sqlite3.Row]:
@@ -1083,12 +1090,21 @@ class InventoryOperationsService:
                     (order_id, product_id, quantity, unit_cost),
                 )
             self._audit.record(
-                "inventory_purchase_order_created", actor.id,
-                {"order_id": order_id, "before": None,
-                 "after": {"number": order_number, "supplier_id": supplier_id,
-                           "warehouse_id": warehouse_id, "currency": clean_currency,
-                           "exchange_rate": _money_text(rate), "lines": len(parsed),
-                           "status": "draft"}},
+                "inventory_purchase_order_created",
+                actor.id,
+                {
+                    "order_id": order_id,
+                    "before": None,
+                    "after": {
+                        "number": order_number,
+                        "supplier_id": supplier_id,
+                        "warehouse_id": warehouse_id,
+                        "currency": clean_currency,
+                        "exchange_rate": _money_text(rate),
+                        "lines": len(parsed),
+                        "status": "draft",
+                    },
+                },
             )
             return order_id
 
