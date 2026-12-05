@@ -131,7 +131,7 @@ No se detectó operación que exigiera borrar o transformar datos existentes. Es
 
 ## 7. Resultado de calidad posterior a los cambios
 
-Validación completada en GitHub Actions sobre el commit de código `936310f9e1a5249f683d252124a907c732273429` (el commit posterior `10292cfb6b7911f0231ab5a38b32efd6b0316578` solo actualiza este informe): **141 passed, 1 warning** en Ubuntu y Windows; `ruff check .`, `ruff format --check .`, `mypy` y `uv build` aprobados en ambos sistemas. Chromium Browser UI también aprobó. `uv build` generó correctamente `tawar-0.1.0.tar.gz` y `tawar-0.1.0-py3-none-any.whl`. La única advertencia de pytest es la deprecación ya presente en la línea base por usar `httpx` con `starlette.testclient`; no se añadió una dependencia para ocultarla.
+Validación completada en GitHub Actions sobre el commit de código `4d693facf49cf62db17fd33fa494b7867562b4dd`: Ubuntu **141 passed, 1 warning**; Windows **139 passed, 2 skipped, 1 warning** (los dos skips corresponden a pruebas condicionadas por plataforma). `ruff check .`, `ruff format --check .`, `mypy` y `uv build` aprobaron en ambos sistemas. Chromium Browser UI también aprobó. `uv build` generó correctamente `tawar-0.1.0.tar.gz` y `tawar-0.1.0-py3-none-any.whl`. La única advertencia de pytest es la deprecación ya presente en la línea base por usar `httpx` con `starlette.testclient`; no se añadió una dependencia para ocultarla.
 
 ```powershell
 uv sync
