@@ -842,7 +842,7 @@ def export_inventory_valuation(
     warehouse_id: int | None = Query(None, ge=1),
     category_id: int | None = Query(None, ge=1),
     ves_per_usd: str = Query("1", max_length=32),
-    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY_REPORTS)),
     service: InventoryOperationsService = Depends(get_inventory_operations_service),
 ) -> StreamingResponse:
     rows = service.valuation(
