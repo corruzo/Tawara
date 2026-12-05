@@ -260,6 +260,8 @@ class InventoryOperationsService:
         reversal_of_id: int | None = None,
         transfer_id: int | None = None,
         unit_cost_usd_micros_override: int | None = None,
+        entered_quantity_milli: int | None = None,
+        unit_conversion_id: int | None = None,
         allow_inactive: bool = False,
     ) -> int:
         stock = self._stock(product_id, warehouse_id)
@@ -289,7 +291,7 @@ class InventoryOperationsService:
         previous = self._conn.execute(
             """SELECT id, product_id, warehouse_id, movement_type, quantity_milli,
                       actor_user_id, reason, source_cost_amount, currency, exchange_rate,
-                      reference_document
+                      reference_document, entered_quantity_milli, unit_conversion_id
                FROM inventory_ledger WHERE idempotency_key = ?""",
             (idempotency_key,),
         ).fetchone()
@@ -305,6 +307,10 @@ class InventoryOperationsService:
                 and previous["currency"] == clean_currency
                 and previous["exchange_rate"] == normalized_rate
                 and str(previous["reference_document"]) == reference_document.strip()[:120]
+                and int(previous["entered_quantity_milli"]) == (
+                    entered_quantity_milli if entered_quantity_milli is not None else quantity_milli
+                )
+                and previous["unit_conversion_id"] == unit_conversion_id
             ):
                 return int(previous["id"])
             raise ConflictError("La clave de idempotencia ya fue utilizada por otra operación.")
@@ -355,14 +361,17 @@ class InventoryOperationsService:
         now = self._clock.now_utc().isoformat()
         cursor = self._conn.execute(
             """INSERT INTO inventory_ledger (
-                product_id, warehouse_id, lot_id, movement_type, quantity_milli, delta_milli,
+                product_id, warehouse_id, lot_id, movement_type, quantity_milli,
+                entered_quantity_milli, unit_conversion_id, delta_milli,
                 stock_before_milli, stock_after_milli, source_cost_amount, currency,
                 exchange_rate, unit_cost_usd_micros, cost_method, reason, reference_document,
                 idempotency_key, reversal_of_id, transfer_id, actor_user_id, created_at_utc
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?, ?)""",
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?, ?)""",
             (
-                product_id, warehouse_id, lot_id, movement_type, quantity_milli, delta,
-                before, after, source_amount, clean_currency, normalized_rate,
+                product_id, warehouse_id, lot_id, movement_type, quantity_milli,
+                entered_quantity_milli if entered_quantity_milli is not None else quantity_milli,
+                unit_conversion_id, delta, before, after, source_amount, clean_currency,
+                normalized_rate,
                 cost_micros, clean_reason, reference_document.strip()[:120], idempotency_key,
                 reversal_of_id, transfer_id, actor.id if actor else None, now,
             ),
@@ -404,6 +413,51 @@ class InventoryOperationsService:
         )
         return movement_id
 
+    def list_unit_conversions(
+        self, actor: User, product_id: int
+    ) -> Sequence[sqlite3.Row]:
+        self._require(actor, Permission.VIEW_INVENTORY)
+        return self._conn.execute(
+            """SELECT * FROM inventory_unit_conversion
+               WHERE product_id = ? ORDER BY active DESC, unit_name COLLATE NOCASE""",
+            (product_id,),
+        ).fetchall()
+
+    def create_unit_conversion(
+        self, actor: User, product_id: int, unit_name: str, base_quantity: str,
+        barcode: str = "",
+    ) -> int:
+        self._require(actor, Permission.EDIT_INVENTORY_PRODUCTS)
+        clean_name = " ".join(unit_name.split())
+        factor_milli = quantity_to_milli(base_quantity)
+        clean_barcode = barcode.strip() or None
+        if not clean_name or len(clean_name) > 40:
+            raise ValidationError("El nombre de la unidad debe tener entre 1 y 40 caracteres.")
+        with self._uow.transaction(immediate=True):
+            if self._conn.execute(
+                "SELECT 1 FROM inventory_product WHERE id = ?", (product_id,)
+            ).fetchone() is None:
+                raise NotFoundError("Producto no encontrado.")
+            try:
+                cursor = self._conn.execute(
+                    """INSERT INTO inventory_unit_conversion
+                       (product_id, unit_name, base_quantity_milli, barcode)
+                       VALUES (?, ?, ?, ?)""",
+                    (product_id, clean_name, factor_milli, clean_barcode),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ConflictError("Ya existe esa conversión o código de barras.") from exc
+            assert cursor.lastrowid is not None
+            conversion_id = int(cursor.lastrowid)
+            self._audit.record(
+                "inventory_unit_conversion_created", actor.id,
+                {"product_id": product_id, "conversion_id": conversion_id,
+                 "before": None,
+                 "after": {"unit_name": clean_name, "base_quantity_milli": factor_milli,
+                           "barcode": clean_barcode}},
+            )
+            return conversion_id
+
     def post_movement(
         self,
         actor: User,
@@ -414,6 +468,7 @@ class InventoryOperationsService:
         quantity: str,
         reason: str,
         idempotency_key: str,
+        unit_conversion_id: int | None = None,
         currency: str = "USD",
         exchange_rate: str = "1",
         unit_cost_amount: str | None = None,
@@ -425,7 +480,20 @@ class InventoryOperationsService:
         if permission is None:
             raise ValidationError("Tipo de movimiento no reconocido.")
         self._require(actor, permission)
-        qty = quantity_to_milli(quantity)
+        entered_quantity = quantity_to_milli(quantity)
+        qty = entered_quantity
+        if unit_conversion_id is not None:
+            conversion = self._conn.execute(
+                """SELECT base_quantity_milli FROM inventory_unit_conversion
+                   WHERE id = ? AND product_id = ? AND active = 1""",
+                (unit_conversion_id, product_id),
+            ).fetchone()
+            if conversion is None:
+                raise ValidationError("La conversión no corresponde al producto o está inactiva.")
+            converted_numerator = entered_quantity * int(conversion["base_quantity_milli"])
+            if converted_numerator % 1000:
+                raise ValidationError("La conversión produce una fracción menor que la unidad base.")
+            qty = converted_numerator // 1000
         key = idempotency_key.strip()
         if not key or len(key) > 64:
             raise ValidationError("Clave de idempotencia inválida.")
@@ -447,6 +515,8 @@ class InventoryOperationsService:
                 unit_cost_amount=unit_cost_amount,
                 reference_document=reference_document,
                 lot_id=lot_id,
+                entered_quantity_milli=entered_quantity,
+                unit_conversion_id=unit_conversion_id,
             )
 
     def reverse_movement(
