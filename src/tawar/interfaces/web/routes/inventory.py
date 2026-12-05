@@ -425,6 +425,14 @@ def inventory_workspace(
            JOIN inventory_warehouse target ON target.id = t.to_warehouse_id
            WHERE t.status IN ('requested', 'in_transit') ORDER BY t.created_at_utc DESC"""
     ).fetchall()
+    transfer_lines = conn.execute(
+        """SELECT l.*, p.name AS product_name, p.unit
+           FROM inventory_transfer_line l
+           JOIN inventory_product p ON p.id = l.product_id
+           JOIN inventory_transfer t ON t.id = l.transfer_id
+           WHERE t.status IN ('requested', 'in_transit')
+           ORDER BY l.transfer_id, p.name COLLATE NOCASE"""
+    ).fetchall()
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="inventory_workspace.html",
@@ -436,6 +444,7 @@ def inventory_workspace(
             "movements": service.list_ledger(actor, limit=40),
             "pending_adjustments": pending_adjustments,
             "transfers": transfers,
+            "transfer_lines": transfer_lines,
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
             "can_adjust": actor.has_permission(Permission.ADJUST_INVENTORY),
             "can_approve": actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS),
