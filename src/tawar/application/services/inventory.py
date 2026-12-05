@@ -629,14 +629,10 @@ class InventoryService:
             raise ValidationError("Seleccione una unidad de medida válida.")
         minimum = quantity_to_milli(minimum_stock, allow_zero=True) if minimum_stock.strip() else 0
         maximum = (
-            quantity_to_milli(maximum_stock, allow_zero=True)
-            if maximum_stock.strip()
-            else None
+            quantity_to_milli(maximum_stock, allow_zero=True) if maximum_stock.strip() else None
         )
         reorder = (
-            quantity_to_milli(reorder_point, allow_zero=True)
-            if reorder_point.strip()
-            else minimum
+            quantity_to_milli(reorder_point, allow_zero=True) if reorder_point.strip() else minimum
         )
         if maximum is not None and maximum < minimum:
             raise ValidationError("La existencia máxima no puede ser inferior al mínimo.")
