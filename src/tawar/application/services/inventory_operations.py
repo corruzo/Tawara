@@ -120,8 +120,15 @@ class InventoryOperationsService:
                 self._audit.record(
                     "inventory_warehouse_created",
                     actor.id,
-                    {"warehouse_id": warehouse_id, "before": None,
-                     "after": {"code": clean_code, "name": clean_name, "address": address.strip()}},
+                    {
+                        "warehouse_id": warehouse_id,
+                        "before": None,
+                        "after": {
+                            "code": clean_code,
+                            "name": clean_name,
+                            "address": address.strip(),
+                        },
+                    },
                 )
                 return warehouse_id
         except sqlite3.IntegrityError as exc:
@@ -307,7 +314,8 @@ class InventoryOperationsService:
                 and previous["currency"] == clean_currency
                 and previous["exchange_rate"] == normalized_rate
                 and str(previous["reference_document"]) == reference_document.strip()[:120]
-                and int(previous["entered_quantity_milli"]) == (
+                and int(previous["entered_quantity_milli"])
+                == (
                     entered_quantity_milli if entered_quantity_milli is not None else quantity_milli
                 )
                 and previous["unit_conversion_id"] == unit_conversion_id
@@ -351,9 +359,7 @@ class InventoryOperationsService:
             else:
                 total = before * average_before + quantity_milli * cost_micros
                 average_after = int(
-                    (Decimal(total) / Decimal(after)).quantize(
-                        Decimal("1"), rounding=ROUND_HALF_UP
-                    )
+                    (Decimal(total) / Decimal(after)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
                 )
         else:
             average_after = average_before
@@ -368,12 +374,27 @@ class InventoryOperationsService:
                 idempotency_key, reversal_of_id, transfer_id, actor_user_id, created_at_utc
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?, ?)""",
             (
-                product_id, warehouse_id, lot_id, movement_type, quantity_milli,
+                product_id,
+                warehouse_id,
+                lot_id,
+                movement_type,
+                quantity_milli,
                 entered_quantity_milli if entered_quantity_milli is not None else quantity_milli,
-                unit_conversion_id, delta, before, after, source_amount, clean_currency,
+                unit_conversion_id,
+                delta,
+                before,
+                after,
+                source_amount,
+                clean_currency,
                 normalized_rate,
-                cost_micros, clean_reason, reference_document.strip()[:120], idempotency_key,
-                reversal_of_id, transfer_id, actor.id if actor else None, now,
+                cost_micros,
+                clean_reason,
+                reference_document.strip()[:120],
+                idempotency_key,
+                reversal_of_id,
+                transfer_id,
+                actor.id if actor else None,
+                now,
             ),
         )
         assert cursor.lastrowid is not None
@@ -413,9 +434,7 @@ class InventoryOperationsService:
         )
         return movement_id
 
-    def list_unit_conversions(
-        self, actor: User, product_id: int
-    ) -> Sequence[sqlite3.Row]:
+    def list_unit_conversions(self, actor: User, product_id: int) -> Sequence[sqlite3.Row]:
         self._require(actor, Permission.VIEW_INVENTORY)
         return self._conn.execute(
             """SELECT * FROM inventory_unit_conversion
@@ -424,7 +443,11 @@ class InventoryOperationsService:
         ).fetchall()
 
     def create_unit_conversion(
-        self, actor: User, product_id: int, unit_name: str, base_quantity: str,
+        self,
+        actor: User,
+        product_id: int,
+        unit_name: str,
+        base_quantity: str,
         barcode: str = "",
     ) -> int:
         self._require(actor, Permission.EDIT_INVENTORY_PRODUCTS)
@@ -434,9 +457,12 @@ class InventoryOperationsService:
         if not clean_name or len(clean_name) > 40:
             raise ValidationError("El nombre de la unidad debe tener entre 1 y 40 caracteres.")
         with self._uow.transaction(immediate=True):
-            if self._conn.execute(
-                "SELECT 1 FROM inventory_product WHERE id = ?", (product_id,)
-            ).fetchone() is None:
+            if (
+                self._conn.execute(
+                    "SELECT 1 FROM inventory_product WHERE id = ?", (product_id,)
+                ).fetchone()
+                is None
+            ):
                 raise NotFoundError("Producto no encontrado.")
             try:
                 cursor = self._conn.execute(
@@ -450,11 +476,18 @@ class InventoryOperationsService:
             assert cursor.lastrowid is not None
             conversion_id = int(cursor.lastrowid)
             self._audit.record(
-                "inventory_unit_conversion_created", actor.id,
-                {"product_id": product_id, "conversion_id": conversion_id,
-                 "before": None,
-                 "after": {"unit_name": clean_name, "base_quantity_milli": factor_milli,
-                           "barcode": clean_barcode}},
+                "inventory_unit_conversion_created",
+                actor.id,
+                {
+                    "product_id": product_id,
+                    "conversion_id": conversion_id,
+                    "before": None,
+                    "after": {
+                        "unit_name": clean_name,
+                        "base_quantity_milli": factor_milli,
+                        "barcode": clean_barcode,
+                    },
+                },
             )
             return conversion_id
 
@@ -579,18 +612,19 @@ class InventoryOperationsService:
                 average_after = current_avg
             elif original_delta > 0 and after > 0:
                 adjusted_total = (
-                    before * current_avg
-                    - int(original["quantity_milli"]) * original_cost
+                    before * current_avg - int(original["quantity_milli"]) * original_cost
                 )
-                average_after = max(0, int(
-                    (Decimal(adjusted_total) / Decimal(after)).quantize(
-                        Decimal("1"), rounding=ROUND_HALF_UP
-                    )
-                ))
+                average_after = max(
+                    0,
+                    int(
+                        (Decimal(adjusted_total) / Decimal(after)).quantize(
+                            Decimal("1"), rounding=ROUND_HALF_UP
+                        )
+                    ),
+                )
             elif original_delta < 0 and after > 0:
                 adjusted_total = (
-                    before * current_avg
-                    + int(original["quantity_milli"]) * original_cost
+                    before * current_avg + int(original["quantity_milli"]) * original_cost
                 )
                 average_after = int(
                     (Decimal(adjusted_total) / Decimal(after)).quantize(
@@ -605,9 +639,8 @@ class InventoryOperationsService:
                     "SELECT quantity_milli FROM inventory_stock_lot WHERE lot_id = ?",
                     (int(original["lot_id"]),),
                 ).fetchone()
-                if (
-                    lot_stock is None
-                    or int(lot_stock["quantity_milli"]) < int(original["quantity_milli"])
+                if lot_stock is None or int(lot_stock["quantity_milli"]) < int(
+                    original["quantity_milli"]
                 ):
                     raise ValidationError(
                         "No se puede revertir: el lote ya no tiene unidades suficientes."
@@ -623,13 +656,25 @@ class InventoryOperationsService:
                     ?, ?, ?, 'reversal', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?
                 )""",
                 (
-                    int(original["product_id"]), int(original["warehouse_id"]), original["lot_id"],
+                    int(original["product_id"]),
+                    int(original["warehouse_id"]),
+                    original["lot_id"],
                     int(original["quantity_milli"]),
                     int(original["entered_quantity_milli"] or original["quantity_milli"]),
-                    original["unit_conversion_id"], -original_delta, before, after,
-                    original["source_cost_amount"], original["currency"], original["exchange_rate"],
-                    original_cost, clean_reason, f"Reverso de #{movement_id}", key, movement_id,
-                    actor.id, now,
+                    original["unit_conversion_id"],
+                    -original_delta,
+                    before,
+                    after,
+                    original["source_cost_amount"],
+                    original["currency"],
+                    original["exchange_rate"],
+                    original_cost,
+                    clean_reason,
+                    f"Reverso de #{movement_id}",
+                    key,
+                    movement_id,
+                    actor.id,
+                    now,
                 ),
             )
             assert cursor.lastrowid is not None
@@ -639,7 +684,10 @@ class InventoryOperationsService:
                        version = version + 1, updated_at_utc = ?
                    WHERE product_id = ? AND warehouse_id = ?""",
                 (
-                    after, average_after, now, int(original["product_id"]),
+                    after,
+                    average_after,
+                    now,
+                    int(original["product_id"]),
                     int(original["warehouse_id"]),
                 ),
             )
@@ -653,14 +701,24 @@ class InventoryOperationsService:
             self._audit.record(
                 "inventory_movement_reversed",
                 actor.id,
-                {"original_movement_id": movement_id, "reversal_movement_id": int(cursor.lastrowid),
-                 "before": before, "after": after, "reason": clean_reason},
+                {
+                    "original_movement_id": movement_id,
+                    "reversal_movement_id": int(cursor.lastrowid),
+                    "before": before,
+                    "after": after,
+                    "reason": clean_reason,
+                },
             )
             return int(cursor.lastrowid)
 
     def request_adjustment(
-        self, actor: User, product_id: int, warehouse_id: int, counted_quantity: str,
-        reason: str, idempotency_key: str,
+        self,
+        actor: User,
+        product_id: int,
+        warehouse_id: int,
+        counted_quantity: str,
+        reason: str,
+        idempotency_key: str,
     ) -> int:
         self._require(actor, Permission.ADJUST_INVENTORY)
         requested = quantity_to_milli(counted_quantity, allow_zero=True)
@@ -694,15 +752,31 @@ class InventoryOperationsService:
                     difference_milli, reason, status, idempotency_key,
                     requested_by_user_id, created_at_utc
                 ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)""",
-                (product_id, warehouse_id, current, requested, requested - current,
-                 clean_reason, key, actor.id, now),
+                (
+                    product_id,
+                    warehouse_id,
+                    current,
+                    requested,
+                    requested - current,
+                    clean_reason,
+                    key,
+                    actor.id,
+                    now,
+                ),
             )
             assert cursor.lastrowid is not None
             request_id = int(cursor.lastrowid)
             self._audit.record(
-                "inventory_adjustment_requested", actor.id,
-                {"request_id": request_id, "product_id": product_id, "warehouse_id": warehouse_id,
-                 "before": current, "after": requested, "reason": clean_reason},
+                "inventory_adjustment_requested",
+                actor.id,
+                {
+                    "request_id": request_id,
+                    "product_id": product_id,
+                    "warehouse_id": warehouse_id,
+                    "before": current,
+                    "after": requested,
+                    "reason": clean_reason,
+                },
             )
             return request_id
 
@@ -725,7 +799,8 @@ class InventoryOperationsService:
                     (actor.id, now, request_id),
                 )
                 self._audit.record(
-                    "inventory_adjustment_rejected", actor.id,
+                    "inventory_adjustment_rejected",
+                    actor.id,
                     {"request_id": request_id, "before": "pending", "after": "rejected"},
                 )
                 return None
@@ -753,9 +828,14 @@ class InventoryOperationsService:
                 (actor.id, now, request_id),
             )
             self._audit.record(
-                "inventory_adjustment_approved", actor.id,
-                {"request_id": request_id, "movement_id": movement_id,
-                 "before": current, "after": target},
+                "inventory_adjustment_approved",
+                actor.id,
+                {
+                    "request_id": request_id,
+                    "movement_id": movement_id,
+                    "before": current,
+                    "after": target,
+                },
             )
             return movement_id
 
@@ -766,8 +846,16 @@ class InventoryOperationsService:
         ).fetchall()
 
     def create_supplier(
-        self, actor: User, name: str, *, code: str = "", tax_id: str = "",
-        phone: str = "", email: str = "", address: str = "", notes: str = "",
+        self,
+        actor: User,
+        name: str,
+        *,
+        code: str = "",
+        tax_id: str = "",
+        phone: str = "",
+        email: str = "",
+        address: str = "",
+        notes: str = "",
     ) -> int:
         self._require(actor, Permission.MANAGE_INVENTORY)
         clean_name = " ".join(name.split())
@@ -788,36 +876,59 @@ class InventoryOperationsService:
                         created_at_utc, updated_at_utc)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
-                        clean_code, clean_name, tax_id.strip()[:40], phone.strip()[:40],
-                        clean_email, address.strip()[:240], notes.strip()[:500], now, now,
+                        clean_code,
+                        clean_name,
+                        tax_id.strip()[:40],
+                        phone.strip()[:40],
+                        clean_email,
+                        address.strip()[:240],
+                        notes.strip()[:500],
+                        now,
+                        now,
                     ),
                 )
                 assert cursor.lastrowid is not None
                 supplier_id = int(cursor.lastrowid)
                 self._audit.record(
-                    "inventory_supplier_created", actor.id,
-                    {"supplier_id": supplier_id, "before": None,
-                     "after": {"code": clean_code, "name": clean_name, "tax_id": tax_id.strip()}},
+                    "inventory_supplier_created",
+                    actor.id,
+                    {
+                        "supplier_id": supplier_id,
+                        "before": None,
+                        "after": {"code": clean_code, "name": clean_name, "tax_id": tax_id.strip()},
+                    },
                 )
                 return supplier_id
         except sqlite3.IntegrityError as exc:
             raise ConflictError("Ya existe un proveedor con ese código.") from exc
 
     def link_product_supplier(
-        self, actor: User, product_id: int, supplier_id: int, *,
-        supplier_sku: str = "", lead_time_days: int = 0, preferred: bool = False,
+        self,
+        actor: User,
+        product_id: int,
+        supplier_id: int,
+        *,
+        supplier_sku: str = "",
+        lead_time_days: int = 0,
+        preferred: bool = False,
     ) -> None:
         self._require(actor, Permission.EDIT_INVENTORY_PRODUCTS)
         if lead_time_days < 0 or lead_time_days > 365:
             raise ValidationError("El tiempo de entrega debe estar entre 0 y 365 días.")
         with self._uow.transaction(immediate=True):
-            if self._conn.execute(
-                "SELECT 1 FROM inventory_product WHERE id = ?", (product_id,)
-            ).fetchone() is None:
+            if (
+                self._conn.execute(
+                    "SELECT 1 FROM inventory_product WHERE id = ?", (product_id,)
+                ).fetchone()
+                is None
+            ):
                 raise NotFoundError("Producto no encontrado.")
-            if self._conn.execute(
-                "SELECT 1 FROM inventory_supplier WHERE id = ? AND active = 1", (supplier_id,)
-            ).fetchone() is None:
+            if (
+                self._conn.execute(
+                    "SELECT 1 FROM inventory_supplier WHERE id = ? AND active = 1", (supplier_id,)
+                ).fetchone()
+                is None
+            ):
                 raise NotFoundError("Proveedor no encontrado o inactivo.")
             previous = self._conn.execute(
                 """SELECT supplier_sku, lead_time_days, is_preferred
@@ -833,8 +944,11 @@ class InventoryOperationsService:
                        lead_time_days = excluded.lead_time_days,
                        is_preferred = excluded.is_preferred""",
                 (
-                    product_id, supplier_id, supplier_sku.strip()[:64],
-                    lead_time_days, int(preferred),
+                    product_id,
+                    supplier_id,
+                    supplier_sku.strip()[:64],
+                    lead_time_days,
+                    int(preferred),
                 ),
             )
             self._audit.record(
@@ -862,9 +976,17 @@ class InventoryOperationsService:
         ).fetchall()
 
     def create_purchase_order(
-        self, actor: User, supplier_id: int, warehouse_id: int, currency: str,
-        exchange_rate: str, items: Sequence[tuple[int, str, str]], *,
-        document_reference: str = "", notes: str = "", idempotency_key: str,
+        self,
+        actor: User,
+        supplier_id: int,
+        warehouse_id: int,
+        currency: str,
+        exchange_rate: str,
+        items: Sequence[tuple[int, str, str]],
+        *,
+        document_reference: str = "",
+        notes: str = "",
+        idempotency_key: str,
     ) -> int:
         self._require(actor, Permission.REGISTER_INVENTORY_ENTRY)
         clean_currency = currency.strip().upper()
@@ -912,17 +1034,24 @@ class InventoryOperationsService:
                             str(line["unit_cost_amount"]),
                         )
                         for line in previous_lines
-                    ] == sorted(parsed)
+                    ]
+                    == sorted(parsed)
                 ):
                     return int(previous["id"])
                 raise ConflictError("La clave de idempotencia ya corresponde a otra orden.")
-            if self._conn.execute(
-                "SELECT 1 FROM inventory_supplier WHERE id = ? AND active = 1", (supplier_id,)
-            ).fetchone() is None:
+            if (
+                self._conn.execute(
+                    "SELECT 1 FROM inventory_supplier WHERE id = ? AND active = 1", (supplier_id,)
+                ).fetchone()
+                is None
+            ):
                 raise NotFoundError("Proveedor no encontrado o inactivo.")
-            if self._conn.execute(
-                "SELECT 1 FROM inventory_warehouse WHERE id = ? AND active = 1", (warehouse_id,)
-            ).fetchone() is None:
+            if (
+                self._conn.execute(
+                    "SELECT 1 FROM inventory_warehouse WHERE id = ? AND active = 1", (warehouse_id,)
+                ).fetchone()
+                is None
+            ):
                 raise NotFoundError("Almacén no encontrado o inactivo.")
             cursor = self._conn.execute(
                 """INSERT INTO inventory_purchase_order (
@@ -931,8 +1060,17 @@ class InventoryOperationsService:
                     created_by_user_id, created_at_utc, updated_at_utc
                 ) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    order_number, supplier_id, warehouse_id, key, clean_currency, _money_text(rate),
-                    document_reference.strip()[:120], notes.strip()[:500], actor.id, now, now,
+                    order_number,
+                    supplier_id,
+                    warehouse_id,
+                    key,
+                    clean_currency,
+                    _money_text(rate),
+                    document_reference.strip()[:120],
+                    notes.strip()[:500],
+                    actor.id,
+                    now,
+                    now,
                 ),
             )
             assert cursor.lastrowid is not None
@@ -966,11 +1104,13 @@ class InventoryOperationsService:
                 return
             if str(order["status"]) != "draft":
                 raise ConflictError("La orden no se puede enviar en su estado actual.")
-            line_count = int(self._conn.execute(
-                """SELECT COUNT(*) AS total FROM inventory_purchase_order_line
-                   WHERE purchase_order_id = ?""",
-                (order_id,),
-            ).fetchone()["total"])
+            line_count = int(
+                self._conn.execute(
+                    """SELECT COUNT(*) AS total FROM inventory_purchase_order_line
+                       WHERE purchase_order_id = ?""",
+                    (order_id,),
+                ).fetchone()["total"]
+            )
             if line_count == 0:
                 raise ValidationError("Agregue productos antes de enviar la orden.")
             now = self._clock.now_utc().isoformat()
@@ -980,13 +1120,17 @@ class InventoryOperationsService:
                 (now, order_id),
             )
             self._audit.record(
-                "inventory_purchase_order_sent", actor.id,
+                "inventory_purchase_order_sent",
+                actor.id,
                 {"order_id": order_id, "before": "draft", "after": "sent"},
             )
 
     def receive_purchase_order(
-        self, actor: User, order_id: int,
-        received_lines: Sequence[tuple[int, str, str, str]], idempotency_key: str,
+        self,
+        actor: User,
+        order_id: int,
+        received_lines: Sequence[tuple[int, str, str, str]],
+        idempotency_key: str,
     ) -> int:
         self._require(actor, Permission.REGISTER_INVENTORY_ENTRY)
         key = idempotency_key.strip()
@@ -1024,7 +1168,8 @@ class InventoryOperationsService:
                             str(line["expiry_date"] or ""),
                         )
                         for line in previous_lines
-                    ] == sorted(parsed)
+                    ]
+                    == sorted(parsed)
                 ):
                     return int(previous["id"])
                 raise ConflictError("La clave de idempotencia ya corresponde a otra recepción.")
@@ -1052,8 +1197,13 @@ class InventoryOperationsService:
                     idempotency_key, received_by_user_id, created_at_utc)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    receipt_number, order_id, int(order["warehouse_id"]),
-                    str(order["document_reference"]), key, actor.id, now,
+                    receipt_number,
+                    order_id,
+                    int(order["warehouse_id"]),
+                    str(order["document_reference"]),
+                    key,
+                    actor.id,
+                    now,
                 ),
             )
             assert cursor.lastrowid is not None
@@ -1061,9 +1211,8 @@ class InventoryOperationsService:
             line_by_id = {int(line["id"]): line for line in lines}
             for line_id, quantity, lot_number, expiry_date in parsed:
                 line = line_by_id[line_id]
-                remaining = (
-                    int(line["ordered_quantity_milli"])
-                    - int(line["received_quantity_milli"])
+                remaining = int(line["ordered_quantity_milli"]) - int(
+                    line["received_quantity_milli"]
                 )
                 if quantity <= 0 or quantity > remaining:
                     raise ValidationError("La cantidad recibida supera lo pendiente de la orden.")
@@ -1100,22 +1249,29 @@ class InventoryOperationsService:
                        VALUES (?, ?, ?, ?, ?, ?)""",
                     (receipt_id, line_id, quantity, movement_id, lot_number, expiry_date or None),
                 )
-            pending = int(self._conn.execute(
-                """SELECT COUNT(*) AS total FROM inventory_purchase_order_line
-                   WHERE purchase_order_id = ?
-                     AND received_quantity_milli < ordered_quantity_milli""",
-                (order_id,),
-            ).fetchone()["total"])
+            pending = int(
+                self._conn.execute(
+                    """SELECT COUNT(*) AS total FROM inventory_purchase_order_line
+                       WHERE purchase_order_id = ?
+                         AND received_quantity_milli < ordered_quantity_milli""",
+                    (order_id,),
+                ).fetchone()["total"]
+            )
             new_status = "partially_received" if pending else "received"
             self._conn.execute(
                 "UPDATE inventory_purchase_order SET status = ?, updated_at_utc = ? WHERE id = ?",
                 (new_status, now, order_id),
             )
             self._audit.record(
-                "inventory_purchase_order_received", actor.id,
-                {"order_id": order_id, "receipt_id": receipt_id,
-                 "before": str(order["status"]), "after": new_status,
-                 "lines": len(parsed)},
+                "inventory_purchase_order_received",
+                actor.id,
+                {
+                    "order_id": order_id,
+                    "receipt_id": receipt_id,
+                    "before": str(order["status"]),
+                    "after": new_status,
+                    "lines": len(parsed),
+                },
             )
             return receipt_id
 
@@ -1138,13 +1294,19 @@ class InventoryOperationsService:
                 (now, order_id),
             )
             self._audit.record(
-                "inventory_purchase_order_closed", actor.id,
+                "inventory_purchase_order_closed",
+                actor.id,
                 {"order_id": order_id, "before": "received", "after": "closed"},
             )
 
     def create_transfer(
-        self, actor: User, from_warehouse_id: int, to_warehouse_id: int,
-        items: Sequence[tuple[int, str]], notes: str = "", idempotency_key: str | None = None,
+        self,
+        actor: User,
+        from_warehouse_id: int,
+        to_warehouse_id: int,
+        items: Sequence[tuple[int, str]],
+        notes: str = "",
+        idempotency_key: str | None = None,
     ) -> int:
         self._require(actor, Permission.TRANSFER_INVENTORY)
         if from_warehouse_id == to_warehouse_id or not items:
@@ -1182,10 +1344,13 @@ class InventoryOperationsService:
                     return int(previous["id"])
                 raise ConflictError("La clave de idempotencia ya corresponde a otra transferencia.")
             for warehouse_id in (from_warehouse_id, to_warehouse_id):
-                if self._conn.execute(
-                    "SELECT 1 FROM inventory_warehouse WHERE id = ? AND active = 1",
-                    (warehouse_id,),
-                ).fetchone() is None:
+                if (
+                    self._conn.execute(
+                        "SELECT 1 FROM inventory_warehouse WHERE id = ? AND active = 1",
+                        (warehouse_id,),
+                    ).fetchone()
+                    is None
+                ):
                     raise NotFoundError("Uno de los almacenes no existe o está inactivo.")
             cursor = self._conn.execute(
                 """INSERT INTO inventory_transfer (
@@ -1193,8 +1358,13 @@ class InventoryOperationsService:
                     notes, requested_by_user_id, created_at_utc
                 ) VALUES (?, ?, ?, 'requested', ?, ?, ?, ?)""",
                 (
-                    transfer_number, from_warehouse_id, to_warehouse_id, key,
-                    notes.strip()[:500], actor.id, now,
+                    transfer_number,
+                    from_warehouse_id,
+                    to_warehouse_id,
+                    key,
+                    notes.strip()[:500],
+                    actor.id,
+                    now,
                 ),
             )
             assert cursor.lastrowid is not None
@@ -1208,10 +1378,16 @@ class InventoryOperationsService:
                     (transfer_id, product_id, quantity),
                 )
             self._audit.record(
-                "inventory_transfer_requested", actor.id,
-                {"transfer_id": transfer_id, "number": transfer_number,
-                 "from": from_warehouse_id, "to": to_warehouse_id,
-                 "lines": len(parsed), "status": "requested"},
+                "inventory_transfer_requested",
+                actor.id,
+                {
+                    "transfer_id": transfer_id,
+                    "number": transfer_number,
+                    "from": from_warehouse_id,
+                    "to": to_warehouse_id,
+                    "lines": len(parsed),
+                    "status": "requested",
+                },
             )
             return transfer_id
 
@@ -1239,9 +1415,11 @@ class InventoryOperationsService:
                 )
                 carried_cost = int(source_stock["average_cost_usd_micros"])
                 self._post_in_transaction(
-                    actor, product_id=int(line["product_id"]),
+                    actor,
+                    product_id=int(line["product_id"]),
                     warehouse_id=int(transfer["from_warehouse_id"]),
-                    movement_type="transfer_out", quantity_milli=qty,
+                    movement_type="transfer_out",
+                    quantity_milli=qty,
                     reason=f"Transferencia {transfer['transfer_number']}",
                     idempotency_key=f"transfer-out-{transfer_id}-{line['id']}",
                     transfer_id=transfer_id,
@@ -1257,7 +1435,8 @@ class InventoryOperationsService:
                 (now, transfer_id),
             )
             self._audit.record(
-                "inventory_transfer_shipped", actor.id,
+                "inventory_transfer_shipped",
+                actor.id,
                 {"transfer_id": transfer_id, "before": "requested", "after": "in_transit"},
             )
 
@@ -1310,9 +1489,11 @@ class InventoryOperationsService:
                     raise ValidationError("La cantidad recibida no puede superar la despachada.")
                 if received > 0:
                     self._post_in_transaction(
-                        actor, product_id=int(line["product_id"]),
+                        actor,
+                        product_id=int(line["product_id"]),
                         warehouse_id=int(transfer["to_warehouse_id"]),
-                        movement_type="transfer_in", quantity_milli=received,
+                        movement_type="transfer_in",
+                        quantity_milli=received,
                         reason=f"Recepción de transferencia {transfer['transfer_number']}",
                         idempotency_key=f"transfer-in-{transfer_id}-{line_id}",
                         transfer_id=transfer_id,
@@ -1329,13 +1510,18 @@ class InventoryOperationsService:
                 (actor.id, now, transfer_id),
             )
             self._audit.record(
-                "inventory_transfer_received", actor.id,
-                {"transfer_id": transfer_id, "before": "in_transit", "after": "received",
-                 "differences": sum(
-                     int(line["shipped_quantity_milli"]) - quantities.get(
-                         int(line["id"]), int(line["shipped_quantity_milli"])
-                     ) for line in lines
-                 )},
+                "inventory_transfer_received",
+                actor.id,
+                {
+                    "transfer_id": transfer_id,
+                    "before": "in_transit",
+                    "after": "received",
+                    "differences": sum(
+                        int(line["shipped_quantity_milli"])
+                        - quantities.get(int(line["id"]), int(line["shipped_quantity_milli"]))
+                        for line in lines
+                    ),
+                },
             )
 
     def create_count_session(
@@ -1392,9 +1578,14 @@ class InventoryOperationsService:
                     (session_id, int(product["id"]), int(product["quantity_milli"])),
                 )
             self._audit.record(
-                "inventory_count_created", actor.id,
-                {"count_session_id": session_id, "warehouse_id": warehouse_id,
-                 "products": len(products), "status": "counting"},
+                "inventory_count_created",
+                actor.id,
+                {
+                    "count_session_id": session_id,
+                    "warehouse_id": warehouse_id,
+                    "products": len(products),
+                    "status": "counting",
+                },
             )
             return session_id
 
@@ -1426,9 +1617,14 @@ class InventoryOperationsService:
                 (quantity, notes.strip()[:240], int(line["id"])),
             )
             self._audit.record(
-                "inventory_count_line_recorded", actor.id,
-                {"count_session_id": session_id, "product_id": product_id,
-                 "before": before, "after": quantity},
+                "inventory_count_line_recorded",
+                actor.id,
+                {
+                    "count_session_id": session_id,
+                    "product_id": product_id,
+                    "before": before,
+                    "after": quantity,
+                },
             )
 
     def submit_count(self, actor: User, session_id: int) -> None:
@@ -1465,7 +1661,8 @@ class InventoryOperationsService:
                 (now, session_id),
             )
             self._audit.record(
-                "inventory_count_submitted", actor.id,
+                "inventory_count_submitted",
+                actor.id,
                 {"count_session_id": session_id, "before": "counting", "after": "pending_approval"},
             )
 
@@ -1495,7 +1692,8 @@ class InventoryOperationsService:
                             "El stock cambió durante el conteo; inicie una nueva sesión."
                         )
                     self._post_in_transaction(
-                        actor, product_id=int(line["product_id"]),
+                        actor,
+                        product_id=int(line["product_id"]),
                         warehouse_id=int(session["warehouse_id"]),
                         movement_type=(
                             "positive_adjustment" if difference > 0 else "negative_adjustment"
@@ -1514,9 +1712,14 @@ class InventoryOperationsService:
                 (status_value, actor.id, now, session_id),
             )
             self._audit.record(
-                "inventory_count_reviewed", actor.id,
-                {"count_session_id": session_id, "before": "pending_approval",
-                 "after": status_value, "lines": len(lines)},
+                "inventory_count_reviewed",
+                actor.id,
+                {
+                    "count_session_id": session_id,
+                    "before": "pending_approval",
+                    "after": status_value,
+                    "lines": len(lines),
+                },
             )
 
     def list_ledger(
