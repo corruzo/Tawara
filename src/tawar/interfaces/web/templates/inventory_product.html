@@ -93,10 +93,26 @@
                 <div><dt>Código de barras</dt><dd>{{ product["barcode"] or "—" }}</dd></div>
                 <div><dt>Categoría</dt><dd>{{ product["category_name"] or "Sin categoría" }}</dd></div>
                 <div><dt>Existencia mínima</dt><dd>{{ format_quantity(product['minimum_stock_milli']) }} {{ product["unit"] }}</dd></div>
+                <div><dt>Punto de reorden</dt><dd>{{ format_quantity(product['reorder_point_milli']) }} {{ product["unit"] }}</dd></div>
+                <div><dt>Existencia máxima</dt><dd>{{ format_quantity(product['maximum_stock_milli']) if product['maximum_stock_milli'] is not none else "Sin límite" }}</dd></div>
+                <div><dt>Lotes</dt><dd>{{ "Controlados" if product["track_lots"] else "No aplica" }}</dd></div>
+                <div><dt>Descripción</dt><dd>{{ product["description"] or "—" }}</dd></div>
                 <div><dt>Estado</dt><dd>{{ "Activo" if product["active"] else "Inactivo" }}</dd></div>
             </dl>
         </section>
     </div>
+
+    <section class="table-panel inventory-movements-panel">
+        <div class="table-toolbar"><div><h2>Existencias por almacén</h2><p class="page-description">Saldos independientes de cada ubicación.</p></div></div>
+        <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Almacén</th><th>Existencia</th><th>Costo promedio USD</th><th>Valor USD</th></tr></thead>
+            <tbody>{% for stock in stock_by_warehouse %}
+                <tr><td>{{ stock["name"] }}</td><td>{{ format_quantity(stock["quantity_milli"]) }} {{ product["unit"] }}</td>
+                <td>{% if can_manage %}{{ (stock["average_cost_usd_micros"] / 1000000)|round(6) }}{% else %}—{% endif %}</td>
+                <td>{% if can_manage %}{{ ((stock["quantity_milli"] / 1000) * (stock["average_cost_usd_micros"] / 1000000))|round(2) }}{% else %}—{% endif %}</td></tr>
+            {% else %}<tr><td colspan="4">No hay saldos por almacén.</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </section>
 
     <section class="table-panel inventory-movements-panel">
         <div class="table-toolbar">
@@ -105,22 +121,32 @@
         </div>
         <div class="table-wrap">
             <table class="data-table">
-                <thead><tr><th>Fecha</th><th>Tipo</th><th>Cantidad</th><th>Antes</th><th>Después</th><th>Motivo</th><th>Registrado por</th></tr></thead>
+                <thead><tr><th>Fecha</th><th>Almacén</th><th>Tipo</th><th>Cantidad</th><th>Antes</th><th>Después</th><th>Motivo</th><th>Registrado por</th></tr></thead>
                 <tbody>
                     {% for movement in movements %}
                     <tr>
                         <td><time datetime="{{ movement['created_at_utc'] }}">{{ movement["created_at_utc"][:19].replace("T", " ") }}</time></td>
+                        <td>{{ movement["warehouse_name"] }}</td>
                         <td>
-                            {{ "Existencia inicial" if movement["movement_type"] == "opening" else ("Entrada" if movement["movement_type"] == "in" else ("Salida" if movement["movement_type"] == "out" else "Ajuste")) }}
+                            {% set movement_labels = {
+                                "opening_balance": "Existencia inicial", "purchase_in": "Entrada por compra",
+                                "sale_out": "Salida por venta", "consumption_out": "Consumo",
+                                "positive_adjustment": "Ajuste positivo", "negative_adjustment": "Ajuste negativo",
+                                "loss": "Merma / pérdida", "supplier_return": "Devolución a proveedor",
+                                "customer_return": "Devolución de cliente", "transfer_out": "Transferencia enviada",
+                                "transfer_in": "Transferencia recibida", "reversal": "Reverso",
+                                "legacy_reconciliation": "Conciliación histórica"
+                            } %}
+                            {{ movement_labels.get(movement["movement_type"], movement["movement_type"]) }}
                         </td>
                         <td>{{ format_quantity(movement['quantity_milli']) }} {{ product["unit"] }}</td>
                         <td>{{ format_quantity(movement['stock_before_milli']) }} {{ product["unit"] }}</td>
                         <td>{{ format_quantity(movement['stock_after_milli']) }} {{ product["unit"] }}</td>
                         <td>{{ movement["reason"] }}</td>
-                        <td>{{ movement["display_name"] or movement["username"] }}</td>
+                        <td>{{ movement["display_name"] or movement["username"] or "Sistema" }}</td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="7"><div class="ui-empty ui-empty--table"><h3>Sin movimientos registrados</h3><p>Los movimientos aparecerán aquí cuando se registren entradas, salidas o ajustes.</p></div></td></tr>
+                    <tr><td colspan="8"><div class="ui-empty ui-empty--table"><h3>Sin movimientos registrados</h3><p>Los movimientos aparecerán aquí cuando se registren entradas, salidas o ajustes.</p></div></td></tr>
                     {% endfor %}
                 </tbody>
             </table>
