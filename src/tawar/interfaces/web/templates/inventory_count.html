@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Conteo físico · TAWAR{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/inventory-workspace.css?v=9"><link rel="stylesheet" href="/static/css/inventory-operations.css?v=1">{% endblock %}
+{% block content %}
+<section class="page-content inventory-operations" aria-labelledby="page-title">
+    <nav class="breadcrumb" aria-label="Ruta"><a href="/inventory/workspace">Inventario</a><span aria-hidden="true">/</span><span>Conteo físico</span></nav>
+    <header class="page-header"><div class="page-heading-copy"><span class="eyebrow">{{ session["count_number"] }}</span><h1 id="page-title">Conteo físico</h1><p class="page-description">{{ session["warehouse_name"] }} · Estado: {{ session["status"] }}</p></div></header>
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    {% if toast %}<div class="alert alert-success" role="status" data-toast-message>Registro actualizado.</div>{% endif %}
+    <section class="table-panel inventory-ops-panel">
+        <div class="inventory-ops-table-wrap"><table class="data-table">
+            <thead><tr><th>Producto</th><th>Stock del sistema</th><th>Contado</th><th>Diferencia</th><th>Registro</th></tr></thead>
+            <tbody>{% for line in lines %}<tr>
+                <td>{{ line["product_name"] }}<small>{{ line["sku"] or "" }}</small></td>
+                <td>{{ line["system_quantity_milli"] / 1000 }} {{ line["unit"] }}</td>
+                <td>{% if session["status"] == "counting" and can_adjust %}
+                    <form method="POST" action="/inventory/counts/{{ session['id'] }}/lines" class="inventory-inline-count">
+                        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                        <input type="hidden" name="product_id" value="{{ line['product_id'] }}">
+                        <input name="counted_quantity" inputmode="decimal" aria-label="Cantidad contada de {{ line['product_name'] }}" value="{% if line['counted_quantity_milli'] is not none %}{{ line['counted_quantity_milli'] / 1000 }}{% endif %}" required>
+                        <button class="btn btn-quiet btn-sm" type="submit">Guardar</button>
+                    </form>
+                    {% elif line["counted_quantity_milli"] is not none %}{{ line["counted_quantity_milli"] / 1000 }}{% else %}Pendiente{% endif %}
+                </td>
+                <td>{{ (line["difference_milli"] or 0) / 1000 }}</td>
+                <td>{{ line["notes"] }}</td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+        <footer class="inventory-ops-footer">
+            {% if session["status"] == "counting" and can_adjust %}
+            <form method="POST" action="/inventory/counts/{{ session['id'] }}/submit"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="btn btn-primary" type="submit">Enviar diferencias a aprobación</button></form>
+            {% elif session["status"] == "pending_approval" and can_approve %}
+            <form method="POST" action="/inventory/counts/{{ session['id'] }}/review"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="approve" value="true"><button class="btn btn-primary" type="submit">Aprobar y aplicar ajustes</button></form>
+            <form method="POST" action="/inventory/counts/{{ session['id'] }}/review"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="approve" value="false"><button class="btn btn-quiet" type="submit">Rechazar</button></form>
+            {% endif %}
+            <a class="btn btn-quiet" href="/inventory/workspace">Volver a operaciones</a>
+        </footer>
+    </section>
+</section>
+{% endblock %}
