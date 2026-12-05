@@ -410,6 +410,21 @@ def inventory_workspace(
     catalog: InventoryService = Depends(get_inventory_service),
 ) -> Any:
     """Panel operativo: almacenes, alertas y libro de movimientos."""
+    conn = request.state.db_connection
+    pending_adjustments = conn.execute(
+        """SELECT a.*, p.name AS product_name, w.name AS warehouse_name
+           FROM inventory_adjustment_request a
+           JOIN inventory_product p ON p.id = a.product_id
+           JOIN inventory_warehouse w ON w.id = a.warehouse_id
+           WHERE a.status = 'pending' ORDER BY a.created_at_utc"""
+    ).fetchall() if actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS) else []
+    transfers = conn.execute(
+        """SELECT t.*, source.name AS from_name, target.name AS to_name
+           FROM inventory_transfer t
+           JOIN inventory_warehouse source ON source.id = t.from_warehouse_id
+           JOIN inventory_warehouse target ON target.id = t.to_warehouse_id
+           WHERE t.status IN ('requested', 'in_transit') ORDER BY t.created_at_utc DESC"""
+    ).fetchall()
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="inventory_workspace.html",
@@ -419,6 +434,8 @@ def inventory_workspace(
             "products": catalog.list_products(actor, status_filter="active"),
             "alerts": service.alerts(actor),
             "movements": service.list_ledger(actor, limit=40),
+            "pending_adjustments": pending_adjustments,
+            "transfers": transfers,
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
             "can_adjust": actor.has_permission(Permission.ADJUST_INVENTORY),
             "can_approve": actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS),
@@ -755,4 +772,25 @@ def inventory_count_detail(
             "error": request.query_params.get("error", ""),
             "toast": request.query_params.get("toast", ""),
         },
+    )
+
+
+@router.post("/warehouses")
+def create_inventory_warehouse(
+    code: str = Form(...),
+    name: str = Form(...),
+    address: str = Form(""),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.create_warehouse(actor, code, name, address)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=warehouse-created",
+        status_code=status.HTTP_303_SEE_OTHER,
     )
