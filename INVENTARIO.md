@@ -43,7 +43,7 @@ Los skips de Windows son pruebas condicionadas por plataforma. La advertencia de
 - `inventory_ledger` es el libro canónico append-only. UPDATE/DELETE se bloquean mediante triggers; un error se corrige con movimiento de reverso.
 - `inventory_stock` es una proyección transaccional por producto/almacén. Triggers mantienen `inventory_product.stock_milli` como agregado compatible con código anterior.
 - Cada operación crítica usa transacción SQLite inmediata, valida stock dentro de la transacción y admite clave de idempotencia.
-- Stock negativo bloqueado por defecto; configuración interna permite habilitarlo explícitamente.
+- Stock negativo bloqueado. La opción de habilitarlo no está activa: el campo agregado legado `inventory_product.stock_milli` conserva una restricción CHECK no negativa y el servicio falla de forma cerrada. Habilitar negativos requiere una migración posterior que reconstruya esa compatibilidad sin invalidar el kardex.
 - El costo promedio ponderado (WAC) es el método implementado. El modelo registra el método de costeo para permitir ampliar a FIFO, pero FIFO no está implementado.
 - Los movimientos históricos se migran con su fecha, actor y referencia de origen. Se asignan al almacén principal y se marcan como migrados; no se inventa costo ni tasa para operaciones antiguas.
 - La tasa queda congelada por operación. Cambiar la tasa de presentación del reporte no reescribe costos históricos.
@@ -60,8 +60,8 @@ Los skips de Windows son pruebas condicionadas por plataforma. La advertencia de
 | 4. Costeo | Promedio ponderado, costo congelado en salidas y valorización USD/Bs con tasa elegida. | Implementado; FIFO queda como evolución |
 | 5. Operaciones | Órdenes de compra, recepciones parciales, transferencias con despacho/recepción y diferencias, solicitudes de ajuste, aprobación y conteos físicos, mermas/devoluciones. | Implementado en servicios y flujos principales; el formulario de alta rápida de orden presenta una línea por envío y no hay carga de evidencia adjunta |
 | 6. Alertas | Sin stock, bajo mínimo, sobrestock, vencimientos, sugerencia de reposición, ABC y falta de rotación. | Implementado |
-| 7. Reportes | Kardex filtrable y exportable CSV/XLSX; valorización por producto/almacén/categoría en USD/Bs, exportable CSV/XLSX e imprimible. | Parcial: no existe todavía un reporte consolidado de movimientos/mermas por período ni exportación Excel de todos los filtros de kardex |
-| 8. Interfaz | Workspace operativo, catálogo/detalle, formularios de movimientos, ajustes, transferencias, conteos, proveedores/compras, alertas y valorización. Lectores USB tipo teclado pueden escribir en la búsqueda. | Parcial: revisar aceptación móvil en dispositivos reales; cámara no está habilitada porque LAN HTTP no es contexto seguro para las APIs del navegador |
+| 7. Reportes | Kardex filtrable por producto/almacén/tipo/fecha y exportable CSV/XLSX; valorización por producto/almacén/categoría en USD/Bs, exportable CSV/XLSX e imprimible. | Parcial: no existe todavía un reporte consolidado de movimientos/mermas por período |
+| 8. Interfaz | Workspace operativo, catálogo/detalle, formularios de movimientos, ajustes, transferencias, conteos, proveedores/compras, alertas y valorización. Lectores USB tipo teclado pueden escribir en la búsqueda. | Parcial: revisar aceptación móvil en dispositivos reales; cámara no está habilitada porque LAN HTTP no es contexto seguro; `image_path` existe en esquema pero no hay flujo de carga/gestión de imágenes |
 | 9. Migración/cierre | Migración aditiva 0009, conciliación de saldo, tests de concurrencia/idempotencia/costos/operaciones y documentación. | Parcial: migración aún no ejecutada en copia de la base privada del usuario; faltan seed operativo explícito y conciliación real de esa base |
 
 ### Funcionalidad concreta disponible
@@ -136,6 +136,7 @@ uv build
 | INV-006 | Media | No hay activación de cámara para código de barras en LAN HTTP. | Requiere HTTPS confiable en los teléfonos; lector USB/teclado es compatible |
 | INV-007 | Media | Reportes avanzados de mermas/ajustes por período y exportación XLSX con rango de fechas no están completos. | Pendiente |
 | INV-008 | Baja | No hay comando seed específico para crear un catálogo demostrativo; las pruebas crean datos de fixture. | Pendiente |
+| INV-009 | Media | La política de stock negativo no se puede habilitar sin reconstruir la restricción CHECK heredada del saldo agregado. | Pendiente: mantener bloqueado por seguridad hasta diseñar migración compatible |
 
 ## 7. Guía de prueba manual
 
