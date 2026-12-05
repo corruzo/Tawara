@@ -1092,6 +1092,9 @@ class InventoryOperationsService:
 
     def alerts(self, actor: User, *, expiry_days: int = 30) -> dict[str, Sequence[sqlite3.Row]]:
         self._require(actor, Permission.VIEW_INVENTORY)
+        if not 1 <= expiry_days <= 365:
+            raise ValidationError("El horizonte de vencimiento debe estar entre 1 y 365 días.")
+        today = self._clock.now_utc().date().isoformat()
         cutoff = (self._clock.now_utc().date() + timedelta(days=expiry_days)).isoformat()
         return {
             "out_of_stock": self._conn.execute(
@@ -1120,17 +1123,141 @@ class InventoryOperationsService:
                      AND s.quantity_milli > p.maximum_stock_milli
                    ORDER BY p.name COLLATE NOCASE"""
             ).fetchall(),
+            "expired": self._conn.execute(
+                """SELECT l.id, l.lot_number, l.expiry_date, p.name AS product_name,
+                          w.name AS warehouse, sl.quantity_milli, p.unit
+                   FROM inventory_lot l JOIN inventory_stock_lot sl ON sl.lot_id = l.id
+                   JOIN inventory_product p ON p.id = l.product_id
+                   JOIN inventory_warehouse w ON w.id = l.warehouse_id
+                   WHERE sl.quantity_milli > 0 AND l.expiry_date < ?
+                   ORDER BY l.expiry_date, p.name COLLATE NOCASE""",
+                (today,),
+            ).fetchall(),
             "expiring": self._conn.execute(
                 """SELECT l.id, l.lot_number, l.expiry_date, p.name AS product_name,
                           w.name AS warehouse, sl.quantity_milli, p.unit
                    FROM inventory_lot l JOIN inventory_stock_lot sl ON sl.lot_id = l.id
                    JOIN inventory_product p ON p.id = l.product_id
                    JOIN inventory_warehouse w ON w.id = l.warehouse_id
-                   WHERE sl.quantity_milli > 0 AND l.expiry_date IS NOT NULL
-                     AND l.expiry_date <= ?
+                   WHERE sl.quantity_milli > 0 AND l.expiry_date >= ? AND l.expiry_date <= ?
                    ORDER BY l.expiry_date, p.name COLLATE NOCASE""",
-                (cutoff,),
+                (today, cutoff),
             ).fetchall(),
+        }
+
+    def rotation_analysis(
+        self, actor: User, *, consumption_days: int = 90, reorder_days: int = 14
+    ) -> dict[str, list[dict[str, str | int]] | Sequence[sqlite3.Row]]:
+        self._require(actor, Permission.VIEW_INVENTORY_REPORTS)
+        if not 7 <= consumption_days <= 365 or not 1 <= reorder_days <= 90:
+            raise ValidationError("El período de rotación o reposición no es válido.")
+        today = self._clock.now_utc().date()
+        consumption_start = (today - timedelta(days=consumption_days)).isoformat()
+        reorder_start = (today - timedelta(days=30)).isoformat()
+        movements = self._conn.execute(
+            """SELECT p.id, p.name, p.sku, p.unit,
+                      SUM(l.quantity_milli * COALESCE(l.unit_cost_usd_micros, 0)) AS value_micros,
+                      SUM(l.quantity_milli) AS quantity_milli,
+                      MAX(l.created_at_utc) AS last_movement
+               FROM inventory_ledger l
+               JOIN inventory_product p ON p.id = l.product_id
+               WHERE l.movement_type IN ('sale_out', 'consumption_out')
+                 AND l.created_at_utc >= ?
+               GROUP BY p.id, p.name, p.sku, p.unit
+               ORDER BY value_micros DESC, p.name COLLATE NOCASE""",
+            (consumption_start,),
+        ).fetchall()
+        total_value = sum(int(row["value_micros"] or 0) for row in movements)
+        cumulative = 0
+        abc: list[dict[str, str | int]] = []
+        for row in movements:
+            value = int(row["value_micros"] or 0)
+            cumulative += value
+            cumulative_percent = (
+                Decimal(cumulative * 100) / Decimal(total_value)
+                if total_value > 0 else Decimal(100)
+            )
+            classification = "A" if cumulative_percent <= 80 else (
+                "B" if cumulative_percent <= 95 else "C"
+            )
+            value_usd = Decimal(value) / Decimal(1_000_000_000)
+            abc.append(
+                {
+                    "product_id": int(row["id"]),
+                    "product": str(row["name"]),
+                    "sku": str(row["sku"] or ""),
+                    "quantity_milli": int(row["quantity_milli"] or 0),
+                    "consumption_value_usd": _money_text(value_usd),
+                    "classification": classification,
+                    "last_movement": str(row["last_movement"] or ""),
+                }
+            )
+        no_rotation = self._conn.execute(
+            """SELECT p.id, p.name, p.sku, p.unit, s.quantity_milli
+               FROM inventory_product p
+               JOIN inventory_stock s ON s.product_id = p.id
+               WHERE p.active = 1 AND s.quantity_milli > 0
+                 AND NOT EXISTS (
+                     SELECT 1 FROM inventory_ledger l
+                     WHERE l.product_id = p.id
+                       AND l.movement_type IN ('sale_out', 'consumption_out')
+                       AND l.created_at_utc >= ?
+                 )
+               ORDER BY p.name COLLATE NOCASE""",
+            (consumption_start,),
+        ).fetchall()
+        consumption = self._conn.execute(
+            """SELECT p.id, SUM(l.quantity_milli) AS consumed_milli
+               FROM inventory_ledger l
+               JOIN inventory_product p ON p.id = l.product_id
+               WHERE l.movement_type IN ('sale_out', 'consumption_out')
+                 AND l.created_at_utc >= ?
+               GROUP BY p.id""",
+            (reorder_start,),
+        ).fetchall()
+        consumed_by_product = {
+            int(row["id"]): int(row["consumed_milli"] or 0) for row in consumption
+        }
+        suggestions: list[dict[str, str | int]] = []
+        stock_rows = self._conn.execute(
+            """SELECT p.id, p.name, p.sku, p.unit, p.reorder_point_milli,
+                      s.quantity_milli, w.name AS warehouse
+               FROM inventory_stock s
+               JOIN inventory_product p ON p.id = s.product_id
+               JOIN inventory_warehouse w ON w.id = s.warehouse_id
+               WHERE p.active = 1 AND w.active = 1
+                 AND p.reorder_point_milli > 0
+                 AND s.quantity_milli <= p.reorder_point_milli
+               ORDER BY p.name COLLATE NOCASE""",
+        ).fetchall()
+        for row in stock_rows:
+            product_id = int(row["id"])
+            stock_qty = int(row["quantity_milli"])
+            reorder_point = int(row["reorder_point_milli"])
+            daily_consumption = Decimal(consumed_by_product.get(product_id, 0)) / Decimal(30)
+            demand_target = int(
+                (daily_consumption * Decimal(reorder_days)).quantize(
+                    Decimal("1"), rounding=ROUND_HALF_UP
+                )
+            )
+            target = max(reorder_point, demand_target)
+            suggested = max(0, target - stock_qty)
+            if suggested:
+                suggestions.append(
+                    {
+                        "product_id": product_id,
+                        "product": str(row["name"]),
+                        "sku": str(row["sku"] or ""),
+                        "warehouse": str(row["warehouse"]),
+                        "stock_milli": stock_qty,
+                        "suggested_milli": suggested,
+                        "unit": str(row["unit"]),
+                    }
+                )
+        return {
+            "abc": abc,
+            "no_rotation": no_rotation,
+            "reorder_suggestions": suggestions,
         }
 
     def valuation(
