@@ -2,6 +2,8 @@
 
 import csv
 import io
+import uuid
+from decimal import Decimal
 from typing import Any
 from urllib.parse import quote
 
@@ -48,13 +50,14 @@ def catalog_page(
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
             "error": request.query_params.get("error", ""),
             "toast": request.query_params.get("toast", ""),
+            "movement_idempotency_key": uuid.uuid4().hex,
         },
     )
 
 
 @router.get("/catalog/export")
 def export_catalog_csv(
-    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
     search: str = Query("", max_length=100),
     state: str = Query("active", pattern="^(active|inactive|all)$"),
@@ -76,8 +79,8 @@ def export_catalog_csv(
             product["barcode"] or "",
             product["category_name"] or "",
             product["unit"],
-            f"{int(product['stock_milli']) / 1000:.3f}",
-            f"{int(product['minimum_stock_milli']) / 1000:.3f}",
+            f"{Decimal(int(product['stock_milli'])) / Decimal(1000):.3f}",
+            f"{Decimal(int(product['minimum_stock_milli'])) / Decimal(1000):.3f}",
             "Activo" if product["active"] else "Inactivo",
         ]
         safe_values = [
@@ -299,7 +302,13 @@ def update_product_status(
     actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
 ) -> RedirectResponse:
-    service.set_product_active(actor, product_id, active)
+    try:
+        service.set_product_active(actor, product_id, active)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
     return RedirectResponse(
         url="/inventory/catalog?toast=product-status-updated",
         status_code=status.HTTP_303_SEE_OTHER,
@@ -312,10 +321,17 @@ def create_stock_movement(
     movement_type: str = Form(...),
     quantity: str = Form(...),
     reason: str = Form(...),
+    idempotency_key: str = Form(""),
     actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
 ) -> RedirectResponse:
-    service.record_movement(actor, product_id, movement_type, quantity, reason)
+    try:
+        service.record_movement(actor, product_id, movement_type, quantity, reason, idempotency_key)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
     return RedirectResponse(
         url="/inventory/catalog?toast=stock-updated",
         status_code=status.HTTP_303_SEE_OTHER,

@@ -21,18 +21,14 @@ def quantity_to_milli(value: str, *, allow_zero: bool = False) -> int:
         quantity = Decimal(value.strip().replace(",", "."))
     except (InvalidOperation, AttributeError) as exc:
         raise ValidationError("Indique una cantidad válida.") from exc
-    if (
-        not quantity.is_finite()
-        or quantity < 0
-        or (quantity == 0 and not allow_zero)
-        or quantity > Decimal("999999999")
-    ):
-        message = (
-            "La cantidad no puede ser negativa."
-            if allow_zero
-            else "La cantidad debe ser mayor que cero."
-        )
-        raise ValidationError(message)
+    if not quantity.is_finite():
+        raise ValidationError("La cantidad debe ser un número válido.")
+    if quantity < 0:
+        raise ValidationError("La cantidad no puede ser negativa.")
+    if quantity == 0 and not allow_zero:
+        raise ValidationError("La cantidad debe ser mayor que cero.")
+    if quantity > Decimal("999999999"):
+        raise ValidationError("La cantidad supera el máximo permitido (999.999.999).")
     scaled = (quantity * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     if quantity != scaled / 1000:
         raise ValidationError("La cantidad admite hasta tres decimales.")
@@ -595,21 +591,17 @@ class InventoryService:
         movement_type: str,
         quantity: str,
         reason: str,
+        idempotency_key: str | None = None,
     ) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
+        movement_key = idempotency_key.strip() if idempotency_key else str(uuid.uuid4())
+        if not movement_key or len(movement_key) > 64:
+            raise ValidationError("Identificador de movimiento inválido.")
         if movement_type not in {"in", "out", "adjustment"}:
             raise ValidationError("Seleccione un tipo de movimiento válido.")
         if movement_type == "adjustment":
-            try:
-                target_stock = Decimal(quantity.strip().replace(",", "."))
-            except (InvalidOperation, AttributeError) as exc:
-                raise ValidationError("Indique una existencia final válida.") from exc
-            if not target_stock.is_finite() or target_stock < 0:
-                raise ValidationError("La existencia final no puede ser negativa.")
-            scaled_target = (target_stock * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-            if target_stock != scaled_target / 1000:
-                raise ValidationError("La existencia admite hasta tres decimales.")
-            quantity_milli = int(scaled_target)
+            # Reutiliza el mismo límite y precisión que entradas, salidas y stock inicial.
+            quantity_milli = quantity_to_milli(quantity, allow_zero=True)
         else:
             quantity_milli = quantity_to_milli(quantity)
         clean_reason = " ".join(reason.split())
@@ -617,6 +609,18 @@ class InventoryService:
             raise ValidationError("Indique un motivo (máximo 240 caracteres).")
         now = self._clock.now_utc().isoformat()
         with self._uow.transaction(immediate=True):
+            previous = self._conn.execute(
+                "SELECT product_id, actor_user_id FROM inventory_movement "
+                "WHERE idempotency_key = ?",
+                (movement_key,),
+            ).fetchone()
+            if previous is not None:
+                if (
+                    int(previous["product_id"]) == product_id
+                    and int(previous["actor_user_id"]) == actor.id
+                ):
+                    return
+                raise ConflictError("El identificador de movimiento ya fue utilizado.")
             product = self._conn.execute(
                 "SELECT stock_milli, active FROM inventory_product WHERE id = ?",
                 (product_id,),
@@ -657,7 +661,7 @@ class InventoryService:
                     before,
                     after,
                     clean_reason,
-                    str(uuid.uuid4()),
+                    movement_key,
                     actor.id,
                     now,
                 ),

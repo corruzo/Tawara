@@ -64,17 +64,16 @@ def create_user(
     request: Request,
     username: str = Form(...),
     display_name: str = Form(...),
-    role: str = Form(...),
+    role: Role = Form(...),
     secret: str = Form(...),
     actor: User = Depends(require_permission(Permission.MANAGE_USERS)),
     user_svc: UserService = Depends(get_user_service),
 ) -> Any:
-    target_role = Role(role)
     user_svc.create_user(
         actor=actor,
         username=username,
         display_name=display_name,
-        role=target_role,
+        role=role,
         secret=secret,
     )
     return RedirectResponse(
@@ -88,11 +87,11 @@ def update_user(
     request: Request,
     user_id: int,
     display_name: str = Form(...),
-    role: str = Form(...),
+    role: Role = Form(...),
     actor: User = Depends(require_permission(Permission.MANAGE_USERS)),
     user_svc: UserService = Depends(get_user_service),
 ) -> Any:
-    user_svc.update_user_profile(actor, user_id, display_name, Role(role))
+    user_svc.update_user_profile(actor, user_id, display_name, role)
     return RedirectResponse(
         url="/admin/users?toast=user-updated",
         status_code=status.HTTP_303_SEE_OTHER,
@@ -103,12 +102,11 @@ def update_user(
 def update_role(
     request: Request,
     user_id: int,
-    role: str = Form(...),
+    role: Role = Form(...),
     actor: User = Depends(require_permission(Permission.MANAGE_USERS)),
     user_svc: UserService = Depends(get_user_service),
 ) -> Any:
-    target_role = Role(role)
-    user_svc.update_user_role(actor, user_id, target_role)
+    user_svc.update_user_role(actor, user_id, role)
     return RedirectResponse(
         url="/admin/users?toast=role-updated",
         status_code=status.HTTP_303_SEE_OTHER,

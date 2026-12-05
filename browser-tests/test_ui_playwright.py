@@ -174,7 +174,7 @@ def test_setup_catalog_personnel_audit_and_mobile(tmp_path: Path) -> None:
                 if width == 360:
                     page.screenshot(path=str(artifacts / "account-mobile-360.png"), full_page=True)
             page.set_viewport_size({"width": 1440, "height": 900})
-            page.get_by_role("button", name="Listo").click()
+            page.locator("#account-modal [data-modal-close]").click()
             page.goto(base + "/locked")
             expect(page.get_by_role("heading", name="Vuelve a tu sesión")).to_be_visible()
             expect(page.locator(".locked-identity")).to_contain_text("@dueno")
