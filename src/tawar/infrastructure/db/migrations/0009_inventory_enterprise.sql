@@ -97,6 +97,8 @@ CREATE TABLE inventory_purchase_order (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_number TEXT NOT NULL COLLATE NOCASE UNIQUE,
     supplier_id INTEGER NOT NULL REFERENCES inventory_supplier(id) ON DELETE RESTRICT,
+    warehouse_id INTEGER NOT NULL DEFAULT 1 REFERENCES inventory_warehouse(id) ON DELETE RESTRICT,
+    idempotency_key TEXT NOT NULL UNIQUE,
     status TEXT NOT NULL CHECK (status IN ('draft', 'sent', 'partially_received', 'received', 'closed', 'cancelled')),
     currency TEXT NOT NULL CHECK (currency IN ('USD', 'VES')),
     exchange_rate TEXT NOT NULL,
@@ -220,6 +222,27 @@ CREATE INDEX idx_inventory_ledger_warehouse_date ON inventory_ledger(warehouse_i
 CREATE INDEX idx_inventory_ledger_type_date ON inventory_ledger(movement_type, created_at_utc);
 CREATE INDEX idx_inventory_ledger_actor_date ON inventory_ledger(actor_user_id, created_at_utc);
 CREATE INDEX idx_inventory_ledger_reference ON inventory_ledger(reference_document) WHERE reference_document <> '';
+
+CREATE TABLE inventory_purchase_receipt (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    receipt_number TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    purchase_order_id INTEGER NOT NULL REFERENCES inventory_purchase_order(id) ON DELETE RESTRICT,
+    warehouse_id INTEGER NOT NULL REFERENCES inventory_warehouse(id) ON DELETE RESTRICT,
+    document_reference TEXT NOT NULL DEFAULT '',
+    idempotency_key TEXT NOT NULL UNIQUE,
+    received_by_user_id INTEGER NOT NULL REFERENCES user(id),
+    created_at_utc TEXT NOT NULL
+);
+CREATE TABLE inventory_purchase_receipt_line (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    receipt_id INTEGER NOT NULL REFERENCES inventory_purchase_receipt(id) ON DELETE RESTRICT,
+    purchase_order_line_id INTEGER NOT NULL REFERENCES inventory_purchase_order_line(id) ON DELETE RESTRICT,
+    received_quantity_milli INTEGER NOT NULL CHECK (received_quantity_milli > 0),
+    movement_id INTEGER NOT NULL REFERENCES inventory_ledger(id) ON DELETE RESTRICT,
+    lot_number TEXT NOT NULL DEFAULT '',
+    expiry_date TEXT,
+    UNIQUE (receipt_id, purchase_order_line_id)
+);
 
 CREATE TABLE inventory_migration_reconciliation (
     product_id INTEGER PRIMARY KEY REFERENCES inventory_product(id) ON DELETE RESTRICT,
