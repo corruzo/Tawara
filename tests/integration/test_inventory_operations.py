@@ -266,3 +266,81 @@ def test_concurrent_sales_cannot_oversell_stock(
         "SELECT COUNT(*) FROM inventory_ledger WHERE movement_type = 'sale_out'"
     ).fetchone()[0] == 1
     verify_conn.close()
+
+
+def test_valuation_replenishment_abc_and_expiry_alerts(
+    db_connection, uow, fake_clock
+):
+    from datetime import timedelta
+
+    owner, _ = _actors(db_connection)
+    catalog, service = _services(db_connection, uow, fake_clock)
+    moving_product = _product(catalog, owner)
+    _purchase(service, owner, moving_product, "insight-purchase-1", "10", "2")
+    service.post_movement(
+        owner,
+        product_id=moving_product,
+        warehouse_id=1,
+        movement_type="sale_out",
+        quantity="5",
+        reason="Consumo reciente",
+        idempotency_key="insight-sale-1",
+    )
+    db_connection.execute(
+        "UPDATE inventory_product SET reorder_point_milli = 6000 WHERE id = ?",
+        (moving_product,),
+    )
+
+    slow_product = catalog.create_product(
+        owner,
+        name="Producto sin rotación",
+        sku="INV-TEST-SLOW",
+        barcode="750000000002",
+        category="Pruebas",
+        unit="unidad",
+        initial_stock="0",
+        minimum_stock="1",
+    )
+    _purchase(service, owner, slow_product, "insight-purchase-slow", "8", "3")
+
+    lot_product = catalog.create_product(
+        owner,
+        name="Producto con lote",
+        sku="INV-TEST-LOT",
+        barcode="750000000003",
+        category="Pruebas",
+        unit="unidad",
+        initial_stock="0",
+        minimum_stock="1",
+        track_lots=True,
+    )
+    expired_date = (fake_clock.now_utc().date() - timedelta(days=1)).isoformat()
+    service.post_movement(
+        owner,
+        product_id=lot_product,
+        warehouse_id=1,
+        movement_type="purchase_in",
+        quantity="4",
+        reason="Recepción lote vencido",
+        idempotency_key="insight-expired-lot",
+        unit_cost_amount="1",
+        lot_number="LOT-OLD",
+        expiry_date=expired_date,
+    )
+
+    valuation = service.valuation(owner, ves_per_usd="50")
+    moving_value = next(row for row in valuation if row["product_id"] == moving_product)
+    assert moving_value["total_usd"] == "20.000000"
+    assert moving_value["total_ves"] == "1000.000000"
+
+    rotation = service.rotation_analysis(owner)
+    suggested = next(
+        row for row in rotation["reorder_suggestions"]
+        if row["product_id"] == moving_product
+    )
+    assert suggested["suggested_milli"] >= 1000
+    assert any(row["product_id"] == slow_product for row in rotation["no_rotation"])
+    assert any(row["product_id"] == moving_product for row in rotation["abc"])
+
+    alerts = service.alerts(owner)
+    assert any(row["lot_number"] == "LOT-OLD" for row in alerts["expired"])
