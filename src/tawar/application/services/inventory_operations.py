@@ -1,0 +1,1011 @@
+"""Operaciones transaccionales del inventario multi-almacén.
+
+El kardex es append-only. Los saldos son una proyección actualizada en la misma
+transacción SQLite y el trigger de esquema mantiene el agregado legado del producto.
+"""
+
+import sqlite3
+import uuid
+from collections.abc import Sequence
+from datetime import timedelta
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import cast
+
+from tawar.application.ports import AuditLogPort, ClockPort, UnitOfWorkPort
+from tawar.application.services.inventory import quantity_to_milli
+from tawar.domain.auth import Permission, User
+from tawar.domain.errors import AuthorizationError, ConflictError, NotFoundError, ValidationError
+
+POSITIVE_MOVEMENTS = {
+    "opening_balance",
+    "purchase_in",
+    "positive_adjustment",
+    "customer_return",
+    "transfer_in",
+}
+NEGATIVE_MOVEMENTS = {
+    "sale_out",
+    "consumption_out",
+    "negative_adjustment",
+    "loss",
+    "supplier_return",
+    "transfer_out",
+}
+MOVEMENT_PERMISSION = {
+    "opening_balance": Permission.REGISTER_INVENTORY_ENTRY,
+    "purchase_in": Permission.REGISTER_INVENTORY_ENTRY,
+    "customer_return": Permission.REGISTER_INVENTORY_ENTRY,
+    "sale_out": Permission.REGISTER_INVENTORY_EXIT,
+    "consumption_out": Permission.REGISTER_INVENTORY_EXIT,
+    "supplier_return": Permission.REGISTER_INVENTORY_EXIT,
+    "positive_adjustment": Permission.ADJUST_INVENTORY,
+    "negative_adjustment": Permission.ADJUST_INVENTORY,
+    "loss": Permission.ADJUST_INVENTORY,
+    "transfer_in": Permission.TRANSFER_INVENTORY,
+    "transfer_out": Permission.TRANSFER_INVENTORY,
+    "reversal": Permission.ADJUST_INVENTORY,
+}
+
+
+def _decimal(value: str, label: str, *, allow_zero: bool = False) -> Decimal:
+    try:
+        result = Decimal(value.strip().replace(",", "."))
+    except (InvalidOperation, AttributeError) as exc:
+        raise ValidationError(f"Indique {label} con un número válido.") from exc
+    if not result.is_finite() or result < 0 or (result == 0 and not allow_zero):
+        raise ValidationError(f"{label.capitalize()} debe ser {'no negativo' if allow_zero else 'mayor que cero'}.")
+    if result > Decimal("999999999999"):
+        raise ValidationError(f"{label.capitalize()} supera el máximo permitido.")
+    return result
+
+
+def _money_text(value: Decimal) -> str:
+    return format(value.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP), "f")
+
+
+class InventoryOperationsService:
+    """Casos de uso de almacenes, kardex, costos, aprobaciones y conteos."""
+
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        uow: UnitOfWorkPort,
+        clock: ClockPort,
+        audit: AuditLogPort,
+    ) -> None:
+        self._conn = connection
+        self._uow = uow
+        self._clock = clock
+        self._audit = audit
+
+    @staticmethod
+    def _require(actor: User, permission: Permission) -> None:
+        if not actor.has_permission(permission):
+            raise AuthorizationError("No cuenta con permisos para esta operación.")
+
+    def list_warehouses(self, actor: User) -> Sequence[sqlite3.Row]:
+        self._require(actor, Permission.VIEW_INVENTORY)
+        return self._conn.execute(
+            "SELECT * FROM inventory_warehouse ORDER BY is_default DESC, name COLLATE NOCASE"
+        ).fetchall()
+
+    def create_warehouse(self, actor: User, code: str, name: str, address: str = "") -> int:
+        self._require(actor, Permission.MANAGE_INVENTORY)
+        clean_code = code.strip().upper()
+        clean_name = " ".join(name.split())
+        if not clean_code or len(clean_code) > 32 or not clean_name or len(clean_name) > 120:
+            raise ValidationError("Indique un código y nombre de almacén válidos.")
+        now = self._clock.now_utc().isoformat()
+        try:
+            with self._uow.transaction(immediate=True):
+                cursor = self._conn.execute(
+                    """INSERT INTO inventory_warehouse
+                       (code, name, address, created_at_utc, created_by_user_id)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    (clean_code, clean_name, address.strip()[:240], now, actor.id),
+                )
+                assert cursor.lastrowid is not None
+                warehouse_id = int(cursor.lastrowid)
+                products = self._conn.execute(
+                    "SELECT id FROM inventory_product WHERE active = 1 ORDER BY id"
+                ).fetchall()
+                for product in products:
+                    self._conn.execute(
+                        """INSERT INTO inventory_stock
+                           (product_id, warehouse_id, quantity_milli, updated_at_utc)
+                           VALUES (?, ?, 0, ?)""",
+                        (int(product["id"]), warehouse_id, now),
+                    )
+                self._audit.record(
+                    "inventory_warehouse_created",
+                    actor.id,
+                    {"warehouse_id": warehouse_id, "before": None,
+                     "after": {"code": clean_code, "name": clean_name, "address": address.strip()}},
+                )
+                return warehouse_id
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError("Ya existe un almacén con ese código.") from exc
+
+    def set_allow_negative_stock(self, actor: User, enabled: bool) -> None:
+        self._require(actor, Permission.APPROVE_INVENTORY_ADJUSTMENTS)
+        with self._uow.transaction(immediate=True):
+            row = self._conn.execute(
+                "SELECT value FROM app_meta WHERE key = 'inventory_allow_negative_stock'"
+            ).fetchone()
+            previous = str(row["value"]) if row is not None else "0"
+            value = "1" if enabled else "0"
+            self._conn.execute(
+                """INSERT INTO app_meta(key, value) VALUES ('inventory_allow_negative_stock', ?)
+                   ON CONFLICT(key) DO UPDATE SET value = excluded.value""",
+                (value,),
+            )
+            self._audit.record(
+                "inventory_negative_stock_policy_changed",
+                actor.id,
+                {"before": previous, "after": value},
+            )
+
+    def _negative_stock_enabled(self) -> bool:
+        row = self._conn.execute(
+            "SELECT value FROM app_meta WHERE key = 'inventory_allow_negative_stock'"
+        ).fetchone()
+        return row is not None and str(row["value"]) == "1"
+
+    def _stock(self, product_id: int, warehouse_id: int) -> sqlite3.Row:
+        row = self._conn.execute(
+            """SELECT s.*, p.active AS product_active, p.track_lots, p.name AS product_name
+               FROM inventory_stock s
+               JOIN inventory_product p ON p.id = s.product_id
+               WHERE s.product_id = ? AND s.warehouse_id = ?""",
+            (product_id, warehouse_id),
+        ).fetchone()
+        if row is None:
+            product = self._conn.execute(
+                "SELECT id FROM inventory_product WHERE id = ?", (product_id,)
+            ).fetchone()
+            if product is None:
+                raise NotFoundError("Producto no encontrado.")
+            warehouse = self._conn.execute(
+                "SELECT id FROM inventory_warehouse WHERE id = ? AND active = 1",
+                (warehouse_id,),
+            ).fetchone()
+            if warehouse is None:
+                raise NotFoundError("Almacén no encontrado o inactivo.")
+            self._conn.execute(
+                """INSERT INTO inventory_stock
+                   (product_id, warehouse_id, quantity_milli, updated_at_utc)
+                   VALUES (?, ?, 0, ?)""",
+                (product_id, warehouse_id, self._clock.now_utc().isoformat()),
+            )
+            row = self._conn.execute(
+                """SELECT s.*, p.active AS product_active, p.track_lots, p.name AS product_name
+                   FROM inventory_stock s JOIN inventory_product p ON p.id = s.product_id
+                   WHERE s.product_id = ? AND s.warehouse_id = ?""",
+                (product_id, warehouse_id),
+            ).fetchone()
+        assert row is not None
+        return cast(sqlite3.Row, row)
+
+    def _lot_id(
+        self,
+        product_id: int,
+        warehouse_id: int,
+        lot_number: str | None,
+        expiry_date: str | None,
+    ) -> int | None:
+        if not lot_number:
+            return None
+        clean_lot = lot_number.strip()
+        if not clean_lot or len(clean_lot) > 80:
+            raise ValidationError("El número de lote no es válido.")
+        if expiry_date:
+            try:
+                from datetime import date
+
+                date.fromisoformat(expiry_date)
+            except ValueError as exc:
+                raise ValidationError("La fecha de vencimiento debe usar AAAA-MM-DD.") from exc
+        now = self._clock.now_utc().isoformat()
+        self._conn.execute(
+            """INSERT INTO inventory_lot
+               (product_id, warehouse_id, lot_number, expiry_date, created_at_utc)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT(product_id, warehouse_id, lot_number)
+               DO UPDATE SET expiry_date = COALESCE(excluded.expiry_date, inventory_lot.expiry_date)""",
+            (product_id, warehouse_id, clean_lot, expiry_date or None, now),
+        )
+        row = self._conn.execute(
+            """SELECT id FROM inventory_lot
+               WHERE product_id = ? AND warehouse_id = ? AND lot_number = ? COLLATE NOCASE""",
+            (product_id, warehouse_id, clean_lot),
+        ).fetchone()
+        assert row is not None
+        return int(row["id"])
+
+    def _cost_in_usd_micros(
+        self, amount: str | None, currency: str, exchange_rate: str
+    ) -> tuple[str | None, str | None, int | None]:
+        if amount is None or not amount.strip():
+            return None, None, None
+        clean_currency = currency.strip().upper()
+        if clean_currency not in {"USD", "VES"}:
+            raise ValidationError("La moneda del costo debe ser USD o VES.")
+        source_amount = _decimal(amount, "costo unitario", allow_zero=True)
+        rate = _decimal(exchange_rate, "tasa de cambio")
+        if clean_currency == "USD" and rate != Decimal("1"):
+            raise ValidationError("Para costos USD la tasa de cambio debe ser 1.")
+        usd_amount = source_amount if clean_currency == "USD" else source_amount / rate
+        micros = int((usd_amount * Decimal(1_000_000)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        return _money_text(source_amount), clean_currency, micros
+
+    def _post_in_transaction(
+        self,
+        actor: User | None,
+        *,
+        product_id: int,
+        warehouse_id: int,
+        movement_type: str,
+        quantity_milli: int,
+        reason: str,
+        idempotency_key: str,
+        currency: str = "USD",
+        exchange_rate: str = "1",
+        unit_cost_amount: str | None = None,
+        reference_document: str = "",
+        lot_id: int | None = None,
+        reversal_of_id: int | None = None,
+        transfer_id: int | None = None,
+        allow_inactive: bool = False,
+    ) -> int:
+        stock = self._stock(product_id, warehouse_id)
+        if not allow_inactive and not bool(stock["product_active"]):
+            raise ValidationError("No se pueden mover existencias de un producto inactivo.")
+        if quantity_milli <= 0:
+            raise ValidationError("La cantidad debe ser mayor que cero.")
+        clean_reason = " ".join(reason.split())
+        if not clean_reason or len(clean_reason) > 240:
+            raise ValidationError("El motivo es obligatorio (máximo 240 caracteres).")
+        previous = self._conn.execute(
+            "SELECT id, product_id, warehouse_id, movement_type, quantity_milli, actor_user_id "
+            "FROM inventory_ledger WHERE idempotency_key = ?",
+            (idempotency_key,),
+        ).fetchone()
+        if previous is not None:
+            if (
+                int(previous["product_id"]) == product_id
+                and int(previous["warehouse_id"]) == warehouse_id
+                and str(previous["movement_type"]) == movement_type
+                and int(previous["quantity_milli"]) == quantity_milli
+                and (actor is None or previous["actor_user_id"] == actor.id)
+            ):
+                return int(previous["id"])
+            raise ConflictError("La clave de idempotencia ya fue utilizada por otra operación.")
+
+        before = int(stock["quantity_milli"])
+        average_before = int(stock["average_cost_usd_micros"])
+        if movement_type in POSITIVE_MOVEMENTS:
+            delta = quantity_milli
+        elif movement_type in NEGATIVE_MOVEMENTS:
+            delta = -quantity_milli
+        elif movement_type == "reversal":
+            raise ValidationError("Los reversos deben generarse desde el movimiento original.")
+        else:
+            raise ValidationError("Tipo de movimiento no reconocido.")
+
+        after = before + delta
+        if after < 0 and not self._negative_stock_enabled():
+            raise ValidationError("La operación supera las existencias disponibles.")
+        if lot_id is not None:
+            lot = self._conn.execute(
+                "SELECT id FROM inventory_lot WHERE id = ? AND product_id = ? AND warehouse_id = ?",
+                (lot_id, product_id, warehouse_id),
+            ).fetchone()
+            if lot is None:
+                raise ValidationError("El lote no corresponde al producto y almacén seleccionados.")
+
+        source_amount, clean_currency, cost_micros = self._cost_in_usd_micros(
+            unit_cost_amount, currency, exchange_rate
+        )
+        if movement_type == "purchase_in" and cost_micros is None:
+            raise ValidationError("La recepción por compra requiere costo unitario y tasa.")
+        if cost_micros is None:
+            cost_micros = average_before
+            clean_currency = currency.upper() if currency.upper() in {"USD", "VES"} else "USD"
+            source_amount = None
+        if movement_type in POSITIVE_MOVEMENTS and after > 0:
+            if before <= 0:
+                average_after = cost_micros
+            else:
+                total = before * average_before + quantity_milli * cost_micros
+                average_after = int(
+                    (Decimal(total) / Decimal(after)).quantize(
+                        Decimal("1"), rounding=ROUND_HALF_UP
+                    )
+                )
+        else:
+            average_after = average_before
+
+        now = self._clock.now_utc().isoformat()
+        cursor = self._conn.execute(
+            """INSERT INTO inventory_ledger (
+                product_id, warehouse_id, lot_id, movement_type, quantity_milli, delta_milli,
+                stock_before_milli, stock_after_milli, source_cost_amount, currency,
+                exchange_rate, unit_cost_usd_micros, cost_method, reason, reference_document,
+                idempotency_key, reversal_of_id, transfer_id, actor_user_id, created_at_utc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                product_id, warehouse_id, lot_id, movement_type, quantity_milli, delta,
+                before, after, source_amount, clean_currency, _money_text(_decimal(exchange_rate, "tasa")),
+                cost_micros, clean_reason, reference_document.strip()[:120], idempotency_key,
+                reversal_of_id, transfer_id, actor.id if actor else None, now,
+            ),
+        )
+        assert cursor.lastrowid is not None
+        movement_id = int(cursor.lastrowid)
+        self._conn.execute(
+            """UPDATE inventory_stock
+               SET quantity_milli = ?, average_cost_usd_micros = ?,
+                   version = version + 1, updated_at_utc = ?
+               WHERE product_id = ? AND warehouse_id = ?""",
+            (after, average_after, now, product_id, warehouse_id),
+        )
+        if lot_id is not None:
+            self._conn.execute(
+                """INSERT INTO inventory_stock_lot
+                   (lot_id, product_id, warehouse_id, quantity_milli, updated_at_utc)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(lot_id) DO UPDATE SET
+                       quantity_milli = inventory_stock_lot.quantity_milli + excluded.quantity_milli,
+                       updated_at_utc = excluded.updated_at_utc""",
+                (lot_id, product_id, warehouse_id, delta, now),
+            )
+        self._audit.record(
+            "inventory_ledger_posted",
+            actor.id if actor else None,
+            {
+                "movement_id": movement_id,
+                "product_id": product_id,
+                "warehouse_id": warehouse_id,
+                "type": movement_type,
+                "before": {"quantity_milli": before, "average_cost_usd_micros": average_before},
+                "after": {"quantity_milli": after, "average_cost_usd_micros": average_after},
+                "reason": clean_reason,
+                "reference_document": reference_document.strip()[:120],
+            },
+        )
+        return movement_id
+
+    def post_movement(
+        self,
+        actor: User,
+        *,
+        product_id: int,
+        warehouse_id: int,
+        movement_type: str,
+        quantity: str,
+        reason: str,
+        idempotency_key: str,
+        currency: str = "USD",
+        exchange_rate: str = "1",
+        unit_cost_amount: str | None = None,
+        reference_document: str = "",
+        lot_number: str | None = None,
+        expiry_date: str | None = None,
+    ) -> int:
+        permission = MOVEMENT_PERMISSION.get(movement_type)
+        if permission is None:
+            raise ValidationError("Tipo de movimiento no reconocido.")
+        self._require(actor, permission)
+        qty = quantity_to_milli(quantity)
+        key = idempotency_key.strip()
+        if not key or len(key) > 64:
+            raise ValidationError("Clave de idempotencia inválida.")
+        with self._uow.transaction(immediate=True):
+            stock = self._stock(product_id, warehouse_id)
+            lot_id = self._lot_id(product_id, warehouse_id, lot_number, expiry_date)
+            if bool(stock["track_lots"]) and lot_id is None:
+                raise ValidationError("Este producto requiere número de lote.")
+            return self._post_in_transaction(
+                actor,
+                product_id=product_id,
+                warehouse_id=warehouse_id,
+                movement_type=movement_type,
+                quantity_milli=qty,
+                reason=reason,
+                idempotency_key=key,
+                currency=currency,
+                exchange_rate=exchange_rate,
+                unit_cost_amount=unit_cost_amount,
+                reference_document=reference_document,
+                lot_id=lot_id,
+            )
+
+    def reverse_movement(self, actor: User, movement_id: int, reason: str, idempotency_key: str) -> int:
+        self._require(actor, Permission.ADJUST_INVENTORY)
+        clean_reason = " ".join(reason.split())
+        if not clean_reason:
+            raise ValidationError("Indique el motivo del reverso.")
+        with self._uow.transaction(immediate=True):
+            original = self._conn.execute(
+                "SELECT * FROM inventory_ledger WHERE id = ?", (movement_id,)
+            ).fetchone()
+            if original is None:
+                raise NotFoundError("Movimiento no encontrado.")
+            if original["reversal_of_id"] is not None or str(original["movement_type"]) == "reversal":
+                raise ValidationError("No se puede revertir un movimiento de reverso.")
+            if self._conn.execute(
+                "SELECT 1 FROM inventory_ledger WHERE reversal_of_id = ?", (movement_id,)
+            ).fetchone():
+                raise ConflictError("Este movimiento ya tiene un reverso.")
+            original_delta = int(original["delta_milli"])
+            stock = self._stock(int(original["product_id"]), int(original["warehouse_id"]))
+            before = int(stock["quantity_milli"])
+            after = before - original_delta
+            if after < 0 and not self._negative_stock_enabled():
+                raise ValidationError("El reverso dejaría existencias negativas.")
+            original_cost = int(original["unit_cost_usd_micros"] or 0)
+            current_avg = int(stock["average_cost_usd_micros"])
+            if original_delta > 0 and after > 0:
+                adjusted_total = before * current_avg - int(original["quantity_milli"]) * original_cost
+                average_after = max(0, int(
+                    (Decimal(adjusted_total) / Decimal(after)).quantize(
+                        Decimal("1"), rounding=ROUND_HALF_UP
+                    )
+                ))
+            elif original_delta < 0 and after > 0:
+                adjusted_total = before * current_avg + int(original["quantity_milli"]) * original_cost
+                average_after = int(
+                    (Decimal(adjusted_total) / Decimal(after)).quantize(
+                        Decimal("1"), rounding=ROUND_HALF_UP
+                    )
+                )
+            else:
+                average_after = current_avg
+            now = self._clock.now_utc().isoformat()
+            key = idempotency_key.strip() or str(uuid.uuid4())
+            cursor = self._conn.execute(
+                """INSERT INTO inventory_ledger (
+                    product_id, warehouse_id, lot_id, movement_type, quantity_milli, delta_milli,
+                    stock_before_milli, stock_after_milli, source_cost_amount, currency,
+                    exchange_rate, unit_cost_usd_micros, cost_method, reason, reference_document,
+                    idempotency_key, reversal_of_id, actor_user_id, created_at_utc
+                ) VALUES (?, ?, ?, 'reversal', ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?)""",
+                (
+                    int(original["product_id"]), int(original["warehouse_id"]), original["lot_id"],
+                    int(original["quantity_milli"]), -original_delta, before, after,
+                    original["source_cost_amount"], original["currency"], original["exchange_rate"],
+                    original_cost, clean_reason, f"Reverso de #{movement_id}", key, movement_id,
+                    actor.id, now,
+                ),
+            )
+            assert cursor.lastrowid is not None
+            self._conn.execute(
+                """UPDATE inventory_stock
+                   SET quantity_milli = ?, average_cost_usd_micros = ?,
+                       version = version + 1, updated_at_utc = ?
+                   WHERE product_id = ? AND warehouse_id = ?""",
+                (after, average_after, now, int(original["product_id"]), int(original["warehouse_id"])),
+            )
+            if original["lot_id"] is not None:
+                self._conn.execute(
+                    """UPDATE inventory_stock_lot
+                       SET quantity_milli = quantity_milli - ?, updated_at_utc = ?
+                       WHERE lot_id = ?""",
+                    (original_delta, now, int(original["lot_id"])),
+                )
+            self._audit.record(
+                "inventory_movement_reversed",
+                actor.id,
+                {"original_movement_id": movement_id, "reversal_movement_id": int(cursor.lastrowid),
+                 "before": before, "after": after, "reason": clean_reason},
+            )
+            return int(cursor.lastrowid)
+
+    def request_adjustment(
+        self, actor: User, product_id: int, warehouse_id: int, counted_quantity: str,
+        reason: str, idempotency_key: str,
+    ) -> int:
+        self._require(actor, Permission.ADJUST_INVENTORY)
+        requested = quantity_to_milli(counted_quantity, allow_zero=True)
+        clean_reason = " ".join(reason.split())
+        if not clean_reason:
+            raise ValidationError("El motivo del ajuste es obligatorio.")
+        key = idempotency_key.strip() or str(uuid.uuid4())
+        with self._uow.transaction(immediate=True):
+            existing = self._conn.execute(
+                "SELECT id FROM inventory_adjustment_request WHERE idempotency_key = ?", (key,)
+            ).fetchone()
+            if existing is not None:
+                return int(existing["id"])
+            stock = self._stock(product_id, warehouse_id)
+            current = int(stock["quantity_milli"])
+            now = self._clock.now_utc().isoformat()
+            cursor = self._conn.execute(
+                """INSERT INTO inventory_adjustment_request (
+                    product_id, warehouse_id, current_quantity_milli, requested_quantity_milli,
+                    difference_milli, reason, status, idempotency_key, requested_by_user_id, created_at_utc
+                ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)""",
+                (product_id, warehouse_id, current, requested, requested - current,
+                 clean_reason, key, actor.id, now),
+            )
+            assert cursor.lastrowid is not None
+            request_id = int(cursor.lastrowid)
+            self._audit.record(
+                "inventory_adjustment_requested", actor.id,
+                {"request_id": request_id, "product_id": product_id, "warehouse_id": warehouse_id,
+                 "before": current, "after": requested, "reason": clean_reason},
+            )
+            return request_id
+
+    def review_adjustment(self, actor: User, request_id: int, approve: bool) -> int | None:
+        self._require(actor, Permission.APPROVE_INVENTORY_ADJUSTMENTS)
+        with self._uow.transaction(immediate=True):
+            request = self._conn.execute(
+                "SELECT * FROM inventory_adjustment_request WHERE id = ?", (request_id,)
+            ).fetchone()
+            if request is None:
+                raise NotFoundError("Solicitud de ajuste no encontrada.")
+            if str(request["status"]) != "pending":
+                raise ConflictError("La solicitud ya fue revisada.")
+            now = self._clock.now_utc().isoformat()
+            if not approve:
+                self._conn.execute(
+                    """UPDATE inventory_adjustment_request
+                       SET status = 'rejected', reviewed_by_user_id = ?, reviewed_at_utc = ?
+                       WHERE id = ?""",
+                    (actor.id, now, request_id),
+                )
+                self._audit.record(
+                    "inventory_adjustment_rejected", actor.id,
+                    {"request_id": request_id, "before": "pending", "after": "rejected"},
+                )
+                return None
+            stock = self._stock(int(request["product_id"]), int(request["warehouse_id"]))
+            current = int(stock["quantity_milli"])
+            if current != int(request["current_quantity_milli"]):
+                raise ConflictError("El stock cambió desde el conteo. Solicite un nuevo ajuste.")
+            target = int(request["requested_quantity_milli"])
+            difference = target - current
+            if difference == 0:
+                raise ValidationError("El ajuste ya no produce diferencias.")
+            movement_id = self._post_in_transaction(
+                actor,
+                product_id=int(request["product_id"]),
+                warehouse_id=int(request["warehouse_id"]),
+                movement_type="positive_adjustment" if difference > 0 else "negative_adjustment",
+                quantity_milli=abs(difference),
+                reason=str(request["reason"]),
+                idempotency_key=f"adjustment-approved-{request_id}",
+            )
+            self._conn.execute(
+                """UPDATE inventory_adjustment_request
+                   SET status = 'approved', reviewed_by_user_id = ?, reviewed_at_utc = ?
+                   WHERE id = ?""",
+                (actor.id, now, request_id),
+            )
+            self._audit.record(
+                "inventory_adjustment_approved", actor.id,
+                {"request_id": request_id, "movement_id": movement_id,
+                 "before": current, "after": target},
+            )
+            return movement_id
+
+    def create_transfer(
+        self, actor: User, from_warehouse_id: int, to_warehouse_id: int,
+        items: Sequence[tuple[int, str]], notes: str = "",
+    ) -> int:
+        self._require(actor, Permission.TRANSFER_INVENTORY)
+        if from_warehouse_id == to_warehouse_id or not items:
+            raise ValidationError("Seleccione dos almacenes distintos y al menos un producto.")
+        parsed = [(product_id, quantity_to_milli(quantity)) for product_id, quantity in items]
+        if len({item[0] for item in parsed}) != len(parsed):
+            raise ValidationError("No repita productos en una misma transferencia.")
+        now = self._clock.now_utc().isoformat()
+        transfer_number = f"TR-{now[:10].replace('-', '')}-{uuid.uuid4().hex[:6].upper()}"
+        with self._uow.transaction(immediate=True):
+            for warehouse_id in (from_warehouse_id, to_warehouse_id):
+                if self._conn.execute(
+                    "SELECT 1 FROM inventory_warehouse WHERE id = ? AND active = 1",
+                    (warehouse_id,),
+                ).fetchone() is None:
+                    raise NotFoundError("Uno de los almacenes no existe o está inactivo.")
+            cursor = self._conn.execute(
+                """INSERT INTO inventory_transfer (
+                    transfer_number, from_warehouse_id, to_warehouse_id, status, notes,
+                    requested_by_user_id, created_at_utc
+                ) VALUES (?, ?, ?, 'requested', ?, ?, ?)""",
+                (transfer_number, from_warehouse_id, to_warehouse_id, notes.strip()[:500], actor.id, now),
+            )
+            assert cursor.lastrowid is not None
+            transfer_id = int(cursor.lastrowid)
+            for product_id, quantity in parsed:
+                self._stock(product_id, from_warehouse_id)
+                self._conn.execute(
+                    """INSERT INTO inventory_transfer_line
+                       (transfer_id, product_id, requested_quantity_milli)
+                       VALUES (?, ?, ?)""",
+                    (transfer_id, product_id, quantity),
+                )
+            self._audit.record(
+                "inventory_transfer_requested", actor.id,
+                {"transfer_id": transfer_id, "number": transfer_number,
+                 "from": from_warehouse_id, "to": to_warehouse_id,
+                 "lines": len(parsed), "status": "requested"},
+            )
+            return transfer_id
+
+    def ship_transfer(self, actor: User, transfer_id: int) -> None:
+        self._require(actor, Permission.TRANSFER_INVENTORY)
+        with self._uow.transaction(immediate=True):
+            transfer = self._conn.execute(
+                "SELECT * FROM inventory_transfer WHERE id = ?", (transfer_id,)
+            ).fetchone()
+            if transfer is None:
+                raise NotFoundError("Transferencia no encontrada.")
+            if str(transfer["status"]) != "requested":
+                raise ConflictError("La transferencia no está pendiente de despacho.")
+            lines = self._conn.execute(
+                "SELECT * FROM inventory_transfer_line WHERE transfer_id = ? ORDER BY id",
+                (transfer_id,),
+            ).fetchall()
+            now = self._clock.now_utc().isoformat()
+            for line in lines:
+                qty = int(line["requested_quantity_milli"])
+                self._post_in_transaction(
+                    actor, product_id=int(line["product_id"]),
+                    warehouse_id=int(transfer["from_warehouse_id"]),
+                    movement_type="transfer_out", quantity_milli=qty,
+                    reason=f"Transferencia {transfer['transfer_number']}",
+                    idempotency_key=f"transfer-out-{transfer_id}-{line['id']}",
+                    transfer_id=transfer_id,
+                )
+                self._conn.execute(
+                    "UPDATE inventory_transfer_line SET shipped_quantity_milli = ? WHERE id = ?",
+                    (qty, int(line["id"])),
+                )
+            self._conn.execute(
+                "UPDATE inventory_transfer SET status = 'in_transit', shipped_at_utc = ? WHERE id = ?",
+                (now, transfer_id),
+            )
+            self._audit.record(
+                "inventory_transfer_shipped", actor.id,
+                {"transfer_id": transfer_id, "before": "requested", "after": "in_transit"},
+            )
+
+    def receive_transfer(
+        self, actor: User, transfer_id: int, received_quantities: Sequence[tuple[int, str]]
+    ) -> None:
+        self._require(actor, Permission.TRANSFER_INVENTORY)
+        quantities = {line_id: quantity_to_milli(value, allow_zero=True)
+                      for line_id, value in received_quantities}
+        with self._uow.transaction(immediate=True):
+            transfer = self._conn.execute(
+                "SELECT * FROM inventory_transfer WHERE id = ?", (transfer_id,)
+            ).fetchone()
+            if transfer is None:
+                raise NotFoundError("Transferencia no encontrada.")
+            if str(transfer["status"]) != "in_transit":
+                raise ConflictError("La transferencia no está en tránsito.")
+            lines = self._conn.execute(
+                "SELECT * FROM inventory_transfer_line WHERE transfer_id = ? ORDER BY id",
+                (transfer_id,),
+            ).fetchall()
+            now = self._clock.now_utc().isoformat()
+            for line in lines:
+                line_id = int(line["id"])
+                shipped = int(line["shipped_quantity_milli"])
+                received = quantities.get(line_id, shipped)
+                if received > shipped:
+                    raise ValidationError("La cantidad recibida no puede superar la despachada.")
+                if received > 0:
+                    self._post_in_transaction(
+                        actor, product_id=int(line["product_id"]),
+                        warehouse_id=int(transfer["to_warehouse_id"]),
+                        movement_type="transfer_in", quantity_milli=received,
+                        reason=f"Recepción de transferencia {transfer['transfer_number']}",
+                        idempotency_key=f"transfer-in-{transfer_id}-{line_id}",
+                        transfer_id=transfer_id,
+                    )
+                self._conn.execute(
+                    "UPDATE inventory_transfer_line SET received_quantity_milli = ? WHERE id = ?",
+                    (received, line_id),
+                )
+            self._conn.execute(
+                """UPDATE inventory_transfer
+                   SET status = 'received', received_by_user_id = ?, received_at_utc = ?
+                   WHERE id = ?""",
+                (actor.id, now, transfer_id),
+            )
+            self._audit.record(
+                "inventory_transfer_received", actor.id,
+                {"transfer_id": transfer_id, "before": "in_transit", "after": "received",
+                 "differences": sum(
+                     int(line["shipped_quantity_milli"]) - quantities.get(
+                         int(line["id"]), int(line["shipped_quantity_milli"])
+                     ) for line in lines
+                 )},
+            )
+
+    def create_count_session(self, actor: User, warehouse_id: int, notes: str = "") -> int:
+        self._require(actor, Permission.ADJUST_INVENTORY)
+        now = self._clock.now_utc().isoformat()
+        count_number = f"CT-{now[:10].replace('-', '')}-{uuid.uuid4().hex[:6].upper()}"
+        with self._uow.transaction(immediate=True):
+            warehouse = self._conn.execute(
+                "SELECT id FROM inventory_warehouse WHERE id = ? AND active = 1",
+                (warehouse_id,),
+            ).fetchone()
+            if warehouse is None:
+                raise NotFoundError("Almacén no encontrado o inactivo.")
+            cursor = self._conn.execute(
+                """INSERT INTO inventory_count_session
+                   (count_number, warehouse_id, status, notes, created_by_user_id, created_at_utc)
+                   VALUES (?, ?, 'counting', ?, ?, ?)""",
+                (count_number, warehouse_id, notes.strip()[:500], actor.id, now),
+            )
+            assert cursor.lastrowid is not None
+            session_id = int(cursor.lastrowid)
+            products = self._conn.execute(
+                """SELECT p.id, s.quantity_milli
+                   FROM inventory_product p
+                   JOIN inventory_stock s ON s.product_id = p.id
+                   WHERE p.active = 1 AND s.warehouse_id = ?
+                   ORDER BY p.name COLLATE NOCASE""",
+                (warehouse_id,),
+            ).fetchall()
+            for product in products:
+                self._conn.execute(
+                    """INSERT INTO inventory_count_line
+                       (count_session_id, product_id, system_quantity_milli)
+                       VALUES (?, ?, ?)""",
+                    (session_id, int(product["id"]), int(product["quantity_milli"])),
+                )
+            self._audit.record(
+                "inventory_count_created", actor.id,
+                {"count_session_id": session_id, "warehouse_id": warehouse_id,
+                 "products": len(products), "status": "counting"},
+            )
+            return session_id
+
+    def record_count_line(
+        self, actor: User, session_id: int, product_id: int, counted_quantity: str, notes: str = ""
+    ) -> None:
+        self._require(actor, Permission.ADJUST_INVENTORY)
+        quantity = quantity_to_milli(counted_quantity, allow_zero=True)
+        with self._uow.transaction(immediate=True):
+            session = self._conn.execute(
+                "SELECT status FROM inventory_count_session WHERE id = ?", (session_id,)
+            ).fetchone()
+            if session is None:
+                raise NotFoundError("Sesión de conteo no encontrada.")
+            if str(session["status"]) != "counting":
+                raise ConflictError("El conteo ya no admite modificaciones.")
+            line = self._conn.execute(
+                """SELECT id, counted_quantity_milli FROM inventory_count_line
+                   WHERE count_session_id = ? AND product_id = ?""",
+                (session_id, product_id),
+            ).fetchone()
+            if line is None:
+                raise NotFoundError("El producto no pertenece a esta sesión de conteo.")
+            before = line["counted_quantity_milli"]
+            self._conn.execute(
+                """UPDATE inventory_count_line
+                   SET counted_quantity_milli = ?, notes = ?
+                   WHERE id = ?""",
+                (quantity, notes.strip()[:240], int(line["id"])),
+            )
+            self._audit.record(
+                "inventory_count_line_recorded", actor.id,
+                {"count_session_id": session_id, "product_id": product_id,
+                 "before": before, "after": quantity},
+            )
+
+    def submit_count(self, actor: User, session_id: int) -> None:
+        self._require(actor, Permission.ADJUST_INVENTORY)
+        with self._uow.transaction(immediate=True):
+            session = self._conn.execute(
+                "SELECT status FROM inventory_count_session WHERE id = ?", (session_id,)
+            ).fetchone()
+            if session is None:
+                raise NotFoundError("Sesión de conteo no encontrada.")
+            if str(session["status"]) != "counting":
+                raise ConflictError("La sesión no está abierta para conteo.")
+            missing = self._conn.execute(
+                """SELECT COUNT(*) AS total FROM inventory_count_line
+                   WHERE count_session_id = ? AND counted_quantity_milli IS NULL""",
+                (session_id,),
+            ).fetchone()
+            assert missing is not None
+            if int(missing["total"]) > 0:
+                raise ValidationError("Registre el conteo de todos los productos antes de enviarlo.")
+            self._conn.execute(
+                """UPDATE inventory_count_line
+                   SET difference_milli = counted_quantity_milli - system_quantity_milli
+                   WHERE count_session_id = ?""",
+                (session_id,),
+            )
+            now = self._clock.now_utc().isoformat()
+            self._conn.execute(
+                """UPDATE inventory_count_session
+                   SET status = 'pending_approval', submitted_at_utc = ?
+                   WHERE id = ?""",
+                (now, session_id),
+            )
+            self._audit.record(
+                "inventory_count_submitted", actor.id,
+                {"count_session_id": session_id, "before": "counting", "after": "pending_approval"},
+            )
+
+    def approve_count(self, actor: User, session_id: int, approve: bool) -> None:
+        self._require(actor, Permission.APPROVE_INVENTORY_ADJUSTMENTS)
+        with self._uow.transaction(immediate=True):
+            session = self._conn.execute(
+                "SELECT * FROM inventory_count_session WHERE id = ?", (session_id,)
+            ).fetchone()
+            if session is None:
+                raise NotFoundError("Sesión de conteo no encontrada.")
+            if str(session["status"]) != "pending_approval":
+                raise ConflictError("La sesión no está pendiente de aprobación.")
+            lines = self._conn.execute(
+                "SELECT * FROM inventory_count_line WHERE count_session_id = ? ORDER BY id",
+                (session_id,),
+            ).fetchall()
+            now = self._clock.now_utc().isoformat()
+            if approve:
+                for line in lines:
+                    difference = int(line["difference_milli"] or 0)
+                    if difference == 0:
+                        continue
+                    current = self._stock(int(line["product_id"]), int(session["warehouse_id"]))
+                    if int(current["quantity_milli"]) != int(line["system_quantity_milli"]):
+                        raise ConflictError(
+                            "El stock cambió durante el conteo; inicie una nueva sesión."
+                        )
+                    self._post_in_transaction(
+                        actor, product_id=int(line["product_id"]),
+                        warehouse_id=int(session["warehouse_id"]),
+                        movement_type="positive_adjustment" if difference > 0 else "negative_adjustment",
+                        quantity_milli=abs(difference),
+                        reason=f"Conteo físico {session['count_number']}",
+                        idempotency_key=f"count-{session_id}-{line['id']}",
+                    )
+                status_value = "approved"
+            else:
+                status_value = "rejected"
+            self._conn.execute(
+                """UPDATE inventory_count_session
+                   SET status = ?, approved_by_user_id = ?, approved_at_utc = ?
+                   WHERE id = ?""",
+                (status_value, actor.id, now, session_id),
+            )
+            self._audit.record(
+                "inventory_count_reviewed", actor.id,
+                {"count_session_id": session_id, "before": "pending_approval",
+                 "after": status_value, "lines": len(lines)},
+            )
+
+    def list_ledger(
+        self, actor: User, *, product_id: int | None = None, warehouse_id: int | None = None,
+        movement_type: str | None = None, start_date: str | None = None,
+        end_date: str | None = None, limit: int = 200,
+    ) -> Sequence[sqlite3.Row]:
+        self._require(actor, Permission.VIEW_INVENTORY)
+        if not 1 <= limit <= 1000:
+            raise ValidationError("El límite de consulta no es válido.")
+        clauses = ["1 = 1"]
+        params: list[object] = []
+        for column, value in (
+            ("l.product_id", product_id), ("l.warehouse_id", warehouse_id),
+            ("l.movement_type", movement_type),
+        ):
+            if value is not None:
+                clauses.append(f"{column} = ?")
+                params.append(value)
+        if start_date:
+            clauses.append("l.created_at_utc >= ?")
+            params.append(start_date)
+        if end_date:
+            clauses.append("l.created_at_utc < ?")
+            params.append(end_date)
+        params.append(limit)
+        return self._conn.execute(
+            f"""SELECT l.*, p.name AS product_name, p.sku, w.name AS warehouse_name,
+                       u.username, u.display_name
+                FROM inventory_ledger l
+                JOIN inventory_product p ON p.id = l.product_id
+                JOIN inventory_warehouse w ON w.id = l.warehouse_id
+                LEFT JOIN user u ON u.id = l.actor_user_id
+                WHERE {' AND '.join(clauses)}
+                ORDER BY l.id DESC LIMIT ?""",
+            params,
+        ).fetchall()
+
+    def alerts(self, actor: User, *, expiry_days: int = 30) -> dict[str, Sequence[sqlite3.Row]]:
+        self._require(actor, Permission.VIEW_INVENTORY)
+        cutoff = (self._clock.now_utc().date() + timedelta(days=expiry_days)).isoformat()
+        return {
+            "out_of_stock": self._conn.execute(
+                """SELECT p.id, p.name, p.sku, w.name AS warehouse, s.quantity_milli, p.unit
+                   FROM inventory_stock s JOIN inventory_product p ON p.id = s.product_id
+                   JOIN inventory_warehouse w ON w.id = s.warehouse_id
+                   WHERE p.active = 1 AND w.active = 1 AND s.quantity_milli <= 0
+                   ORDER BY p.name COLLATE NOCASE"""
+            ).fetchall(),
+            "low_stock": self._conn.execute(
+                """SELECT p.id, p.name, p.sku, w.name AS warehouse, s.quantity_milli,
+                          p.minimum_stock_milli, p.reorder_point_milli, p.unit
+                   FROM inventory_stock s JOIN inventory_product p ON p.id = s.product_id
+                   JOIN inventory_warehouse w ON w.id = s.warehouse_id
+                   WHERE p.active = 1 AND w.active = 1
+                     AND s.quantity_milli > 0 AND s.quantity_milli <= p.minimum_stock_milli
+                   ORDER BY p.name COLLATE NOCASE"""
+            ).fetchall(),
+            "overstock": self._conn.execute(
+                """SELECT p.id, p.name, p.sku, w.name AS warehouse, s.quantity_milli,
+                          p.maximum_stock_milli, p.unit
+                   FROM inventory_stock s JOIN inventory_product p ON p.id = s.product_id
+                   JOIN inventory_warehouse w ON w.id = s.warehouse_id
+                   WHERE p.active = 1 AND w.active = 1
+                     AND p.maximum_stock_milli IS NOT NULL
+                     AND s.quantity_milli > p.maximum_stock_milli
+                   ORDER BY p.name COLLATE NOCASE"""
+            ).fetchall(),
+            "expiring": self._conn.execute(
+                """SELECT l.id, l.lot_number, l.expiry_date, p.name AS product_name,
+                          w.name AS warehouse, sl.quantity_milli, p.unit
+                   FROM inventory_lot l JOIN inventory_stock_lot sl ON sl.lot_id = l.id
+                   JOIN inventory_product p ON p.id = l.product_id
+                   JOIN inventory_warehouse w ON w.id = l.warehouse_id
+                   WHERE sl.quantity_milli > 0 AND l.expiry_date IS NOT NULL
+                     AND l.expiry_date <= ?
+                   ORDER BY l.expiry_date, p.name COLLATE NOCASE""",
+                (cutoff,),
+            ).fetchall(),
+        }
+
+    def valuation(
+        self, actor: User, *, warehouse_id: int | None = None, category_id: int | None = None,
+        ves_per_usd: str = "1",
+    ) -> list[dict[str, str | int]]:
+        self._require(actor, Permission.VIEW_INVENTORY_COSTS)
+        rate = _decimal(ves_per_usd, "tasa de cambio")
+        if rate <= 0:
+            raise ValidationError("La tasa de cambio debe ser mayor que cero.")
+        clauses = ["p.active = 1"]
+        params: list[object] = []
+        if warehouse_id is not None:
+            clauses.append("s.warehouse_id = ?")
+            params.append(warehouse_id)
+        if category_id is not None:
+            clauses.append("p.category_id = ?")
+            params.append(category_id)
+        rows = self._conn.execute(
+            f"""SELECT p.id, p.name, p.sku, p.unit, c.name AS category_name,
+                       w.name AS warehouse_name, s.quantity_milli, s.average_cost_usd_micros
+                FROM inventory_stock s JOIN inventory_product p ON p.id = s.product_id
+                JOIN inventory_warehouse w ON w.id = s.warehouse_id
+                LEFT JOIN inventory_category c ON c.id = p.category_id
+                WHERE {' AND '.join(clauses)}
+                ORDER BY p.name COLLATE NOCASE, w.name COLLATE NOCASE""",
+            params,
+        ).fetchall()
+        result: list[dict[str, str | int]] = []
+        for row in rows:
+            quantity = Decimal(int(row["quantity_milli"])) / Decimal(1000)
+            unit_usd = Decimal(int(row["average_cost_usd_micros"])) / Decimal(1_000_000)
+            total_usd = quantity * unit_usd
+            result.append(
+                {
+                    "product_id": int(row["id"]),
+                    "product": str(row["name"]),
+                    "sku": str(row["sku"] or ""),
+                    "category": str(row["category_name"] or ""),
+                    "warehouse": str(row["warehouse_name"]),
+                    "quantity": _money_text(quantity),
+                    "unit": str(row["unit"]),
+                    "unit_cost_usd": _money_text(unit_usd),
+                    "total_usd": _money_text(total_usd),
+                    "total_ves": _money_text(total_usd * rate),
+                }
+            )
+        return result
