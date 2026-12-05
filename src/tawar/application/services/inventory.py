@@ -615,7 +615,10 @@ class InventoryService:
                 (movement_key,),
             ).fetchone()
             if previous is not None:
-                if int(previous["product_id"]) == product_id and int(previous["actor_user_id"]) == actor.id:
+                if (
+                    int(previous["product_id"]) == product_id
+                    and int(previous["actor_user_id"]) == actor.id
+                ):
                     return
                 raise ConflictError("El identificador de movimiento ya fue utilizado.")
             product = self._conn.execute(
