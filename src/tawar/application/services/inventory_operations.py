@@ -534,10 +534,21 @@ class InventoryOperationsService:
         key = idempotency_key.strip() or str(uuid.uuid4())
         with self._uow.transaction(immediate=True):
             existing = self._conn.execute(
-                "SELECT id FROM inventory_adjustment_request WHERE idempotency_key = ?", (key,)
+                """SELECT id, product_id, warehouse_id, requested_quantity_milli,
+                          reason, requested_by_user_id
+                   FROM inventory_adjustment_request WHERE idempotency_key = ?""",
+                (key,),
             ).fetchone()
             if existing is not None:
-                return int(existing["id"])
+                if (
+                    int(existing["product_id"]) == product_id
+                    and int(existing["warehouse_id"]) == warehouse_id
+                    and int(existing["requested_quantity_milli"]) == requested
+                    and str(existing["reason"]) == clean_reason
+                    and int(existing["requested_by_user_id"]) == actor.id
+                ):
+                    return int(existing["id"])
+                raise ConflictError("La clave de idempotencia ya corresponde a otro ajuste.")
             stock = self._stock(product_id, warehouse_id)
             current = int(stock["quantity_milli"])
             now = self._clock.now_utc().isoformat()
@@ -613,7 +624,7 @@ class InventoryOperationsService:
 
     def create_transfer(
         self, actor: User, from_warehouse_id: int, to_warehouse_id: int,
-        items: Sequence[tuple[int, str]], notes: str = "",
+        items: Sequence[tuple[int, str]], notes: str = "", idempotency_key: str | None = None,
     ) -> int:
         self._require(actor, Permission.TRANSFER_INVENTORY)
         if from_warehouse_id == to_warehouse_id or not items:
@@ -621,9 +632,33 @@ class InventoryOperationsService:
         parsed = [(product_id, quantity_to_milli(quantity)) for product_id, quantity in items]
         if len({item[0] for item in parsed}) != len(parsed):
             raise ValidationError("No repita productos en una misma transferencia.")
+        key = idempotency_key.strip() if idempotency_key else str(uuid.uuid4())
+        if not key or len(key) > 64:
+            raise ValidationError("Clave de idempotencia de transferencia inválida.")
         now = self._clock.now_utc().isoformat()
         transfer_number = f"TR-{now[:10].replace('-', '')}-{uuid.uuid4().hex[:6].upper()}"
         with self._uow.transaction(immediate=True):
+            previous = self._conn.execute(
+                """SELECT id, from_warehouse_id, to_warehouse_id, notes, requested_by_user_id
+                   FROM inventory_transfer WHERE idempotency_key = ?""",
+                (key,),
+            ).fetchone()
+            if previous is not None:
+                same_lines = self._conn.execute(
+                    """SELECT product_id, requested_quantity_milli
+                       FROM inventory_transfer_line WHERE transfer_id = ? ORDER BY product_id""",
+                    (int(previous["id"]),),
+                ).fetchall()
+                if (
+                    int(previous["from_warehouse_id"]) == from_warehouse_id
+                    and int(previous["to_warehouse_id"]) == to_warehouse_id
+                    and str(previous["notes"]) == notes.strip()[:500]
+                    and int(previous["requested_by_user_id"]) == actor.id
+                    and [(int(row["product_id"]), int(row["requested_quantity_milli"])) for row in same_lines]
+                    == sorted(parsed)
+                ):
+                    return int(previous["id"])
+                raise ConflictError("La clave de idempotencia ya corresponde a otra transferencia.")
             for warehouse_id in (from_warehouse_id, to_warehouse_id):
                 if self._conn.execute(
                     "SELECT 1 FROM inventory_warehouse WHERE id = ? AND active = 1",
@@ -632,10 +667,10 @@ class InventoryOperationsService:
                     raise NotFoundError("Uno de los almacenes no existe o está inactivo.")
             cursor = self._conn.execute(
                 """INSERT INTO inventory_transfer (
-                    transfer_number, from_warehouse_id, to_warehouse_id, status, notes,
-                    requested_by_user_id, created_at_utc
-                ) VALUES (?, ?, ?, 'requested', ?, ?, ?)""",
-                (transfer_number, from_warehouse_id, to_warehouse_id, notes.strip()[:500], actor.id, now),
+                    transfer_number, from_warehouse_id, to_warehouse_id, status, idempotency_key,
+                    notes, requested_by_user_id, created_at_utc
+                ) VALUES (?, ?, ?, 'requested', ?, ?, ?, ?)""",
+                (transfer_number, from_warehouse_id, to_warehouse_id, key, notes.strip()[:500], actor.id, now),
             )
             assert cursor.lastrowid is not None
             transfer_id = int(cursor.lastrowid)
@@ -672,6 +707,10 @@ class InventoryOperationsService:
             now = self._clock.now_utc().isoformat()
             for line in lines:
                 qty = int(line["requested_quantity_milli"])
+                source_stock = self._stock(
+                    int(line["product_id"]), int(transfer["from_warehouse_id"])
+                )
+                carried_cost = int(source_stock["average_cost_usd_micros"])
                 self._post_in_transaction(
                     actor, product_id=int(line["product_id"]),
                     warehouse_id=int(transfer["from_warehouse_id"]),
@@ -681,8 +720,9 @@ class InventoryOperationsService:
                     transfer_id=transfer_id,
                 )
                 self._conn.execute(
-                    "UPDATE inventory_transfer_line SET shipped_quantity_milli = ? WHERE id = ?",
-                    (qty, int(line["id"])),
+                    """UPDATE inventory_transfer_line
+                       SET shipped_quantity_milli = ?, unit_cost_usd_micros = ? WHERE id = ?""",
+                    (qty, carried_cost, int(line["id"])),
                 )
             self._conn.execute(
                 "UPDATE inventory_transfer SET status = 'in_transit', shipped_at_utc = ? WHERE id = ?",
@@ -726,6 +766,7 @@ class InventoryOperationsService:
                         reason=f"Recepción de transferencia {transfer['transfer_number']}",
                         idempotency_key=f"transfer-in-{transfer_id}-{line_id}",
                         transfer_id=transfer_id,
+                        unit_cost_usd_micros_override=int(line["unit_cost_usd_micros"]),
                     )
                 self._conn.execute(
                     "UPDATE inventory_transfer_line SET received_quantity_milli = ? WHERE id = ?",
