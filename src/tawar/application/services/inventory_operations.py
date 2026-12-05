@@ -490,10 +490,15 @@ class InventoryOperationsService:
             ).fetchone()
             if conversion is None:
                 raise ValidationError("La conversión no corresponde al producto o está inactiva.")
-            converted_numerator = entered_quantity * int(conversion["base_quantity_milli"])
+            factor_milli = int(conversion["base_quantity_milli"])
+            converted_numerator = entered_quantity * factor_milli
             if converted_numerator % 1000:
                 raise ValidationError("La conversión produce una fracción menor que la unidad base.")
             qty = converted_numerator // 1000
+            if unit_cost_amount is not None and unit_cost_amount.strip():
+                factor = Decimal(factor_milli) / Decimal(1000)
+                entered_unit_cost = _decimal(unit_cost_amount, "costo unitario", allow_zero=True)
+                unit_cost_amount = _money_text(entered_unit_cost / factor)
         key = idempotency_key.strip()
         if not key or len(key) > 64:
             raise ValidationError("Clave de idempotencia inválida.")
