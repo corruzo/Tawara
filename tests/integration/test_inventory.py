@@ -594,9 +594,12 @@ def test_adjustment_limit_and_missing_product_errors_are_actionable(
         "SELECT stock_milli FROM inventory_product WHERE id = ?", (product["id"],)
     ).fetchone()
     assert stored["stock_milli"] == 8000
-    assert db_connection.execute(
-        "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?", (product["id"],)
-    ).fetchone()[0] == 1
+    assert (
+        db_connection.execute(
+            "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?", (product["id"],)
+        ).fetchone()[0]
+        == 1
+    )
 
     missing = csrf_post(
         "/inventory/catalog/999999/status",
@@ -607,9 +610,7 @@ def test_adjustment_limit_and_missing_product_errors_are_actionable(
     assert "error=" in missing.headers["location"]
 
 
-def test_repeated_stock_movement_request_is_applied_only_once(
-    client, csrf_post, db_connection
-):
+def test_repeated_stock_movement_request_is_applied_only_once(client, csrf_post, db_connection):
     _login_owner(client, csrf_post, db_connection)
     csrf_post(
         "/inventory/catalog/create",
