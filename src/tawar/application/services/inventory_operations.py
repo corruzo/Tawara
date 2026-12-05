@@ -53,7 +53,8 @@ def _decimal(value: str, label: str, *, allow_zero: bool = False) -> Decimal:
     except (InvalidOperation, AttributeError) as exc:
         raise ValidationError(f"Indique {label} con un número válido.") from exc
     if not result.is_finite() or result < 0 or (result == 0 and not allow_zero):
-        raise ValidationError(f"{label.capitalize()} debe ser {'no negativo' if allow_zero else 'mayor que cero'}.")
+        expectation = "no negativo" if allow_zero else "mayor que cero"
+        raise ValidationError(f"{label.capitalize()} debe ser {expectation}.")
     if result > Decimal("999999999999"):
         raise ValidationError(f"{label.capitalize()} supera el máximo permitido.")
     return result
@@ -209,7 +210,9 @@ class InventoryOperationsService:
                (product_id, warehouse_id, lot_number, expiry_date, created_at_utc)
                VALUES (?, ?, ?, ?, ?)
                ON CONFLICT(product_id, warehouse_id, lot_number)
-               DO UPDATE SET expiry_date = COALESCE(excluded.expiry_date, inventory_lot.expiry_date)""",
+               DO UPDATE SET expiry_date = COALESCE(
+                   excluded.expiry_date, inventory_lot.expiry_date
+               )""",
             (product_id, warehouse_id, clean_lot, expiry_date or None, now),
         )
         row = self._conn.execute(
@@ -233,7 +236,10 @@ class InventoryOperationsService:
             return None, clean_currency, None
         source_amount = _decimal(amount, "costo unitario", allow_zero=True)
         usd_amount = source_amount if clean_currency == "USD" else source_amount / rate
-        micros = int((usd_amount * Decimal(1_000_000)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        rounded_micros = (usd_amount * Decimal(1_000_000)).quantize(
+            Decimal("1"), rounding=ROUND_HALF_UP
+        )
+        micros = int(rounded_micros)
         return _money_text(source_amount), clean_currency, micros
 
     def _post_in_transaction(
@@ -376,7 +382,9 @@ class InventoryOperationsService:
                    (lot_id, product_id, warehouse_id, quantity_milli, updated_at_utc)
                    VALUES (?, ?, ?, ?, ?)
                    ON CONFLICT(lot_id) DO UPDATE SET
-                       quantity_milli = inventory_stock_lot.quantity_milli + excluded.quantity_milli,
+                       quantity_milli = (
+                           inventory_stock_lot.quantity_milli + excluded.quantity_milli
+                       ),
                        updated_at_utc = excluded.updated_at_utc""",
                 (lot_id, product_id, warehouse_id, delta, now),
             )
@@ -441,7 +449,9 @@ class InventoryOperationsService:
                 lot_id=lot_id,
             )
 
-    def reverse_movement(self, actor: User, movement_id: int, reason: str, idempotency_key: str) -> int:
+    def reverse_movement(
+        self, actor: User, movement_id: int, reason: str, idempotency_key: str
+    ) -> int:
         self._require(actor, Permission.ADJUST_INVENTORY)
         clean_reason = " ".join(reason.split())
         if not clean_reason:
@@ -451,11 +461,15 @@ class InventoryOperationsService:
             raise ValidationError("Clave de idempotencia del reverso inválida.")
         with self._uow.transaction(immediate=True):
             previous = self._conn.execute(
-                "SELECT id, reversal_of_id, actor_user_id FROM inventory_ledger WHERE idempotency_key = ?",
+                """SELECT id, reversal_of_id, actor_user_id
+                   FROM inventory_ledger WHERE idempotency_key = ?""",
                 (key,),
             ).fetchone()
             if previous is not None:
-                if int(previous["reversal_of_id"] or 0) == movement_id and int(previous["actor_user_id"] or 0) == actor.id:
+                if (
+                    int(previous["reversal_of_id"] or 0) == movement_id
+                    and int(previous["actor_user_id"] or 0) == actor.id
+                ):
                     return int(previous["id"])
                 raise ConflictError("La clave de idempotencia ya fue utilizada.")
             original = self._conn.execute(
@@ -463,10 +477,15 @@ class InventoryOperationsService:
             ).fetchone()
             if original is None:
                 raise NotFoundError("Movimiento no encontrado.")
-            if original["reversal_of_id"] is not None or str(original["movement_type"]) == "reversal":
+            if (
+                original["reversal_of_id"] is not None
+                or str(original["movement_type"]) == "reversal"
+            ):
                 raise ValidationError("No se puede revertir un movimiento de reverso.")
             if original["transfer_id"] is not None:
-                raise ValidationError("Corrija una transferencia mediante el flujo de transferencia.")
+                raise ValidationError(
+                    "Corrija una transferencia mediante el flujo de transferencia."
+                )
             if self._conn.execute(
                 "SELECT 1 FROM inventory_ledger WHERE reversal_of_id = ?", (movement_id,)
             ).fetchone():
@@ -482,14 +501,20 @@ class InventoryOperationsService:
             if str(original["cost_method"]) == "LEGACY":
                 average_after = current_avg
             elif original_delta > 0 and after > 0:
-                adjusted_total = before * current_avg - int(original["quantity_milli"]) * original_cost
+                adjusted_total = (
+                    before * current_avg
+                    - int(original["quantity_milli"]) * original_cost
+                )
                 average_after = max(0, int(
                     (Decimal(adjusted_total) / Decimal(after)).quantize(
                         Decimal("1"), rounding=ROUND_HALF_UP
                     )
                 ))
             elif original_delta < 0 and after > 0:
-                adjusted_total = before * current_avg + int(original["quantity_milli"]) * original_cost
+                adjusted_total = (
+                    before * current_avg
+                    + int(original["quantity_milli"]) * original_cost
+                )
                 average_after = int(
                     (Decimal(adjusted_total) / Decimal(after)).quantize(
                         Decimal("1"), rounding=ROUND_HALF_UP
@@ -503,8 +528,13 @@ class InventoryOperationsService:
                     "SELECT quantity_milli FROM inventory_stock_lot WHERE lot_id = ?",
                     (int(original["lot_id"]),),
                 ).fetchone()
-                if lot_stock is None or int(lot_stock["quantity_milli"]) < int(original["quantity_milli"]):
-                    raise ValidationError("No se puede revertir: el lote ya no tiene unidades suficientes.")
+                if (
+                    lot_stock is None
+                    or int(lot_stock["quantity_milli"]) < int(original["quantity_milli"])
+                ):
+                    raise ValidationError(
+                        "No se puede revertir: el lote ya no tiene unidades suficientes."
+                    )
             cursor = self._conn.execute(
                 """INSERT INTO inventory_ledger (
                     product_id, warehouse_id, lot_id, movement_type, quantity_milli, delta_milli,
@@ -526,7 +556,10 @@ class InventoryOperationsService:
                    SET quantity_milli = ?, average_cost_usd_micros = ?,
                        version = version + 1, updated_at_utc = ?
                    WHERE product_id = ? AND warehouse_id = ?""",
-                (after, average_after, now, int(original["product_id"]), int(original["warehouse_id"])),
+                (
+                    after, average_after, now, int(original["product_id"]),
+                    int(original["warehouse_id"]),
+                ),
             )
             if original["lot_id"] is not None:
                 self._conn.execute(
@@ -576,7 +609,8 @@ class InventoryOperationsService:
             cursor = self._conn.execute(
                 """INSERT INTO inventory_adjustment_request (
                     product_id, warehouse_id, current_quantity_milli, requested_quantity_milli,
-                    difference_milli, reason, status, idempotency_key, requested_by_user_id, created_at_utc
+                    difference_milli, reason, status, idempotency_key,
+                    requested_by_user_id, created_at_utc
                 ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)""",
                 (product_id, warehouse_id, current, requested, requested - current,
                  clean_reason, key, actor.id, now),
@@ -675,8 +709,10 @@ class InventoryOperationsService:
                     and int(previous["to_warehouse_id"]) == to_warehouse_id
                     and str(previous["notes"]) == notes.strip()[:500]
                     and int(previous["requested_by_user_id"]) == actor.id
-                    and [(int(row["product_id"]), int(row["requested_quantity_milli"])) for row in same_lines]
-                    == sorted(parsed)
+                    and [
+                        (int(row["product_id"]), int(row["requested_quantity_milli"]))
+                        for row in same_lines
+                    ] == sorted(parsed)
                 ):
                     return int(previous["id"])
                 raise ConflictError("La clave de idempotencia ya corresponde a otra transferencia.")
@@ -691,7 +727,10 @@ class InventoryOperationsService:
                     transfer_number, from_warehouse_id, to_warehouse_id, status, idempotency_key,
                     notes, requested_by_user_id, created_at_utc
                 ) VALUES (?, ?, ?, 'requested', ?, ?, ?, ?)""",
-                (transfer_number, from_warehouse_id, to_warehouse_id, key, notes.strip()[:500], actor.id, now),
+                (
+                    transfer_number, from_warehouse_id, to_warehouse_id, key,
+                    notes.strip()[:500], actor.id, now,
+                ),
             )
             assert cursor.lastrowid is not None
             transfer_id = int(cursor.lastrowid)
@@ -748,7 +787,8 @@ class InventoryOperationsService:
                     (qty, carried_cost, int(line["id"])),
                 )
             self._conn.execute(
-                "UPDATE inventory_transfer SET status = 'in_transit', shipped_at_utc = ? WHERE id = ?",
+                """UPDATE inventory_transfer
+                   SET status = 'in_transit', shipped_at_utc = ? WHERE id = ?""",
                 (now, transfer_id),
             )
             self._audit.record(
@@ -774,7 +814,8 @@ class InventoryOperationsService:
                 raise NotFoundError("Transferencia no encontrada.")
             if str(transfer["status"]) == "received":
                 completed = self._conn.execute(
-                    "SELECT id, received_quantity_milli FROM inventory_transfer_line WHERE transfer_id = ?",
+                    """SELECT id, received_quantity_milli FROM inventory_transfer_line
+                       WHERE transfer_id = ?""",
                     (transfer_id,),
                 ).fetchall()
                 if all(
@@ -793,7 +834,9 @@ class InventoryOperationsService:
             now = self._clock.now_utc().isoformat()
             line_ids = {int(line["id"]) for line in lines}
             if set(quantities) - line_ids:
-                raise ValidationError("La recepción contiene líneas que no pertenecen a la transferencia.")
+                raise ValidationError(
+                    "La recepción contiene líneas que no pertenecen a la transferencia."
+                )
             for line in lines:
                 line_id = int(line["id"])
                 shipped = int(line["shipped_quantity_milli"])
@@ -940,7 +983,9 @@ class InventoryOperationsService:
             ).fetchone()
             assert missing is not None
             if int(missing["total"]) > 0:
-                raise ValidationError("Registre el conteo de todos los productos antes de enviarlo.")
+                raise ValidationError(
+                    "Registre el conteo de todos los productos antes de enviarlo."
+                )
             self._conn.execute(
                 """UPDATE inventory_count_line
                    SET difference_milli = counted_quantity_milli - system_quantity_milli
@@ -987,7 +1032,9 @@ class InventoryOperationsService:
                     self._post_in_transaction(
                         actor, product_id=int(line["product_id"]),
                         warehouse_id=int(session["warehouse_id"]),
-                        movement_type="positive_adjustment" if difference > 0 else "negative_adjustment",
+                        movement_type=(
+                            "positive_adjustment" if difference > 0 else "negative_adjustment"
+                        ),
                         quantity_milli=abs(difference),
                         reason=f"Conteo físico {session['count_number']}",
                         idempotency_key=f"count-{session_id}-{line['id']}",
