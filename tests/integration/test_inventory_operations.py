@@ -398,7 +398,8 @@ def test_supplier_purchase_order_partial_receipt_and_close(db_connection, uow, f
     ).fetchone()
     assert final_state["status"] == "closed"
     stock = db_connection.execute(
-        "SELECT quantity_milli, average_cost_usd_micros FROM inventory_stock WHERE product_id = ? AND warehouse_id = 1",
+        """SELECT quantity_milli, average_cost_usd_micros FROM inventory_stock
+           WHERE product_id = ? AND warehouse_id = 1""",
         (product_id,),
     ).fetchone()
     assert stock["quantity_milli"] == 10000
