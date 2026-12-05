@@ -80,6 +80,7 @@
                     </select>
                 </div>
                 <div class="form-field"><label for="movement-quantity">Cantidad</label><input id="movement-quantity" name="quantity" inputmode="decimal" placeholder="0,00" required></div>
+                <div class="form-field"><label for="movement-conversion">Unidad de entrada</label><select id="movement-conversion" name="unit_conversion_id"><option value="">Unidad base del producto</option>{% for conversion in unit_conversions %}<option value="{{ conversion['id'] }}">{{ conversion['product_name'] }} · {{ conversion['unit_name'] }} ({{ format_quantity(conversion['base_quantity_milli']) }} base)</option>{% endfor %}</select></div>
                 <div class="form-field"><label for="movement-reason">Motivo / observación</label><input id="movement-reason" name="reason" maxlength="240" required></div>
                 <div class="form-field"><label for="movement-reference">Documento de referencia</label><input id="movement-reference" name="reference_document" maxlength="120" placeholder="Factura, nota, recibo…"></div>
                 <div class="inventory-cost-fields">
