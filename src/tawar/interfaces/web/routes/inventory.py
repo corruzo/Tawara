@@ -3,6 +3,7 @@
 import csv
 import io
 import uuid
+from decimal import Decimal
 from typing import Any
 from urllib.parse import quote
 
@@ -78,8 +79,8 @@ def export_catalog_csv(
             product["barcode"] or "",
             product["category_name"] or "",
             product["unit"],
-            f"{int(product['stock_milli']) / 1000:.3f}",
-            f"{int(product['minimum_stock_milli']) / 1000:.3f}",
+            f"{Decimal(int(product['stock_milli'])) / Decimal(1000):.3f}",
+            f"{Decimal(int(product['minimum_stock_milli'])) / Decimal(1000):.3f}",
             "Activo" if product["active"] else "Inactivo",
         ]
         safe_values = [
