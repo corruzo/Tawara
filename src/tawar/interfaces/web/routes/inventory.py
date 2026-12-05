@@ -1083,3 +1083,177 @@ def create_inventory_unit_conversion(
         url=f"/inventory/catalog/{product_id}?toast=unit-conversion-created",
         status_code=status.HTTP_303_SEE_OTHER,
     )
+
+
+@router.get("/reports/valuation", response_class=HTMLResponse)
+def inventory_valuation_report(
+    request: Request,
+    warehouse_id: int | None = Query(None, ge=1),
+    category_id: int | None = Query(None, ge=1),
+    ves_per_usd: str = Query("1", max_length=32),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY_REPORTS)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+    catalog: InventoryService = Depends(get_inventory_service),
+) -> Any:
+    rows = service.valuation(
+        actor, warehouse_id=warehouse_id, category_id=category_id, ves_per_usd=ves_per_usd
+    )
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="inventory_valuation_report.html",
+        context={
+            "actor": actor, "rows": rows,
+            "warehouses": service.list_warehouses(actor),
+            "categories": catalog.list_categories(actor),
+            "selected_warehouse": warehouse_id,
+            "selected_category": category_id,
+            "ves_per_usd": ves_per_usd,
+            "total_usd": sum(Decimal(str(row["total_usd"])) for row in rows),
+            "total_ves": sum(Decimal(str(row["total_ves"])) for row in rows),
+        },
+    )
+
+
+@router.get("/reports/valuation.xlsx")
+def export_inventory_valuation_xlsx(
+    warehouse_id: int | None = Query(None, ge=1),
+    category_id: int | None = Query(None, ge=1),
+    ves_per_usd: str = Query("1", max_length=32),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY_REPORTS)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> Response:
+    rows = service.valuation(
+        actor, warehouse_id=warehouse_id, category_id=category_id, ves_per_usd=ves_per_usd
+    )
+    headers = [
+        "Producto", "SKU", "Categoría", "Almacén", "Existencia", "Unidad",
+        "Costo unitario USD", "Valor USD", "Valor Bs",
+    ]
+    data = [
+        [
+            _safe_csv_cell(row["product"]), _safe_csv_cell(row["sku"]),
+            _safe_csv_cell(row["category"]), _safe_csv_cell(row["warehouse"]),
+            str(row["quantity"]), _safe_csv_cell(row["unit"]), str(row["unit_cost_usd"]),
+            str(row["total_usd"]), str(row["total_ves"]),
+        ]
+        for row in rows
+    ]
+    return Response(
+        content=build_xlsx(headers, data),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="tawara-valorizacion.xlsx"'},
+    )
+
+
+@router.get("/reports/kardex.csv")
+def export_inventory_kardex_csv(
+    product_id: int | None = Query(None, ge=1),
+    warehouse_id: int | None = Query(None, ge=1),
+    movement_type: str | None = Query(None, max_length=40),
+    start_date: str | None = Query(None, max_length=10),
+    end_date: str | None = Query(None, max_length=10),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY_REPORTS)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> StreamingResponse:
+    from datetime import date
+
+    for value in (start_date, end_date):
+        if value:
+            try:
+                date.fromisoformat(value)
+            except ValueError as exc:
+                raise DomainError("Las fechas deben usar AAAA-MM-DD.") from exc
+    if start_date and end_date and start_date > end_date:
+        raise DomainError("La fecha inicial no puede superar la fecha final.")
+    rows = service.list_ledger(
+        actor, product_id=product_id, warehouse_id=warehouse_id,
+        movement_type=movement_type, start_date=start_date,
+        end_date=(date.fromisoformat(end_date).isoformat() + "T23:59:59.999999")
+        if end_date else None, limit=1000,
+    )
+    include_costs = actor.has_permission(Permission.VIEW_INVENTORY_COSTS)
+    output = io.StringIO(newline="")
+    output.write("\ufeff")
+    writer = csv.writer(output, lineterminator="\r\n")
+    headers = [
+        "Fecha", "Producto", "SKU", "Almacén", "Tipo", "Cantidad",
+        "Saldo anterior", "Saldo posterior", "Motivo", "Documento", "Usuario",
+    ]
+    if include_costs:
+        headers.extend(["Costo unitario USD", "Moneda", "Tasa"])
+    writer.writerow(headers)
+    for row in rows:
+        values = [
+            _safe_csv_cell(row["created_at_utc"]),
+            _safe_csv_cell(row["product_name"]),
+            _safe_csv_cell(row["sku"]),
+            _safe_csv_cell(row["warehouse_name"]),
+            _safe_csv_cell(row["movement_type"]),
+            format_quantity_milli(int(row["quantity_milli"])),
+            format_quantity_milli(int(row["stock_before_milli"])),
+            format_quantity_milli(int(row["stock_after_milli"])),
+            _safe_csv_cell(row["reason"]),
+            _safe_csv_cell(row["reference_document"]),
+            _safe_csv_cell(row["display_name"] or row["username"] or "Sistema"),
+        ]
+        if include_costs:
+            unit_cost = row["unit_cost_usd_micros"]
+            values.extend(
+                [
+                    str(Decimal(int(unit_cost or 0)) / Decimal(1_000_000)),
+                    str(row["currency"] or ""),
+                    str(row["exchange_rate"] or ""),
+                ]
+            )
+        writer.writerow(values)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="tawara-kardex.csv"'},
+    )
+
+
+@router.get("/reports/kardex.xlsx")
+def export_inventory_kardex_xlsx(
+    product_id: int | None = Query(None, ge=1),
+    warehouse_id: int | None = Query(None, ge=1),
+    movement_type: str | None = Query(None, max_length=40),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY_REPORTS)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> Response:
+    rows = service.list_ledger(
+        actor, product_id=product_id, warehouse_id=warehouse_id,
+        movement_type=movement_type, limit=1000,
+    )
+    headers = [
+        "Fecha", "Producto", "SKU", "Almacén", "Tipo", "Cantidad",
+        "Saldo anterior", "Saldo posterior", "Motivo", "Documento", "Usuario",
+    ]
+    include_costs = actor.has_permission(Permission.VIEW_INVENTORY_COSTS)
+    if include_costs:
+        headers.extend(["Costo unitario USD", "Moneda", "Tasa"])
+    data: list[list[str]] = []
+    for row in rows:
+        values = [
+            _safe_csv_cell(row["created_at_utc"]), _safe_csv_cell(row["product_name"]),
+            _safe_csv_cell(row["sku"]), _safe_csv_cell(row["warehouse_name"]),
+            _safe_csv_cell(row["movement_type"]),
+            format_quantity_milli(int(row["quantity_milli"])),
+            format_quantity_milli(int(row["stock_before_milli"])),
+            format_quantity_milli(int(row["stock_after_milli"])),
+            _safe_csv_cell(row["reason"]), _safe_csv_cell(row["reference_document"]),
+            _safe_csv_cell(row["display_name"] or row["username"] or "Sistema"),
+        ]
+        if include_costs:
+            values.extend(
+                [
+                    str(Decimal(int(row["unit_cost_usd_micros"] or 0)) / Decimal(1_000_000)),
+                    str(row["currency"] or ""), str(row["exchange_rate"] or ""),
+                ]
+            )
+        data.append(values)
+    return Response(
+        content=build_xlsx(headers, data),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="tawara-kardex.xlsx"'},
+    )
