@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Valorización de inventario · TAWAR{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/inventory-operations.css?v=2">{% endblock %}
+{% block content %}
+<section class="page-content inventory-operations inventory-print-report" aria-labelledby="page-title">
+    <nav class="breadcrumb" aria-label="Ruta"><a href="/inventory/workspace">Inventario</a><span aria-hidden="true">/</span><span>Valorización</span></nav>
+    <header class="page-header">
+        <div class="page-heading-copy"><span class="eyebrow">REPORTES</span><h1 id="page-title">Valorización de inventario</h1><p class="page-description">Costo promedio ponderado por producto y almacén.</p></div>
+        <div class="page-header-actions no-print">
+            <button type="button" class="btn btn-quiet" onclick="window.print()">Imprimir</button>
+            <a class="btn btn-quiet" href="/inventory/reports/valuation.csv?warehouse_id={{ selected_warehouse or '' }}&category_id={{ selected_category or '' }}&ves_per_usd={{ ves_per_usd }}">CSV</a>
+            <a class="btn btn-primary" href="/inventory/reports/valuation.xlsx?warehouse_id={{ selected_warehouse or '' }}&category_id={{ selected_category or '' }}&ves_per_usd={{ ves_per_usd }}">Excel</a>
+        </div>
+    </header>
+    <form method="GET" action="/inventory/reports/valuation" class="table-panel inventory-ops-form inventory-ops-form--inline no-print">
+        <div class="form-field"><label for="report-warehouse">Almacén</label><select id="report-warehouse" name="warehouse_id"><option value="">Todos</option>{% for w in warehouses %}<option value="{{ w['id'] }}" {% if selected_warehouse == w['id'] %}selected{% endif %}>{{ w['name'] }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="report-category">Categoría</label><select id="report-category" name="category_id"><option value="">Todas</option>{% for c in categories %}<option value="{{ c['id'] }}" {% if selected_category == c['id'] %}selected{% endif %}>{{ c['name'] }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="report-rate">Tasa Bs por USD</label><input id="report-rate" name="ves_per_usd" inputmode="decimal" value="{{ ves_per_usd }}" required></div>
+        <button class="btn btn-primary" type="submit">Aplicar filtros</button>
+    </form>
+    <div class="inventory-ops-summary">
+        <div class="inventory-ops-stat"><span>Valor total USD</span><strong>{{ total_usd }}</strong></div>
+        <div class="inventory-ops-stat"><span>Valor total Bs</span><strong>{{ total_ves }}</strong></div>
+        <div class="inventory-ops-stat"><span>Tasa aplicada</span><strong>{{ ves_per_usd }}</strong></div>
+    </div>
+    <section class="table-panel inventory-ops-panel">
+        <div class="inventory-ops-table-wrap"><table class="data-table">
+            <thead><tr><th>Producto</th><th>SKU</th><th>Categoría</th><th>Almacén</th><th>Existencia</th><th>Costo USD</th><th>Valor USD</th><th>Valor Bs</th></tr></thead>
+            <tbody>
+            {% for row in rows %}<tr>
+                <td>{{ row["product"] }}</td><td>{{ row["sku"] }}</td><td>{{ row["category"] }}</td>
+                <td>{{ row["warehouse"] }}</td><td>{{ row["quantity"] }} {{ row["unit"] }}</td>
+                <td>{{ row["unit_cost_usd"] }}</td><td>{{ row["total_usd"] }}</td><td>{{ row["total_ves"] }}</td>
+            </tr>{% else %}<tr><td colspan="8">No hay existencias para los filtros seleccionados.</td></tr>{% endfor %}
+            </tbody>
+        </table></div>
+    </section>
+</section>
+<style>
+@media print {
+    @page { size: landscape; margin: 12mm; }
+    body { background:#fff !important; color:#111 !important; }
+    .no-print, aside, nav, .sidebar, .topbar { display:none !important; }
+    .page-content { width:100% !important; max-width:none !important; padding:0 !important; }
+    .table-panel,.inventory-ops-stat { box-shadow:none !important; break-inside:avoid; }
+    .inventory-ops-table-wrap { overflow:visible !important; }
+    .data-table { min-width:0 !important; }
+}
+</style>
+{% endblock %}
