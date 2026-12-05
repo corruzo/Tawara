@@ -552,3 +552,52 @@ def test_quantity_formatter_removes_unnecessary_decimal_zeros_and_keeps_precisio
     assert format_quantity_milli(9000) == "9"
     assert format_quantity_milli(1250) == "1,25"
     assert format_quantity_milli(1000000) == "1.000"
+
+
+def test_adjustment_limit_and_missing_product_errors_are_actionable(
+    client, csrf_post, db_connection
+):
+    _login_owner(client, csrf_post, db_connection)
+    created = csrf_post(
+        "/inventory/catalog/create",
+        data={
+            "name": "Producto con límite",
+            "sku": "LIMIT-01",
+            "unit": "unidad",
+            "initial_stock": "8",
+            "minimum_stock": "2",
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    product = db_connection.execute(
+        "SELECT id FROM inventory_product WHERE sku = 'LIMIT-01'"
+    ).fetchone()
+    assert product is not None
+
+    rejected = csrf_post(
+        f"/inventory/catalog/{product['id']}/movement",
+        data={
+            "movement_type": "adjustment",
+            "quantity": "1000000000",
+            "reason": "Ajuste fuera de rango",
+        },
+        follow_redirects=False,
+    )
+    assert rejected.status_code == 303
+    assert "error=" in rejected.headers["location"]
+    stored = db_connection.execute(
+        "SELECT stock_milli FROM inventory_product WHERE id = ?", (product["id"],)
+    ).fetchone()
+    assert stored["stock_milli"] == 8000
+    assert db_connection.execute(
+        "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?", (product["id"],)
+    ).fetchone()[0] == 1
+
+    missing = csrf_post(
+        "/inventory/catalog/999999/status",
+        data={"active": "false"},
+        follow_redirects=False,
+    )
+    assert missing.status_code == 303
+    assert "error=" in missing.headers["location"]
