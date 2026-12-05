@@ -87,7 +87,7 @@ def update_user(
     request: Request,
     user_id: int,
     display_name: str = Form(...),
-    role: str = Form(...),
+    role: Role = Form(...),
     actor: User = Depends(require_permission(Permission.MANAGE_USERS)),
     user_svc: UserService = Depends(get_user_service),
 ) -> Any:
@@ -102,11 +102,10 @@ def update_user(
 def update_role(
     request: Request,
     user_id: int,
-    role: str = Form(...),
+    role: Role = Form(...),
     actor: User = Depends(require_permission(Permission.MANAGE_USERS)),
     user_svc: UserService = Depends(get_user_service),
 ) -> Any:
-    target_role = Role(role)
     user_svc.update_user_role(actor, user_id, role)
     return RedirectResponse(
         url="/admin/users?toast=role-updated",
