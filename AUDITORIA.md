@@ -131,7 +131,7 @@ No se detectó operación que exigiera borrar o transformar datos existentes. Es
 
 ## 7. Resultado de calidad posterior a los cambios
 
-En el primer run de esta rama, `pytest` completó con **140 passed** y la prueba Browser UI completó correctamente. Ruff detectó una línea E501 en la nueva guarda de idempotencia; se corrigió en un commit posterior. El run final de CI (incluido `uv build`) se encuentra pendiente de terminar. Esta sesión no tiene terminal local; los resultados se registran desde GitHub Actions, no desde una ejecución local.
+Validación completada en GitHub Actions sobre el commit de código `936310f9e1a5249f683d252124a907c732273429` (el commit posterior `10292cfb6b7911f0231ab5a38b32efd6b0316578` solo actualiza este informe): **141 passed, 1 warning** en Ubuntu y Windows; `ruff check .`, `ruff format --check .`, `mypy` y `uv build` aprobados en ambos sistemas. Chromium Browser UI también aprobó. `uv build` generó correctamente `tawar-0.1.0.tar.gz` y `tawar-0.1.0-py3-none-any.whl`. La única advertencia de pytest es la deprecación ya presente en la línea base por usar `httpx` con `starlette.testclient`; no se añadió una dependencia para ocultarla.
 
 ```powershell
 uv sync
