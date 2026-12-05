@@ -595,8 +595,11 @@ class InventoryService:
             self._audit.record(
                 "inventory_category_status_changed",
                 actor.id,
-                {"category_id": category_id, "before": before,
-                 "after": {"name": before["name"], "active": active}},
+                {
+                    "category_id": category_id,
+                    "before": before,
+                    "after": {"name": before["name"], "active": active},
+                },
             )
 
     def update_product(
@@ -684,8 +687,18 @@ class InventoryService:
                     WHERE id = ?
                     """,
                     (
-                        clean_name, clean_sku, clean_barcode, category_id, unit, minimum,
-                        clean_description, maximum, reorder, int(track_lots), now, product_id,
+                        clean_name,
+                        clean_sku,
+                        clean_barcode,
+                        category_id,
+                        unit,
+                        minimum,
+                        clean_description,
+                        maximum,
+                        reorder,
+                        int(track_lots),
+                        now,
+                        product_id,
                     ),
                 )
                 self._audit.record(
@@ -729,8 +742,11 @@ class InventoryService:
             self._audit.record(
                 "inventory_product_status_changed",
                 actor.id,
-                {"product_id": product_id, "before": before,
-                 "after": {"active": active, "stock_milli": before["stock_milli"]}},
+                {
+                    "product_id": product_id,
+                    "before": before,
+                    "after": {"active": active, "stock_milli": before["stock_milli"]},
+                },
             )
 
     def record_movement(
@@ -749,9 +765,7 @@ class InventoryService:
             raise ValidationError("Identificador de movimiento inválido.")
         if movement_type not in {"in", "out", "adjustment"}:
             raise ValidationError("Seleccione un tipo de movimiento válido.")
-        quantity_milli = quantity_to_milli(
-            quantity, allow_zero=movement_type == "adjustment"
-        )
+        quantity_milli = quantity_to_milli(quantity, allow_zero=movement_type == "adjustment")
         clean_reason = " ".join(reason.split())
         if not clean_reason or len(clean_reason) > 240:
             raise ValidationError("Indique un motivo (máximo 240 caracteres).")
@@ -813,8 +827,16 @@ class InventoryService:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    product_id, movement_type, abs(delta), delta, before, after,
-                    clean_reason, movement_key, actor.id, now,
+                    product_id,
+                    movement_type,
+                    abs(delta),
+                    delta,
+                    before,
+                    after,
+                    clean_reason,
+                    movement_key,
+                    actor.id,
+                    now,
                 ),
             )
             self._audit.record(
