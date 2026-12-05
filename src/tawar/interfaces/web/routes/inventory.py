@@ -473,6 +473,12 @@ def inventory_workspace(
            WHERE t.status IN ('requested', 'in_transit')
            ORDER BY l.transfer_id, p.name COLLATE NOCASE"""
     ).fetchall()
+    can_view_reports = actor.has_permission(Permission.VIEW_INVENTORY_REPORTS)
+    rotation = (
+        service.rotation_analysis(actor)
+        if can_view_reports
+        else {"abc": [], "no_rotation": [], "reorder_suggestions": []}
+    )
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="inventory_workspace.html",
@@ -481,6 +487,7 @@ def inventory_workspace(
             "warehouses": service.list_warehouses(actor),
             "products": catalog.list_products(actor, status_filter="active"),
             "alerts": service.alerts(actor),
+            "rotation": rotation,
             "movements": service.list_ledger(actor, limit=40),
             "pending_adjustments": pending_adjustments,
             "transfers": transfers,
@@ -490,6 +497,7 @@ def inventory_workspace(
             "can_approve": actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS),
             "can_transfer": actor.has_permission(Permission.TRANSFER_INVENTORY),
             "can_view_costs": actor.has_permission(Permission.VIEW_INVENTORY_COSTS),
+            "can_view_reports": can_view_reports,
             "movement_key": uuid.uuid4().hex,
             "format_quantity": format_quantity_milli,
         },
