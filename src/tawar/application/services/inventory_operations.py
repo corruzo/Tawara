@@ -1658,7 +1658,7 @@ class InventoryOperationsService:
                 }
             )
         no_rotation = self._conn.execute(
-            """SELECT p.id, p.name, p.sku, p.unit, s.quantity_milli
+            """SELECT p.id AS product_id, p.name, p.sku, p.unit, s.quantity_milli
                FROM inventory_product p
                JOIN inventory_stock s ON s.product_id = p.id
                WHERE p.active = 1 AND s.quantity_milli > 0
