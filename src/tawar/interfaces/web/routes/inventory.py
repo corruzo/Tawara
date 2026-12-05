@@ -299,7 +299,13 @@ def update_product_status(
     actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
 ) -> RedirectResponse:
-    service.set_product_active(actor, product_id, active)
+    try:
+        service.set_product_active(actor, product_id, active)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
     return RedirectResponse(
         url="/inventory/catalog?toast=product-status-updated",
         status_code=status.HTTP_303_SEE_OTHER,
@@ -315,7 +321,13 @@ def create_stock_movement(
     actor: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
     service: InventoryService = Depends(get_inventory_service),
 ) -> RedirectResponse:
-    service.record_movement(actor, product_id, movement_type, quantity, reason)
+    try:
+        service.record_movement(actor, product_id, movement_type, quantity, reason)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
     return RedirectResponse(
         url="/inventory/catalog?toast=stock-updated",
         status_code=status.HTTP_303_SEE_OTHER,
