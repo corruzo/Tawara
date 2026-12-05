@@ -446,7 +446,18 @@ class InventoryOperationsService:
         clean_reason = " ".join(reason.split())
         if not clean_reason:
             raise ValidationError("Indique el motivo del reverso.")
+        key = idempotency_key.strip() or str(uuid.uuid4())
+        if len(key) > 64:
+            raise ValidationError("Clave de idempotencia del reverso inválida.")
         with self._uow.transaction(immediate=True):
+            previous = self._conn.execute(
+                "SELECT id, reversal_of_id, actor_user_id FROM inventory_ledger WHERE idempotency_key = ?",
+                (key,),
+            ).fetchone()
+            if previous is not None:
+                if int(previous["reversal_of_id"] or 0) == movement_id and int(previous["actor_user_id"] or 0) == actor.id:
+                    return int(previous["id"])
+                raise ConflictError("La clave de idempotencia ya fue utilizada.")
             original = self._conn.execute(
                 "SELECT * FROM inventory_ledger WHERE id = ?", (movement_id,)
             ).fetchone()
@@ -454,6 +465,8 @@ class InventoryOperationsService:
                 raise NotFoundError("Movimiento no encontrado.")
             if original["reversal_of_id"] is not None or str(original["movement_type"]) == "reversal":
                 raise ValidationError("No se puede revertir un movimiento de reverso.")
+            if original["transfer_id"] is not None:
+                raise ValidationError("Corrija una transferencia mediante el flujo de transferencia.")
             if self._conn.execute(
                 "SELECT 1 FROM inventory_ledger WHERE reversal_of_id = ?", (movement_id,)
             ).fetchone():
@@ -466,7 +479,9 @@ class InventoryOperationsService:
                 raise ValidationError("El reverso dejaría existencias negativas.")
             original_cost = int(original["unit_cost_usd_micros"] or 0)
             current_avg = int(stock["average_cost_usd_micros"])
-            if original_delta > 0 and after > 0:
+            if str(original["cost_method"]) == "LEGACY":
+                average_after = current_avg
+            elif original_delta > 0 and after > 0:
                 adjusted_total = before * current_avg - int(original["quantity_milli"]) * original_cost
                 average_after = max(0, int(
                     (Decimal(adjusted_total) / Decimal(after)).quantize(
@@ -483,7 +498,13 @@ class InventoryOperationsService:
             else:
                 average_after = current_avg
             now = self._clock.now_utc().isoformat()
-            key = idempotency_key.strip() or str(uuid.uuid4())
+            if original["lot_id"] is not None and original_delta > 0:
+                lot_stock = self._conn.execute(
+                    "SELECT quantity_milli FROM inventory_stock_lot WHERE lot_id = ?",
+                    (int(original["lot_id"]),),
+                ).fetchone()
+                if lot_stock is None or int(lot_stock["quantity_milli"]) < int(original["quantity_milli"]):
+                    raise ValidationError("No se puede revertir: el lote ya no tiene unidades suficientes.")
             cursor = self._conn.execute(
                 """INSERT INTO inventory_ledger (
                     product_id, warehouse_id, lot_id, movement_type, quantity_milli, delta_milli,
