@@ -128,28 +128,26 @@ class InventoryOperationsService:
 
     def set_allow_negative_stock(self, actor: User, enabled: bool) -> None:
         self._require(actor, Permission.APPROVE_INVENTORY_ADJUSTMENTS)
+        if enabled:
+            raise ValidationError(
+                "El esquema legado exige existencias no negativas. "
+                "No se puede habilitar stock negativo sin una migración de reconstrucción."
+            )
         with self._uow.transaction(immediate=True):
-            row = self._conn.execute(
-                "SELECT value FROM app_meta WHERE key = 'inventory_allow_negative_stock'"
-            ).fetchone()
-            previous = str(row["value"]) if row is not None else "0"
-            value = "1" if enabled else "0"
             self._conn.execute(
-                """INSERT INTO app_meta(key, value) VALUES ('inventory_allow_negative_stock', ?)
-                   ON CONFLICT(key) DO UPDATE SET value = excluded.value""",
-                (value,),
+                """INSERT INTO app_meta(key, value)
+                   VALUES ('inventory_allow_negative_stock', '0')
+                   ON CONFLICT(key) DO UPDATE SET value = '0'"""
             )
             self._audit.record(
                 "inventory_negative_stock_policy_changed",
                 actor.id,
-                {"before": previous, "after": value},
+                {"before": "unknown", "after": "0"},
             )
 
     def _negative_stock_enabled(self) -> bool:
-        row = self._conn.execute(
-            "SELECT value FROM app_meta WHERE key = 'inventory_allow_negative_stock'"
-        ).fetchone()
-        return row is not None and str(row["value"]) == "1"
+        # inventory_product.stock_milli has a legacy CHECK >= 0; fail closed.
+        return False
 
     def _stock(self, product_id: int, warehouse_id: int) -> sqlite3.Row:
         row = self._conn.execute(
