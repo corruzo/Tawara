@@ -31,7 +31,13 @@
                 </div>
                 <div class="form-field"><label for="edit-product-unit">Unidad de medida</label><select id="edit-product-unit" name="unit" required>{% for unit in units %}<option value="{{ unit }}" {% if unit == product['unit'] %}selected{% endif %}>{{ unit|capitalize }}</option>{% endfor %}</select></div>
             </div>
-            <div class="form-field"><label for="edit-product-minimum">Existencia mínima</label><input id="edit-product-minimum" name="minimum_stock" value="{{ format_quantity(product['minimum_stock_milli']) }}" inputmode="decimal" required></div>
+            <div class="form-field"><label for="edit-product-description">Descripción</label><textarea id="edit-product-description" name="description" maxlength="2000" rows="2">{{ product['description'] }}</textarea></div>
+            <div class="account-profile-fields">
+                <div class="form-field"><label for="edit-product-minimum">Existencia mínima</label><input id="edit-product-minimum" name="minimum_stock" value="{{ format_quantity(product['minimum_stock_milli']) }}" inputmode="decimal" required></div>
+                <div class="form-field"><label for="edit-product-maximum">Existencia máxima</label><input id="edit-product-maximum" name="maximum_stock" value="{{ format_quantity(product['maximum_stock_milli']) if product['maximum_stock_milli'] is not none else '' }}" inputmode="decimal"></div>
+            </div>
+            <div class="form-field"><label for="edit-product-reorder">Punto de reorden</label><input id="edit-product-reorder" name="reorder_point" value="{{ format_quantity(product['reorder_point_milli']) }}" inputmode="decimal"></div>
+            <label class="inventory-checkbox"><input id="edit-product-track-lots" type="checkbox" name="track_lots" value="true" {% if product['track_lots'] %}checked{% endif %}> Controlar lotes y vencimientos</label>
             <small class="field-help">La existencia actual y su historial no se modifican desde esta pantalla. Usa un movimiento para corregir el stock.</small>
         </div>
         <footer class="modal-footer">
