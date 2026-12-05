@@ -18,6 +18,7 @@ from tawar.config import Config
 from tawar.domain.auth import Permission
 from tawar.domain.errors import AuthenticationError
 from tawar.infrastructure.clock import SystemClock
+from tawar.infrastructure.db.backup import BackupError, SqliteBackupManager
 from tawar.infrastructure.db.connection import connection_scope
 from tawar.infrastructure.db.locks import DatabaseFileLock, instance_lock_path
 from tawar.infrastructure.db.migrator import Migrator
@@ -68,10 +69,28 @@ def create_app(
             allow_same_process_reentry=True,
         ):
             try:
+                # Before a schema upgrade, preserve and validate the existing installation.
+                # A fresh/empty database has no user data and does not need a snapshot.
+                if config.db_path.is_file():
+                    with connection_scope(config.db_path) as probe_conn:
+                        current_version = Migrator(probe_conn).get_current_schema_version()
+                    if current_version > 0 and current_version < 9:
+                        backup_manager = SqliteBackupManager(
+                            config.db_path, config.backup_storage_dir
+                        )
+                        manifest = backup_manager.create_backup()
+                        backup_manager.validate_backup(manifest.backup_id)
+                        logger.info(
+                            "Backup preventivo validado antes de migrar: %s (esquema %d)",
+                            manifest.backup_id,
+                            manifest.schema_version,
+                        )
                 with connection_scope(config.db_path) as migration_conn:
                     applied = Migrator(migration_conn).run_migrations()
-            except Exception:
-                logger.exception("Error al aplicar migraciones de base de datos.")
+            except (BackupError, Exception):
+                logger.exception(
+                    "No se pudo respaldar o migrar la base de datos; el arranque se detiene."
+                )
                 raise
             if applied:
                 logger.info("Migraciones aplicadas con éxito: %s", ", ".join(applied))
