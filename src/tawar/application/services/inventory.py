@@ -465,7 +465,7 @@ class InventoryService:
                 self._audit.record(
                     "inventory_category_created",
                     actor.id,
-                    {"category_id": category_id, "name": clean_name},
+                    {"category_id": category_id, "before": None, "after": {"name": clean_name, "active": True}},
                 )
                 return category_id
         except sqlite3.IntegrityError as exc:
@@ -480,10 +480,15 @@ class InventoryService:
             )
         with self._uow.transaction(immediate=True):
             row = self._conn.execute(
-                "SELECT id FROM inventory_category WHERE id = ?", (category_id,)
+                "SELECT id, name, active, parent_id FROM inventory_category WHERE id = ?",
+                (category_id,),
             ).fetchone()
             if row is None:
                 raise NotFoundError("Categoría no encontrada.")
+            before = {
+                "name": str(row["name"]), "active": bool(row["active"]),
+                "parent_id": row["parent_id"],
+            }
             try:
                 self._conn.execute(
                     "UPDATE inventory_category SET name = ? WHERE id = ?",
@@ -494,17 +499,20 @@ class InventoryService:
             self._audit.record(
                 "inventory_category_renamed",
                 actor.id,
-                {"category_id": category_id, "name": clean_name},
+                {"category_id": category_id, "before": before,
+                 "after": {"name": clean_name, "active": before["active"],
+                           "parent_id": before["parent_id"]}},
             )
 
     def set_category_active(self, actor: User, category_id: int, active: bool) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
         with self._uow.transaction(immediate=True):
             row = self._conn.execute(
-                "SELECT id FROM inventory_category WHERE id = ?", (category_id,)
+                "SELECT id, name, active FROM inventory_category WHERE id = ?", (category_id,)
             ).fetchone()
             if row is None:
                 raise NotFoundError("Categoría no encontrada.")
+            before = {"name": str(row["name"]), "active": bool(row["active"])}
             self._conn.execute(
                 "UPDATE inventory_category SET active = ? WHERE id = ?",
                 (int(active), category_id),
@@ -512,7 +520,8 @@ class InventoryService:
             self._audit.record(
                 "inventory_category_status_changed",
                 actor.id,
-                {"category_id": category_id, "active": active},
+                {"category_id": category_id, "before": before,
+                 "after": {"name": before["name"], "active": active}},
             )
 
     def update_product(
@@ -628,10 +637,12 @@ class InventoryService:
         self._require(actor, Permission.MANAGE_INVENTORY)
         with self._uow.transaction(immediate=True):
             row = self._conn.execute(
-                "SELECT id FROM inventory_product WHERE id = ?", (product_id,)
+                "SELECT id, active, stock_milli FROM inventory_product WHERE id = ?",
+                (product_id,),
             ).fetchone()
             if row is None:
                 raise NotFoundError("Producto no encontrado.")
+            before = {"active": bool(row["active"]), "stock_milli": int(row["stock_milli"])}
             self._conn.execute(
                 "UPDATE inventory_product SET active = ?, updated_at_utc = ? WHERE id = ?",
                 (int(active), self._clock.now_utc().isoformat(), product_id),
@@ -639,7 +650,8 @@ class InventoryService:
             self._audit.record(
                 "inventory_product_status_changed",
                 actor.id,
-                {"product_id": product_id, "active": active},
+                {"product_id": product_id, "before": before,
+                 "after": {"active": active, "stock_milli": before["stock_milli"]}},
             )
 
     def record_movement(
