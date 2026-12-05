@@ -788,11 +788,29 @@ class InventoryOperationsService:
                  )},
             )
 
-    def create_count_session(self, actor: User, warehouse_id: int, notes: str = "") -> int:
+    def create_count_session(
+        self, actor: User, warehouse_id: int, notes: str = "", idempotency_key: str | None = None
+    ) -> int:
         self._require(actor, Permission.ADJUST_INVENTORY)
+        key = idempotency_key.strip() if idempotency_key else str(uuid.uuid4())
+        if not key or len(key) > 64:
+            raise ValidationError("Clave de idempotencia del conteo inválida.")
         now = self._clock.now_utc().isoformat()
         count_number = f"CT-{now[:10].replace('-', '')}-{uuid.uuid4().hex[:6].upper()}"
         with self._uow.transaction(immediate=True):
+            previous = self._conn.execute(
+                """SELECT id, warehouse_id, notes, created_by_user_id
+                   FROM inventory_count_session WHERE idempotency_key = ?""",
+                (key,),
+            ).fetchone()
+            if previous is not None:
+                if (
+                    int(previous["warehouse_id"]) == warehouse_id
+                    and str(previous["notes"]) == notes.strip()[:500]
+                    and int(previous["created_by_user_id"]) == actor.id
+                ):
+                    return int(previous["id"])
+                raise ConflictError("La clave de idempotencia ya corresponde a otro conteo.")
             warehouse = self._conn.execute(
                 "SELECT id FROM inventory_warehouse WHERE id = ? AND active = 1",
                 (warehouse_id,),
@@ -801,9 +819,10 @@ class InventoryOperationsService:
                 raise NotFoundError("Almacén no encontrado o inactivo.")
             cursor = self._conn.execute(
                 """INSERT INTO inventory_count_session
-                   (count_number, warehouse_id, status, notes, created_by_user_id, created_at_utc)
-                   VALUES (?, ?, 'counting', ?, ?, ?)""",
-                (count_number, warehouse_id, notes.strip()[:500], actor.id, now),
+                   (count_number, warehouse_id, status, idempotency_key, notes,
+                    created_by_user_id, created_at_utc)
+                   VALUES (?, ?, 'counting', ?, ?, ?, ?)""",
+                (count_number, warehouse_id, key, notes.strip()[:500], actor.id, now),
             )
             assert cursor.lastrowid is not None
             session_id = int(cursor.lastrowid)
