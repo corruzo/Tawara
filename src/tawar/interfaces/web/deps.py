@@ -118,7 +118,6 @@ def get_inventory_service(request: Request) -> InventoryService:
     )
 
 
-
 def get_inventory_operations_service(request: Request) -> InventoryOperationsService:
     conn = get_db_connection(request)
     return InventoryOperationsService(
