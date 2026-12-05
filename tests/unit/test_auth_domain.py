@@ -45,3 +45,19 @@ def test_scrypt_hashing_and_verification() -> None:
     assert verify_secret(secret, stored_hash)
     assert not verify_secret("otraClave", stored_hash)
     assert not verify_secret(secret, "hash_invalido")
+
+
+def test_inventory_permissions_are_granular_and_owner_only_approves() -> None:
+    from tawar.domain.auth import Permission, get_role_permissions
+
+    cashier = get_role_permissions(Role.CASHIER)
+    supervisor = get_role_permissions(Role.SUPERVISOR)
+    owner = get_role_permissions(Role.OWNER)
+
+    assert cashier == {Permission.VIEW_INVENTORY}
+    assert Permission.REGISTER_INVENTORY_ENTRY in supervisor
+    assert Permission.TRANSFER_INVENTORY in supervisor
+    assert Permission.APPROVE_INVENTORY_ADJUSTMENTS not in supervisor
+    assert Permission.APPROVE_INVENTORY_ADJUSTMENTS in owner
+    assert Permission.VIEW_INVENTORY_COSTS in owner
+    assert Permission.VIEW_INVENTORY_REPORTS in owner
