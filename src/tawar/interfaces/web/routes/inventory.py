@@ -211,6 +211,7 @@ def product_detail(
             "error": request.query_params.get("error", ""),
             "toast": request.query_params.get("toast", ""),
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
+            "can_view_costs": actor.has_permission(Permission.VIEW_INVENTORY_COSTS),
         },
     )
 
