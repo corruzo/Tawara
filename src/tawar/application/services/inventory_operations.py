@@ -493,7 +493,9 @@ class InventoryOperationsService:
             factor_milli = int(conversion["base_quantity_milli"])
             converted_numerator = entered_quantity * factor_milli
             if converted_numerator % 1000:
-                raise ValidationError("La conversión produce una fracción menor que la unidad base.")
+                raise ValidationError(
+                    "La conversión produce una fracción menor que la unidad base."
+                )
             qty = converted_numerator // 1000
             if unit_cost_amount is not None and unit_cost_amount.strip():
                 factor = Decimal(factor_milli) / Decimal(1000)
@@ -617,7 +619,9 @@ class InventoryOperationsService:
                     stock_before_milli, stock_after_milli, source_cost_amount, currency,
                     exchange_rate, unit_cost_usd_micros, cost_method, reason, reference_document,
                     idempotency_key, reversal_of_id, actor_user_id, created_at_utc
-                ) VALUES (?, ?, ?, 'reversal', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?)""",
+                ) VALUES (
+                    ?, ?, ?, 'reversal', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAC', ?, ?, ?, ?, ?, ?
+                )""",
                 (
                     int(original["product_id"]), int(original["warehouse_id"]), original["lot_id"],
                     int(original["quantity_milli"]),
@@ -780,7 +784,8 @@ class InventoryOperationsService:
             with self._uow.transaction(immediate=True):
                 cursor = self._conn.execute(
                     """INSERT INTO inventory_supplier
-                       (code, name, tax_id, phone, email, address, notes, created_at_utc, updated_at_utc)
+                       (code, name, tax_id, phone, email, address, notes,
+                        created_at_utc, updated_at_utc)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         clean_code, clean_name, tax_id.strip()[:40], phone.strip()[:40],
@@ -827,7 +832,10 @@ class InventoryOperationsService:
                        supplier_sku = excluded.supplier_sku,
                        lead_time_days = excluded.lead_time_days,
                        is_preferred = excluded.is_preferred""",
-                (product_id, supplier_id, supplier_sku.strip()[:64], lead_time_days, int(preferred)),
+                (
+                    product_id, supplier_id, supplier_sku.strip()[:64],
+                    lead_time_days, int(preferred),
+                ),
             )
             self._audit.record(
                 "inventory_product_supplier_changed", actor.id,
@@ -842,7 +850,9 @@ class InventoryOperationsService:
         return self._conn.execute(
             """SELECT o.*, s.name AS supplier_name, w.name AS warehouse_name,
                       COUNT(l.id) AS line_count,
-                      SUM(l.ordered_quantity_milli - l.received_quantity_milli) AS pending_quantity_milli
+                      SUM(
+                          l.ordered_quantity_milli - l.received_quantity_milli
+                      ) AS pending_quantity_milli
                FROM inventory_purchase_order o
                JOIN inventory_supplier s ON s.id = o.supplier_id
                JOIN inventory_warehouse w ON w.id = o.warehouse_id
@@ -957,14 +967,16 @@ class InventoryOperationsService:
             if str(order["status"]) != "draft":
                 raise ConflictError("La orden no se puede enviar en su estado actual.")
             line_count = int(self._conn.execute(
-                "SELECT COUNT(*) AS total FROM inventory_purchase_order_line WHERE purchase_order_id = ?",
+                """SELECT COUNT(*) AS total FROM inventory_purchase_order_line
+                   WHERE purchase_order_id = ?""",
                 (order_id,),
             ).fetchone()["total"])
             if line_count == 0:
                 raise ValidationError("Agregue productos antes de enviar la orden.")
             now = self._clock.now_utc().isoformat()
             self._conn.execute(
-                "UPDATE inventory_purchase_order SET status = 'sent', updated_at_utc = ? WHERE id = ?",
+                """UPDATE inventory_purchase_order
+                   SET status = 'sent', updated_at_utc = ? WHERE id = ?""",
                 (now, order_id),
             )
             self._audit.record(
@@ -995,7 +1007,8 @@ class InventoryOperationsService:
             ).fetchone()
             if previous is not None:
                 previous_lines = self._conn.execute(
-                    """SELECT purchase_order_line_id, received_quantity_milli, lot_number, expiry_date
+                    """SELECT purchase_order_line_id, received_quantity_milli,
+                              lot_number, expiry_date
                        FROM inventory_purchase_receipt_line WHERE receipt_id = ?
                        ORDER BY purchase_order_line_id""",
                     (int(previous["id"]),),
@@ -1048,7 +1061,10 @@ class InventoryOperationsService:
             line_by_id = {int(line["id"]): line for line in lines}
             for line_id, quantity, lot_number, expiry_date in parsed:
                 line = line_by_id[line_id]
-                remaining = int(line["ordered_quantity_milli"]) - int(line["received_quantity_milli"])
+                remaining = (
+                    int(line["ordered_quantity_milli"])
+                    - int(line["received_quantity_milli"])
+                )
                 if quantity <= 0 or quantity > remaining:
                     raise ValidationError("La cantidad recibida supera lo pendiente de la orden.")
                 product_id = int(line["product_id"])
@@ -1117,7 +1133,8 @@ class InventoryOperationsService:
                 raise ConflictError("Solo se pueden cerrar órdenes recibidas por completo.")
             now = self._clock.now_utc().isoformat()
             self._conn.execute(
-                "UPDATE inventory_purchase_order SET status = 'closed', updated_at_utc = ? WHERE id = ?",
+                """UPDATE inventory_purchase_order
+                   SET status = 'closed', updated_at_utc = ? WHERE id = ?""",
                 (now, order_id),
             )
             self._audit.record(
