@@ -152,11 +152,17 @@ def test_inventory_upgrade_preserves_legacy_movements_and_stock(tmp_path: Path) 
         (product_id,),
     ).fetchone()
     assert stock["quantity_milli"] == 5000
-    assert connection.execute(
-        "SELECT COUNT(*) FROM inventory_migration_reconciliation WHERE product_id = ?",
-        (product_id,),
-    ).fetchone()[0] == 0
-    assert connection.execute(
-        "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?", (product_id,)
-    ).fetchone()[0] == 1
+    assert (
+        connection.execute(
+            "SELECT COUNT(*) FROM inventory_migration_reconciliation WHERE product_id = ?",
+            (product_id,),
+        ).fetchone()[0]
+        == 0
+    )
+    assert (
+        connection.execute(
+            "SELECT COUNT(*) FROM inventory_movement WHERE product_id = ?", (product_id,)
+        ).fetchone()[0]
+        == 1
+    )
     connection.close()
