@@ -526,17 +526,30 @@ class InventoryService:
         category: str,
         unit: str,
         minimum_stock: str,
+        description: str = "",
+        maximum_stock: str = "",
+        reorder_point: str = "",
+        track_lots: bool = False,
     ) -> None:
-        self._require(actor, Permission.MANAGE_INVENTORY)
+        self._require(actor, Permission.EDIT_INVENTORY_PRODUCTS)
         clean_name = " ".join(name.split())
         clean_sku = sku.strip() or None
         clean_barcode = barcode.strip() or None
         clean_category = " ".join(category.split())
+        clean_description = description.strip()
         if not clean_name or len(clean_name) > 160:
             raise ValidationError("El nombre del producto es obligatorio (máximo 160 caracteres).")
+        if len(clean_description) > 2000:
+            raise ValidationError("La descripción no puede superar 2.000 caracteres.")
         if unit not in UNITS:
             raise ValidationError("Seleccione una unidad de medida válida.")
         minimum = quantity_to_milli(minimum_stock, allow_zero=True) if minimum_stock.strip() else 0
+        maximum = quantity_to_milli(maximum_stock, allow_zero=True) if maximum_stock.strip() else None
+        reorder = quantity_to_milli(reorder_point, allow_zero=True) if reorder_point.strip() else minimum
+        if maximum is not None and maximum < minimum:
+            raise ValidationError("La existencia máxima no puede ser inferior al mínimo.")
+        if maximum is not None and reorder > maximum:
+            raise ValidationError("El punto de reorden no puede superar la existencia máxima.")
         if clean_sku and len(clean_sku) > 64:
             raise ValidationError("El código interno no puede superar 64 caracteres.")
         if clean_barcode and len(clean_barcode) > 64:
@@ -545,10 +558,22 @@ class InventoryService:
         try:
             with self._uow.transaction(immediate=True):
                 product = self._conn.execute(
-                    "SELECT id FROM inventory_product WHERE id = ?", (product_id,)
+                    "SELECT * FROM inventory_product WHERE id = ?", (product_id,)
                 ).fetchone()
                 if product is None:
                     raise NotFoundError("Producto no encontrado.")
+                before = {
+                    "name": str(product["name"]),
+                    "sku": product["sku"],
+                    "barcode": product["barcode"],
+                    "category_id": product["category_id"],
+                    "unit": str(product["unit"]),
+                    "description": str(product["description"]),
+                    "minimum_stock_milli": int(product["minimum_stock_milli"]),
+                    "maximum_stock_milli": product["maximum_stock_milli"],
+                    "reorder_point_milli": int(product["reorder_point_milli"]),
+                    "track_lots": bool(product["track_lots"]),
+                }
                 category_id = None
                 if clean_category:
                     self._conn.execute(
@@ -566,24 +591,29 @@ class InventoryService:
                     """
                     UPDATE inventory_product
                     SET name = ?, sku = ?, barcode = ?, category_id = ?, unit = ?,
-                        minimum_stock_milli = ?, updated_at_utc = ?
+                        minimum_stock_milli = ?, description = ?, maximum_stock_milli = ?,
+                        reorder_point_milli = ?, track_lots = ?, updated_at_utc = ?
                     WHERE id = ?
                     """,
                     (
-                        clean_name,
-                        clean_sku,
-                        clean_barcode,
-                        category_id,
-                        unit,
-                        minimum,
-                        now,
-                        product_id,
+                        clean_name, clean_sku, clean_barcode, category_id, unit, minimum,
+                        clean_description, maximum, reorder, int(track_lots), now, product_id,
                     ),
                 )
                 self._audit.record(
                     "inventory_product_updated",
                     actor.id,
-                    {"product_id": product_id, "sku": clean_sku},
+                    {
+                        "product_id": product_id,
+                        "before": before,
+                        "after": {
+                            "name": clean_name, "sku": clean_sku, "barcode": clean_barcode,
+                            "category_id": category_id, "unit": unit,
+                            "description": clean_description,
+                            "minimum_stock_milli": minimum, "maximum_stock_milli": maximum,
+                            "reorder_point_milli": reorder, "track_lots": track_lots,
+                        },
+                    },
                 )
         except sqlite3.IntegrityError as exc:
             if "sku" in str(exc).lower():
