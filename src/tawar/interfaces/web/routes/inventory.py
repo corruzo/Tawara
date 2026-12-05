@@ -133,8 +133,7 @@ async def preview_product_import(
     if len(raw) > 100_000:
         return RedirectResponse(
             url=(
-                "/inventory/catalog?error="
-                "El%20archivo%20supera%20el%20l%C3%ADmite%20de%20100%20KB."
+                "/inventory/catalog?error=El%20archivo%20supera%20el%20l%C3%ADmite%20de%20100%20KB."
             ),
             status_code=status.HTTP_303_SEE_OTHER,
         )
@@ -489,13 +488,17 @@ def inventory_workspace(
 ) -> Any:
     """Panel operativo: almacenes, alertas y libro de movimientos."""
     conn = request.state.db_connection
-    pending_adjustments = conn.execute(
-        """SELECT a.*, p.name AS product_name, w.name AS warehouse_name
-           FROM inventory_adjustment_request a
-           JOIN inventory_product p ON p.id = a.product_id
-           JOIN inventory_warehouse w ON w.id = a.warehouse_id
-           WHERE a.status = 'pending' ORDER BY a.created_at_utc"""
-    ).fetchall() if actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS) else []
+    pending_adjustments = (
+        conn.execute(
+            """SELECT a.*, p.name AS product_name, w.name AS warehouse_name
+               FROM inventory_adjustment_request a
+               JOIN inventory_product p ON p.id = a.product_id
+               JOIN inventory_warehouse w ON w.id = a.warehouse_id
+               WHERE a.status = 'pending' ORDER BY a.created_at_utc"""
+        ).fetchall()
+        if actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS)
+        else []
+    )
     unit_conversions = conn.execute(
         """SELECT c.id, c.product_id, c.unit_name, c.base_quantity_milli, p.name AS product_name
            FROM inventory_unit_conversion c
@@ -701,9 +704,12 @@ def create_inventory_transfer(
         )
     try:
         service.create_transfer(
-            actor, from_warehouse_id, to_warehouse_id,
+            actor,
+            from_warehouse_id,
+            to_warehouse_id,
             list(zip(product_ids, quantities, strict=True)),
-            notes, idempotency_key,
+            notes,
+            idempotency_key,
         )
     except DomainError as exc:
         return RedirectResponse(
@@ -858,8 +864,17 @@ def export_inventory_valuation(
     output.write("\\ufeff")
     writer = csv.writer(output, lineterminator="\\r\\n")
     writer.writerow(
-        ["Producto", "SKU", "Categoría", "Almacén", "Existencia", "Unidad",
-         "Costo unitario USD", "Valor USD", "Valor Bs"]
+        [
+            "Producto",
+            "SKU",
+            "Categoría",
+            "Almacén",
+            "Existencia",
+            "Unidad",
+            "Costo unitario USD",
+            "Valor USD",
+            "Valor Bs",
+        ]
     )
     for row in rows:
         writer.writerow(
@@ -906,7 +921,9 @@ def inventory_count_detail(
         request=request,
         name="inventory_count.html",
         context={
-            "actor": actor, "session": session, "lines": lines,
+            "actor": actor,
+            "session": session,
+            "lines": lines,
             "format_quantity": format_quantity_milli,
             "can_adjust": actor.has_permission(Permission.ADJUST_INVENTORY),
             "can_approve": actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS),
@@ -951,8 +968,14 @@ def create_inventory_supplier(
 ) -> RedirectResponse:
     try:
         service.create_supplier(
-            actor, name, code=code, tax_id=tax_id, phone=phone,
-            email=email, address=address, notes=notes,
+            actor,
+            name,
+            code=code,
+            tax_id=tax_id,
+            phone=phone,
+            email=email,
+            address=address,
+            notes=notes,
         )
     except DomainError as exc:
         return RedirectResponse(
@@ -982,9 +1005,14 @@ def create_inventory_purchase_order(
 ) -> RedirectResponse:
     try:
         service.create_purchase_order(
-            actor, supplier_id, warehouse_id, currency, exchange_rate,
+            actor,
+            supplier_id,
+            warehouse_id,
+            currency,
+            exchange_rate,
             [(product_id, quantity, unit_cost_amount)],
-            document_reference=document_reference, notes=notes,
+            document_reference=document_reference,
+            notes=notes,
             idempotency_key=idempotency_key,
         )
     except DomainError as exc:
@@ -1108,7 +1136,8 @@ def inventory_valuation_report(
         request=request,
         name="inventory_valuation_report.html",
         context={
-            "actor": actor, "rows": rows,
+            "actor": actor,
+            "rows": rows,
             "warehouses": service.list_warehouses(actor),
             "categories": catalog.list_categories(actor),
             "selected_warehouse": warehouse_id,
@@ -1132,15 +1161,27 @@ def export_inventory_valuation_xlsx(
         actor, warehouse_id=warehouse_id, category_id=category_id, ves_per_usd=ves_per_usd
     )
     headers = [
-        "Producto", "SKU", "Categoría", "Almacén", "Existencia", "Unidad",
-        "Costo unitario USD", "Valor USD", "Valor Bs",
+        "Producto",
+        "SKU",
+        "Categoría",
+        "Almacén",
+        "Existencia",
+        "Unidad",
+        "Costo unitario USD",
+        "Valor USD",
+        "Valor Bs",
     ]
     data = [
         [
-            _safe_csv_cell(row["product"]), _safe_csv_cell(row["sku"]),
-            _safe_csv_cell(row["category"]), _safe_csv_cell(row["warehouse"]),
-            str(row["quantity"]), _safe_csv_cell(row["unit"]), str(row["unit_cost_usd"]),
-            str(row["total_usd"]), str(row["total_ves"]),
+            _safe_csv_cell(row["product"]),
+            _safe_csv_cell(row["sku"]),
+            _safe_csv_cell(row["category"]),
+            _safe_csv_cell(row["warehouse"]),
+            str(row["quantity"]),
+            _safe_csv_cell(row["unit"]),
+            str(row["unit_cost_usd"]),
+            str(row["total_usd"]),
+            str(row["total_ves"]),
         ]
         for row in rows
     ]
@@ -1172,18 +1213,34 @@ def export_inventory_kardex_csv(
     if start_date and end_date and start_date > end_date:
         raise DomainError("La fecha inicial no puede superar la fecha final.")
     rows = service.list_ledger(
-        actor, product_id=product_id, warehouse_id=warehouse_id,
-        movement_type=movement_type, start_date=start_date,
-        end_date=(date.fromisoformat(end_date).isoformat() + "T23:59:59.999999")
-        if end_date else None, limit=1000,
+        actor,
+        product_id=product_id,
+        warehouse_id=warehouse_id,
+        movement_type=movement_type,
+        start_date=start_date,
+        end_date=(
+            date.fromisoformat(end_date).isoformat() + "T23:59:59.999999"
+            if end_date
+            else None
+        ),
+        limit=1000,
     )
     include_costs = actor.has_permission(Permission.VIEW_INVENTORY_COSTS)
     output = io.StringIO(newline="")
     output.write("\ufeff")
     writer = csv.writer(output, lineterminator="\r\n")
     headers = [
-        "Fecha", "Producto", "SKU", "Almacén", "Tipo", "Cantidad",
-        "Saldo anterior", "Saldo posterior", "Motivo", "Documento", "Usuario",
+        "Fecha",
+        "Producto",
+        "SKU",
+        "Almacén",
+        "Tipo",
+        "Cantidad",
+        "Saldo anterior",
+        "Saldo posterior",
+        "Motivo",
+        "Documento",
+        "Usuario",
     ]
     if include_costs:
         headers.extend(["Costo unitario USD", "Moneda", "Tasa"])
@@ -1261,20 +1318,24 @@ def export_inventory_kardex_xlsx(
     data: list[list[str]] = []
     for row in rows:
         values = [
-            _safe_csv_cell(row["created_at_utc"]), _safe_csv_cell(row["product_name"]),
-            _safe_csv_cell(row["sku"]), _safe_csv_cell(row["warehouse_name"]),
+            _safe_csv_cell(row["created_at_utc"]),
+            _safe_csv_cell(row["product_name"]),
+            _safe_csv_cell(row["sku"]),
+            _safe_csv_cell(row["warehouse_name"]),
             _safe_csv_cell(row["movement_type"]),
             format_quantity_milli(int(row["quantity_milli"])),
             format_quantity_milli(int(row["stock_before_milli"])),
             format_quantity_milli(int(row["stock_after_milli"])),
-            _safe_csv_cell(row["reason"]), _safe_csv_cell(row["reference_document"]),
+            _safe_csv_cell(row["reason"]),
+            _safe_csv_cell(row["reference_document"]),
             _safe_csv_cell(row["display_name"] or row["username"] or "Sistema"),
         ]
         if include_costs:
             values.extend(
                 [
                     str(Decimal(int(row["unit_cost_usd_micros"] or 0)) / Decimal(1_000_000)),
-                    str(row["currency"] or ""), str(row["exchange_rate"] or ""),
+                    str(row["currency"] or ""),
+                    str(row["exchange_rate"] or ""),
                 ]
             )
         data.append(values)
