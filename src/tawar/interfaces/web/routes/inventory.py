@@ -813,6 +813,7 @@ def inventory_count_detail(
         name="inventory_count.html",
         context={
             "actor": actor, "session": session, "lines": lines,
+            "format_quantity": format_quantity_milli,
             "can_adjust": actor.has_permission(Permission.ADJUST_INVENTORY),
             "can_approve": actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS),
             "error": request.query_params.get("error", ""),
