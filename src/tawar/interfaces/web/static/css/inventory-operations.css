@@ -71,3 +71,13 @@
 .inventory-purchase-line input:not([type=hidden]) { width:100%; min-height:36px; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:var(--surface); color:var(--text); }
 @media(max-width:700px) { .inventory-purchase-heading { align-items:flex-start; flex-direction:column; } .inventory-purchase-line { grid-template-columns:1fr 1fr; } }
 @media(max-width:420px) { .inventory-purchase-line { grid-template-columns:1fr; } }
+
+@media print {
+    @page { size: landscape; margin: 12mm; }
+    body { background:#fff !important; color:#111 !important; }
+    .no-print, aside, nav, .sidebar, .topbar { display:none !important; }
+    .page-content { width:100% !important; max-width:none !important; padding:0 !important; }
+    .table-panel,.inventory-ops-stat { box-shadow:none !important; break-inside:avoid; }
+    .inventory-ops-table-wrap { overflow:visible !important; }
+    .data-table { min-width:0 !important; }
+}
