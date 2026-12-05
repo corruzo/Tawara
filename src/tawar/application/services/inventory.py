@@ -344,14 +344,10 @@ class InventoryService:
         opening = quantity_to_milli(initial_stock, allow_zero=True) if initial_stock.strip() else 0
         minimum = quantity_to_milli(minimum_stock, allow_zero=True) if minimum_stock.strip() else 0
         maximum = (
-            quantity_to_milli(maximum_stock, allow_zero=True)
-            if maximum_stock.strip()
-            else None
+            quantity_to_milli(maximum_stock, allow_zero=True) if maximum_stock.strip() else None
         )
         reorder = (
-            quantity_to_milli(reorder_point, allow_zero=True)
-            if reorder_point.strip()
-            else minimum
+            quantity_to_milli(reorder_point, allow_zero=True) if reorder_point.strip() else minimum
         )
         clean_description = description.strip()
         if len(clean_description) > 2000:
@@ -424,10 +420,15 @@ class InventoryService:
                         "product_id": product_id,
                         "before": None,
                         "after": {
-                            "name": clean_name, "sku": clean_sku, "barcode": clean_barcode,
-                            "category_id": category_id, "unit": unit,
-                            "stock_milli": opening, "minimum_stock_milli": minimum,
-                            "maximum_stock_milli": maximum, "reorder_point_milli": reorder,
+                            "name": clean_name,
+                            "sku": clean_sku,
+                            "barcode": clean_barcode,
+                            "category_id": category_id,
+                            "unit": unit,
+                            "stock_milli": opening,
+                            "minimum_stock_milli": minimum,
+                            "maximum_stock_milli": maximum,
+                            "reorder_point_milli": reorder,
                             "track_lots": track_lots,
                         },
                     },
@@ -456,9 +457,7 @@ class InventoryService:
             """
         ).fetchall()
 
-    def create_category(
-        self, actor: User, name: str, parent_id: int | None = None
-    ) -> int:
+    def create_category(self, actor: User, name: str, parent_id: int | None = None) -> int:
         self._require(actor, Permission.MANAGE_INVENTORY)
         clean_name = " ".join(name.split())
         if not clean_name or len(clean_name) > 100:
@@ -495,9 +494,7 @@ class InventoryService:
         except sqlite3.IntegrityError as exc:
             raise ConflictError("Ya existe una categoría con ese nombre.") from exc
 
-    def set_category_parent(
-        self, actor: User, category_id: int, parent_id: int | None
-    ) -> None:
+    def set_category_parent(self, actor: User, category_id: int, parent_id: int | None) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
         with self._uow.transaction(immediate=True):
             category = self._conn.execute(
@@ -533,9 +530,13 @@ class InventoryService:
                 (parent_id, category_id),
             )
             self._audit.record(
-                "inventory_category_parent_changed", actor.id,
-                {"category_id": category_id, "before": {"parent_id": before},
-                 "after": {"parent_id": parent_id}},
+                "inventory_category_parent_changed",
+                actor.id,
+                {
+                    "category_id": category_id,
+                    "before": {"parent_id": before},
+                    "after": {"parent_id": parent_id},
+                },
             )
 
     def rename_category(self, actor: User, category_id: int, name: str) -> None:
@@ -553,7 +554,8 @@ class InventoryService:
             if row is None:
                 raise NotFoundError("Categoría no encontrada.")
             before = {
-                "name": str(row["name"]), "active": bool(row["active"]),
+                "name": str(row["name"]),
+                "active": bool(row["active"]),
                 "parent_id": row["parent_id"],
             }
             try:
@@ -566,9 +568,15 @@ class InventoryService:
             self._audit.record(
                 "inventory_category_renamed",
                 actor.id,
-                {"category_id": category_id, "before": before,
-                 "after": {"name": clean_name, "active": before["active"],
-                           "parent_id": before["parent_id"]}},
+                {
+                    "category_id": category_id,
+                    "before": before,
+                    "after": {
+                        "name": clean_name,
+                        "active": before["active"],
+                        "parent_id": before["parent_id"],
+                    },
+                },
             )
 
     def set_category_active(self, actor: User, category_id: int, active: bool) -> None:
