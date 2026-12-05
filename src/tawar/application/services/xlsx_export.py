@@ -31,7 +31,7 @@ def build_xlsx(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> bytes:
     worksheet = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        f'<sheetData>{"".join(sheet_rows)}</sheetData></worksheet>'
+        f"<sheetData>{''.join(sheet_rows)}</sheetData></worksheet>"
     )
     workbook = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -49,7 +49,7 @@ def build_xlsx(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> bytes:
         'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
         '<Override PartName="/xl/worksheets/sheet1.xml" '
         'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-        '</Types>'
+        "</Types>"
     )
     root_relationships = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -57,7 +57,7 @@ def build_xlsx(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> bytes:
         '<Relationship Id="rId1" '
         'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
         'Target="xl/workbook.xml"/>'
-        '</Relationships>'
+        "</Relationships>"
     )
     workbook_relationships = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
