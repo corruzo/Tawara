@@ -609,6 +609,7 @@ def create_inventory_transfer(
     product_ids: list[int] = Form(...),
     quantities: list[str] = Form(...),
     notes: str = Form(""),
+    idempotency_key: str = Form(...),
     actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
     service: InventoryOperationsService = Depends(get_inventory_operations_service),
 ) -> RedirectResponse:
@@ -619,7 +620,8 @@ def create_inventory_transfer(
         )
     try:
         service.create_transfer(
-            actor, from_warehouse_id, to_warehouse_id, list(zip(product_ids, quantities)), notes
+            actor, from_warehouse_id, to_warehouse_id, list(zip(product_ids, quantities)),
+            notes, idempotency_key,
         )
     except DomainError as exc:
         return RedirectResponse(
