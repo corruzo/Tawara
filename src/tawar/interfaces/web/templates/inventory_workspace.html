@@ -14,7 +14,11 @@
         </div>
         <div class="page-header-actions">
             <a class="btn btn-quiet" href="/inventory/catalog">Ver catálogo</a>
-            {% if can_view_costs %}<a class="btn btn-quiet" href="/inventory/reports/valuation.csv">Exportar valorización</a>{% endif %}
+            {% if can_view_reports %}
+            <a class="btn btn-quiet" href="/inventory/reports/valuation">Valorización</a>
+            <a class="btn btn-quiet" href="/inventory/reports/kardex.csv">Kardex CSV</a>
+            <a class="btn btn-quiet" href="/inventory/reports/kardex.xlsx">Kardex Excel</a>
+            {% endif %}
         </div>
     </header>
 
