@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Operaciones de inventario · TAWAR{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/inventory-workspace.css?v=9">
+<link rel="stylesheet" href="/static/css/inventory-operations.css?v=1">
+{% endblock %}
+{% block content %}
+<section class="page-content inventory-operations" aria-labelledby="page-title">
+    <header class="page-header">
+        <div class="page-heading-copy">
+            <span class="eyebrow">CONTROL DE EXISTENCIAS</span>
+            <h1 id="page-title">Operaciones de inventario</h1>
+            <p class="page-description">Movimientos, almacenes y seguimiento de existencias.</p>
+        </div>
+        <div class="page-header-actions">
+            <a class="btn btn-quiet" href="/inventory/catalog">Ver catálogo</a>
+            {% if can_view_costs %}<a class="btn btn-quiet" href="/inventory/reports/valuation.csv">Exportar valorización</a>{% endif %}
+        </div>
+    </header>
+
+    {% if request.query_params.get("error") %}
+    <div class="alert alert-error" role="alert">{{ request.query_params.get("error") }}</div>
+    {% endif %}
+    {% if request.query_params.get("toast") %}
+    <div class="alert alert-success" role="status" data-toast-message>
+        {% set toast = request.query_params.get("toast") %}
+        {% if toast == "movement-recorded" %}Movimiento registrado.
+        {% elif toast == "movement-reversed" %}Reverso registrado.
+        {% elif toast == "adjustment-requested" %}Ajuste enviado para aprobación.
+        {% elif toast == "adjustment-reviewed" %}Solicitud revisada.
+        {% elif toast == "transfer-created" %}Transferencia solicitada.
+        {% elif toast == "transfer-shipped" %}Transferencia despachada.
+        {% elif toast == "transfer-received" %}Transferencia recibida.
+        {% elif toast == "warehouse-created" %}Almacén creado.
+        {% else %}Operación completada.{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="inventory-ops-summary">
+        <a class="inventory-ops-stat" href="#alerts"><span>Sin existencia</span><strong>{{ alerts["out_of_stock"]|length }}</strong></a>
+        <a class="inventory-ops-stat" href="#alerts"><span>Stock bajo</span><strong>{{ alerts["low_stock"]|length }}</strong></a>
+        <a class="inventory-ops-stat" href="#alerts"><span>Sobrestock</span><strong>{{ alerts["overstock"]|length }}</strong></a>
+        <a class="inventory-ops-stat" href="#alerts"><span>Por vencer / vencidos</span><strong>{{ alerts["expiring"]|length }}</strong></a>
+    </div>
+
+    <div class="inventory-ops-grid">
+        <section class="table-panel inventory-ops-panel">
+            <header class="inventory-ops-panel__header">
+                <div><h2>Registrar movimiento</h2><p>La operación se guarda una sola vez, incluso si se reintenta.</p></div>
+            </header>
+            <form method="POST" action="/inventory/operations/movement" class="inventory-ops-form">
+                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                <input type="hidden" name="idempotency_key" value="{{ movement_key }}">
+                <div class="form-field"><label for="movement-product">Producto</label>
+                    <select id="movement-product" name="product_id" required>
+                        <option value="">Seleccionar producto</option>
+                        {% for product in products %}<option value="{{ product['id'] }}">{{ product['name'] }}{% if product['sku'] %} · {{ product['sku'] }}{% endif %}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-field"><label for="movement-warehouse">Almacén</label>
+                    <select id="movement-warehouse" name="warehouse_id" required>
+                        {% for warehouse in warehouses if warehouse['active'] %}<option value="{{ warehouse['id'] }}" {% if warehouse['is_default'] %}selected{% endif %}>{{ warehouse['name'] }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-field"><label for="movement-type">Tipo de movimiento</label>
+                    <select id="movement-type" name="movement_type" required>
+                        <option value="purchase_in">Entrada por compra</option>
+                        <option value="sale_out">Salida por venta</option>
+                        <option value="consumption_out">Consumo interno</option>
+                        <option value="customer_return">Devolución de cliente</option>
+                        <option value="supplier_return">Devolución a proveedor</option>
+                        <option value="loss">Merma o pérdida</option>
+                        <option value="positive_adjustment">Ajuste positivo</option>
+                        <option value="negative_adjustment">Ajuste negativo</option>
+                    </select>
+                </div>
+                <div class="form-field"><label for="movement-quantity">Cantidad</label><input id="movement-quantity" name="quantity" inputmode="decimal" placeholder="0,00" required></div>
+                <div class="form-field"><label for="movement-reason">Motivo / observación</label><input id="movement-reason" name="reason" maxlength="240" required></div>
+                <div class="form-field"><label for="movement-reference">Documento de referencia</label><input id="movement-reference" name="reference_document" maxlength="120" placeholder="Factura, nota, recibo…"></div>
+                <div class="inventory-cost-fields">
+                    <div class="form-field"><label for="movement-cost">Costo unitario (entrada)</label><input id="movement-cost" name="unit_cost_amount" inputmode="decimal" placeholder="0,00"></div>
+                    <div class="form-field"><label for="movement-currency">Moneda</label><select id="movement-currency" name="currency"><option value="USD">USD</option><option value="VES">Bs</option></select></div>
+                    <div class="form-field"><label for="movement-rate">Tasa Bs por USD</label><input id="movement-rate" name="exchange_rate" inputmode="decimal" value="1" required></div>
+                </div>
+                <div class="inventory-lot-fields">
+                    <div class="form-field"><label for="movement-lot">Lote (si aplica)</label><input id="movement-lot" name="lot_number" maxlength="80"></div>
+                    <div class="form-field"><label for="movement-expiry">Vencimiento</label><input id="movement-expiry" type="date" name="expiry_date"></div>
+                </div>
+                <button class="btn btn-primary" type="submit">Registrar movimiento</button>
+            </form>
+        </section>
+
+        <section class="table-panel inventory-ops-panel" id="alerts">
+            <header class="inventory-ops-panel__header"><div><h2>Alertas operativas</h2><p>Estado actual por almacén; sin notificaciones externas.</p></div></header>
+            <div class="inventory-alert-groups">
+                {% for key, label in [("out_of_stock", "Sin existencia"), ("low_stock", "Stock bajo"), ("overstock", "Sobrestock"), ("expiring", "Lotes por vencer o vencidos")] %}
+                <details class="inventory-alert-group" {% if alerts[key] %}open{% endif %}>
+                    <summary><span>{{ label }}</span><strong>{{ alerts[key]|length }}</strong></summary>
+                    {% if alerts[key] %}
+                    <ul>{% for item in alerts[key] %}
+                        <li><span><strong>{{ item["name"] if key != "expiring" else item["product_name"] }}</strong><small>{{ item["warehouse"] }}</small></span>
+                        <span class="inventory-alert-value">{% if key == "expiring" %}{{ item["lot_number"] }} · {{ item["expiry_date"] }}{% else %}{{ item["quantity_milli"] }} milésimas{% endif %}</span></li>
+                    {% endfor %}</ul>
+                    {% else %}<p class="inventory-ops-empty">No hay alertas en esta categoría.</p>{% endif %}
+                </details>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+
+    {% if can_approve and pending_adjustments %}
+    <section class="table-panel inventory-ops-panel">
+        <header class="inventory-ops-panel__header"><div><h2>Ajustes pendientes de aprobación</h2><p>El stock se modifica únicamente después de aprobar.</p></div></header>
+        <div class="inventory-ops-table-wrap"><table class="data-table">
+            <thead><tr><th>Producto</th><th>Almacén</th><th>Actual</th><th>Solicitado</th><th>Motivo</th><th>Acción</th></tr></thead>
+            <tbody>{% for item in pending_adjustments %}<tr>
+                <td>{{ item["product_name"] }}</td><td>{{ item["warehouse_name"] }}</td>
+                <td>{{ item["current_quantity_milli"] }}</td><td>{{ item["requested_quantity_milli"] }}</td>
+                <td>{{ item["reason"] }}</td><td>
+                    <form method="POST" action="/inventory/operations/adjustments/{{ item['id'] }}/review" class="inventory-inline-actions">
+                        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                        <input type="hidden" name="approve" value="true"><button class="btn btn-primary btn-sm" type="submit">Aprobar</button>
+                    </form>
+                    <form method="POST" action="/inventory/operations/adjustments/{{ item['id'] }}/review" class="inventory-inline-actions">
+                        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                        <input type="hidden" name="approve" value="false"><button class="btn btn-quiet btn-sm" type="submit">Rechazar</button>
+                    </form>
+                </td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+    </section>
+    {% endif %}
+
+    <div class="inventory-ops-grid">
+        {% if can_transfer %}
+        <section class="table-panel inventory-ops-panel">
+            <header class="inventory-ops-panel__header"><div><h2>Solicitar transferencia</h2><p>El origen descuenta al despachar; el destino suma al recibir.</p></div></header>
+            {% if warehouses|length > 1 %}
+            <form method="POST" action="/inventory/transfers" class="inventory-ops-form">
+                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                <div class="form-field"><label for="transfer-from">Origen</label><select id="transfer-from" name="from_warehouse_id">{% for w in warehouses if w['active'] %}<option value="{{ w['id'] }}">{{ w['name'] }}</option>{% endfor %}</select></div>
+                <div class="form-field"><label for="transfer-to">Destino</label><select id="transfer-to" name="to_warehouse_id">{% for w in warehouses if w['active'] %}<option value="{{ w['id'] }}"{% if not w['is_default'] %} selected{% endif %}>{{ w['name'] }}</option>{% endfor %}</select></div>
+                <div class="form-field"><label for="transfer-product">Producto</label><select id="transfer-product" name="product_ids" required>{% for p in products %}<option value="{{ p['id'] }}">{{ p['name'] }}</option>{% endfor %}</select></div>
+                <div class="form-field"><label for="transfer-quantity">Cantidad</label><input id="transfer-quantity" name="quantities" inputmode="decimal" required></div>
+                <div class="form-field"><label for="transfer-notes">Notas</label><input id="transfer-notes" name="notes" maxlength="500"></div>
+                <button class="btn btn-primary" type="submit">Crear transferencia</button>
+            </form>
+            {% else %}<p class="inventory-ops-empty">Crea un segundo almacén para habilitar transferencias.</p>{% endif %}
+        </section>
+        {% endif %}
+
+        {% if can_adjust %}
+        <section class="table-panel inventory-ops-panel">
+            <header class="inventory-ops-panel__header"><div><h2>Solicitar ajuste</h2><p>Requiere aprobación del propietario antes de afectar el saldo.</p></div></header>
+            <form method="POST" action="/inventory/operations/adjustments" class="inventory-ops-form">
+                <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+                <input type="hidden" name="idempotency_key" value="{{ movement_key }}-adjust">
+                <div class="form-field"><label for="adjust-product">Producto</label><select id="adjust-product" name="product_id" required>{% for p in products %}<option value="{{ p['id'] }}">{{ p['name'] }}</option>{% endfor %}</select></div>
+                <div class="form-field"><label for="adjust-warehouse">Almacén</label><select id="adjust-warehouse" name="warehouse_id">{% for w in warehouses if w['active'] %}<option value="{{ w['id'] }}">{{ w['name'] }}</option>{% endfor %}</select></div>
+                <div class="form-field"><label for="adjust-quantity">Existencia contada</label><input id="adjust-quantity" name="counted_quantity" inputmode="decimal" required></div>
+                <div class="form-field"><label for="adjust-reason">Motivo</label><input id="adjust-reason" name="reason" maxlength="240" required></div>
+                <button class="btn btn-primary" type="submit">Enviar para aprobación</button>
+            </form>
+        </section>
+        {% endif %}
+    </div>
+
+    {% if can_adjust %}
+    <section class="table-panel inventory-ops-panel">
+        <header class="inventory-ops-panel__header"><div><h2>Conteo físico</h2><p>Captura el inventario real y envía diferencias a aprobación.</p></div></header>
+        <form method="POST" action="/inventory/counts" class="inventory-ops-form inventory-ops-form--inline">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+            <div class="form-field"><label for="count-warehouse">Almacén</label><select id="count-warehouse" name="warehouse_id">{% for w in warehouses if w['active'] %}<option value="{{ w['id'] }}">{{ w['name'] }}</option>{% endfor %}</select></div>
+            <div class="form-field"><label for="count-notes">Notas</label><input id="count-notes" name="notes" maxlength="500"></div>
+            <button class="btn btn-primary" type="submit">Iniciar conteo</button>
+        </form>
+    </section>
+    {% endif %}
+
+    <section class="table-panel inventory-ops-panel">
+        <header class="inventory-ops-panel__header"><div><h2>Kardex reciente</h2><p>Libro inmutable de movimientos confirmados.</p></div></header>
+        {% if movements %}
+        <div class="inventory-ops-table-wrap"><table class="data-table">
+            <thead><tr><th>Fecha</th><th>Producto</th><th>Almacén</th><th>Movimiento</th><th>Cantidad</th><th>Saldo</th><th>Usuario</th></tr></thead>
+            <tbody>{% for movement in movements %}<tr>
+                <td><time datetime="{{ movement['created_at_utc'] }}">{{ movement['created_at_utc']|replace('T', ' ')|truncate(16, True, '') }}</time></td>
+                <td><a href="/inventory/catalog/{{ movement['product_id'] }}">{{ movement['product_name'] }}</a></td>
+                <td>{{ movement['warehouse_name'] }}</td><td>{{ movement['movement_type']|replace('_', ' ')|capitalize }}</td>
+                <td>{{ movement['quantity_milli'] / 1000 }}</td><td>{{ movement['stock_after_milli'] / 1000 }}</td>
+                <td>{{ movement['display_name'] or movement['username'] or 'Sistema' }}</td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}<p class="inventory-ops-empty">Todavía no hay movimientos registrados.</p>{% endif %}
+    </section>
+</section>
+{% endblock %}
