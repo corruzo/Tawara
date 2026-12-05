@@ -21,18 +21,14 @@ def quantity_to_milli(value: str, *, allow_zero: bool = False) -> int:
         quantity = Decimal(value.strip().replace(",", "."))
     except (InvalidOperation, AttributeError) as exc:
         raise ValidationError("Indique una cantidad válida.") from exc
-    if (
-        not quantity.is_finite()
-        or quantity < 0
-        or (quantity == 0 and not allow_zero)
-        or quantity > Decimal("999999999")
-    ):
-        message = (
-            "La cantidad no puede ser negativa."
-            if allow_zero
-            else "La cantidad debe ser mayor que cero."
-        )
-        raise ValidationError(message)
+    if not quantity.is_finite():
+        raise ValidationError("La cantidad debe ser un número válido.")
+    if quantity < 0:
+        raise ValidationError("La cantidad no puede ser negativa.")
+    if quantity == 0 and not allow_zero:
+        raise ValidationError("La cantidad debe ser mayor que cero.")
+    if quantity > Decimal("999999999"):
+        raise ValidationError("La cantidad supera el máximo permitido (999.999.999).")
     scaled = (quantity * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     if quantity != scaled / 1000:
         raise ValidationError("La cantidad admite hasta tres decimales.")
