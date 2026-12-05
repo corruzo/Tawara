@@ -122,7 +122,7 @@ def test_dashboard_permission_navigation_and_server_status(
     assert 'id="profile-dropdown"' in owner_page.text
     assert owner_page.text.count('data-modal-open="account-modal"') == 1
     assert 'action="/account/update" class="account-unified-form"' in owner_page.text
-    assert owner_page.text.count('>Guardar cambios</button>') == 1
+    assert owner_page.text.count(">Guardar cambios</button>") == 1
     assert 'action="/account/profile" class="form-stack account-form"' not in owner_page.text
     assert 'action="/account/secret" class="form-stack account-form"' not in owner_page.text
     assert 'name="current_secret"' in owner_page.text
