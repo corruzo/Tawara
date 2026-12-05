@@ -481,6 +481,12 @@ def inventory_workspace(
            JOIN inventory_warehouse w ON w.id = a.warehouse_id
            WHERE a.status = 'pending' ORDER BY a.created_at_utc"""
     ).fetchall() if actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS) else []
+    unit_conversions = conn.execute(
+        """SELECT c.id, c.product_id, c.unit_name, c.base_quantity_milli, p.name AS product_name
+           FROM inventory_unit_conversion c
+           JOIN inventory_product p ON p.id = c.product_id
+           WHERE c.active = 1 ORDER BY p.name COLLATE NOCASE, c.unit_name COLLATE NOCASE"""
+    ).fetchall()
     suppliers = service.list_suppliers(actor)
     purchase_orders = service.list_purchase_orders(actor)
     purchase_order_lines = conn.execute(
@@ -526,6 +532,7 @@ def inventory_workspace(
             "transfers": transfers,
             "transfer_lines": transfer_lines,
             "suppliers": suppliers,
+            "unit_conversions": unit_conversions,
             "purchase_orders": purchase_orders,
             "purchase_order_lines": purchase_order_lines,
             "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
