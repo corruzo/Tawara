@@ -143,6 +143,9 @@ def test_cashier_can_view_catalog_but_cannot_create_products(client, csrf_post, 
     assert "Catálogo" in catalog.text
     assert "Nuevo producto" not in catalog.text
 
+    export_denied = client.get("/inventory/catalog/export")
+    assert export_denied.status_code == 403
+
     denied = csrf_post(
         "/inventory/catalog/create",
         data={
