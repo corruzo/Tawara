@@ -153,6 +153,10 @@
             category: document.getElementById("edit-product-category"),
             unit: document.getElementById("edit-product-unit"),
             minimum: document.getElementById("edit-product-minimum"),
+            description: document.getElementById("edit-product-description"),
+            maximum: document.getElementById("edit-product-maximum"),
+            reorder: document.getElementById("edit-product-reorder"),
+            trackLots: document.getElementById("edit-product-track-lots"),
             subtitle: document.getElementById("edit-product-subtitle")
         };
         const prepareProductEditor = (trigger) => {
@@ -165,6 +169,10 @@
             editFields.category.value = product.productCategory || "";
             editFields.unit.value = product.productUnit || "";
             editFields.minimum.value = product.productMinimum || "0";
+            if (editFields.description) editFields.description.value = product.productDescription || "";
+            if (editFields.maximum) editFields.maximum.value = product.productMaximum || "";
+            if (editFields.reorder) editFields.reorder.value = product.productReorder || product.productMinimum || "0";
+            if (editFields.trackLots) editFields.trackLots.checked = product.productTrackLots === "true";
             editFields.subtitle.textContent = product.productName || "";
         };
         document.addEventListener("click", (event) => {
