@@ -11,9 +11,14 @@ from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, 
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from tawar.application.services.inventory import UNITS, InventoryService, format_quantity_milli
+from tawar.application.services.inventory_operations import InventoryOperationsService
 from tawar.domain.auth import Permission, User
 from tawar.domain.errors import DomainError
-from tawar.interfaces.web.deps import get_inventory_service, require_permission
+from tawar.interfaces.web.deps import (
+    get_inventory_operations_service,
+    get_inventory_service,
+    require_permission,
+)
 
 router = APIRouter(prefix="/inventory")
 
@@ -394,4 +399,360 @@ def update_category_status(
     return RedirectResponse(
         url="/inventory/catalog?toast=category-status-updated",
         status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.get("/workspace", response_class=HTMLResponse)
+def inventory_workspace(
+    request: Request,
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+    catalog: InventoryService = Depends(get_inventory_service),
+) -> Any:
+    """Panel operativo: almacenes, alertas y libro de movimientos."""
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="inventory_workspace.html",
+        context={
+            "actor": actor,
+            "warehouses": service.list_warehouses(actor),
+            "products": catalog.list_products(actor, status_filter="active"),
+            "alerts": service.alerts(actor),
+            "movements": service.list_ledger(actor, limit=40),
+            "can_manage": actor.has_permission(Permission.MANAGE_INVENTORY),
+            "can_adjust": actor.has_permission(Permission.ADJUST_INVENTORY),
+            "can_approve": actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS),
+            "can_transfer": actor.has_permission(Permission.TRANSFER_INVENTORY),
+            "can_view_costs": actor.has_permission(Permission.VIEW_INVENTORY_COSTS),
+            "movement_key": uuid.uuid4().hex,
+        },
+    )
+
+
+@router.post("/operations/movement")
+def post_inventory_movement(
+    product_id: int = Form(...),
+    warehouse_id: int = Form(...),
+    movement_type: str = Form(...),
+    quantity: str = Form(...),
+    reason: str = Form(...),
+    idempotency_key: str = Form(...),
+    currency: str = Form("USD"),
+    exchange_rate: str = Form("1"),
+    unit_cost_amount: str = Form(""),
+    reference_document: str = Form(""),
+    lot_number: str = Form(""),
+    expiry_date: str = Form(""),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.post_movement(
+            actor,
+            product_id=product_id,
+            warehouse_id=warehouse_id,
+            movement_type=movement_type,
+            quantity=quantity,
+            reason=reason,
+            idempotency_key=idempotency_key,
+            currency=currency,
+            exchange_rate=exchange_rate,
+            unit_cost_amount=unit_cost_amount or None,
+            reference_document=reference_document,
+            lot_number=lot_number or None,
+            expiry_date=expiry_date or None,
+        )
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=movement-recorded",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/operations/movements/{movement_id}/reverse")
+def reverse_inventory_movement(
+    movement_id: int,
+    reason: str = Form(...),
+    idempotency_key: str = Form(...),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.reverse_movement(actor, movement_id, reason, idempotency_key)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=movement-reversed",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/operations/adjustments")
+def request_inventory_adjustment(
+    product_id: int = Form(...),
+    warehouse_id: int = Form(...),
+    counted_quantity: str = Form(...),
+    reason: str = Form(...),
+    idempotency_key: str = Form(...),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.request_adjustment(
+            actor, product_id, warehouse_id, counted_quantity, reason, idempotency_key
+        )
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=adjustment-requested",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/operations/adjustments/{request_id}/review")
+def review_inventory_adjustment(
+    request_id: int,
+    approve: bool = Form(...),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.review_adjustment(actor, request_id, approve)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=adjustment-reviewed",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/transfers")
+def create_inventory_transfer(
+    from_warehouse_id: int = Form(...),
+    to_warehouse_id: int = Form(...),
+    product_ids: list[int] = Form(...),
+    quantities: list[str] = Form(...),
+    notes: str = Form(""),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    if len(product_ids) != len(quantities):
+        return RedirectResponse(
+            url="/inventory/workspace?error=La%20lista%20de%20productos%20est%C3%A1%20incompleta",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    try:
+        service.create_transfer(
+            actor, from_warehouse_id, to_warehouse_id, list(zip(product_ids, quantities)), notes
+        )
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=transfer-created",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/transfers/{transfer_id}/ship")
+def ship_inventory_transfer(
+    transfer_id: int,
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.ship_transfer(actor, transfer_id)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=transfer-shipped",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/transfers/{transfer_id}/receive")
+def receive_inventory_transfer(
+    transfer_id: int,
+    line_ids: list[int] = Form(...),
+    quantities: list[str] = Form(...),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    if len(line_ids) != len(quantities):
+        return RedirectResponse(
+            url="/inventory/workspace?error=La%20recepci%C3%B3n%20est%C3%A1%20incompleta",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    try:
+        service.receive_transfer(actor, transfer_id, list(zip(line_ids, quantities)))
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url="/inventory/workspace?toast=transfer-received",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/counts")
+def create_inventory_count(
+    warehouse_id: int = Form(...),
+    notes: str = Form(""),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        session_id = service.create_count_session(actor, warehouse_id, notes)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/workspace?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url=f"/inventory/counts/{session_id}?toast=count-created",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/counts/{session_id}/lines")
+def record_inventory_count_line(
+    session_id: int,
+    product_id: int = Form(...),
+    counted_quantity: str = Form(...),
+    notes: str = Form(""),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.record_count_line(actor, session_id, product_id, counted_quantity, notes)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/counts/{session_id}?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url=f"/inventory/counts/{session_id}?toast=count-line-saved",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/counts/{session_id}/submit")
+def submit_inventory_count(
+    session_id: int,
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.submit_count(actor, session_id)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/counts/{session_id}?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url=f"/inventory/counts/{session_id}?toast=count-submitted",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/counts/{session_id}/review")
+def review_inventory_count(
+    session_id: int,
+    approve: bool = Form(...),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> RedirectResponse:
+    try:
+        service.approve_count(actor, session_id, approve)
+    except DomainError as exc:
+        return RedirectResponse(
+            url=f"/inventory/counts/{session_id}?error={quote(exc.message, safe='')}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        url=f"/inventory/counts/{session_id}?toast=count-reviewed",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.get("/reports/valuation.csv")
+def export_inventory_valuation(
+    warehouse_id: int | None = Query(None, ge=1),
+    category_id: int | None = Query(None, ge=1),
+    ves_per_usd: str = Query("1", max_length=32),
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+    service: InventoryOperationsService = Depends(get_inventory_operations_service),
+) -> StreamingResponse:
+    rows = service.valuation(
+        actor, warehouse_id=warehouse_id, category_id=category_id, ves_per_usd=ves_per_usd
+    )
+    output = io.StringIO(newline="")
+    output.write("\\ufeff")
+    writer = csv.writer(output, lineterminator="\\r\\n")
+    writer.writerow(
+        ["Producto", "SKU", "Categoría", "Almacén", "Existencia", "Unidad",
+         "Costo unitario USD", "Valor USD", "Valor Bs"]
+    )
+    for row in rows:
+        writer.writerow(
+            [row["product"], row["sku"], row["category"], row["warehouse"], row["quantity"],
+             row["unit"], row["unit_cost_usd"], row["total_usd"], row["total_ves"]]
+        )
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="tawara-valorizacion.csv"'},
+    )
+
+
+@router.get("/counts/{session_id}", response_class=HTMLResponse)
+def inventory_count_detail(
+    request: Request,
+    session_id: int,
+    actor: User = Depends(require_permission(Permission.VIEW_INVENTORY)),
+) -> Any:
+    conn = request.state.db_connection
+    session = conn.execute(
+        """SELECT s.*, w.name AS warehouse_name FROM inventory_count_session s
+           JOIN inventory_warehouse w ON w.id = s.warehouse_id WHERE s.id = ?""",
+        (session_id,),
+    ).fetchone()
+    if session is None:
+        return HTMLResponse("Conteo no encontrado.", status_code=404)
+    lines = conn.execute(
+        """SELECT l.*, p.name AS product_name, p.sku, p.unit
+           FROM inventory_count_line l JOIN inventory_product p ON p.id = l.product_id
+           WHERE l.count_session_id = ? ORDER BY p.name COLLATE NOCASE""",
+        (session_id,),
+    ).fetchall()
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="inventory_count.html",
+        context={
+            "actor": actor, "session": session, "lines": lines,
+            "can_adjust": actor.has_permission(Permission.ADJUST_INVENTORY),
+            "can_approve": actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS),
+            "error": request.query_params.get("error", ""),
+            "toast": request.query_params.get("toast", ""),
+        },
     )
