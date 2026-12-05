@@ -461,7 +461,7 @@ def inventory_workspace(
     suppliers = service.list_suppliers(actor)
     purchase_orders = service.list_purchase_orders(actor)
     purchase_order_lines = conn.execute(
-        """SELECT l.*, p.name AS product_name, p.unit
+        """SELECT l.*, p.name AS product_name, p.unit, p.track_lots
            FROM inventory_purchase_order_line l
            JOIN inventory_product p ON p.id = l.product_id
            JOIN inventory_purchase_order o ON o.id = l.purchase_order_id
@@ -509,6 +509,7 @@ def inventory_workspace(
             "can_adjust": actor.has_permission(Permission.ADJUST_INVENTORY),
             "can_approve": actor.has_permission(Permission.APPROVE_INVENTORY_ADJUSTMENTS),
             "can_transfer": actor.has_permission(Permission.TRANSFER_INVENTORY),
+            "can_receive": actor.has_permission(Permission.REGISTER_INVENTORY_ENTRY),
             "can_view_costs": actor.has_permission(Permission.VIEW_INVENTORY_COSTS),
             "can_view_reports": can_view_reports,
             "movement_key": uuid.uuid4().hex,
