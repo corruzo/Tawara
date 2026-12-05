@@ -153,6 +153,10 @@
                                         data-product-category="{{ product['category_name'] or '' }}"
                                         data-product-unit="{{ product['unit'] }}"
                                         data-product-minimum="{{ format_quantity(product['minimum_stock_milli']) }}"
+                                        data-product-description="{{ product['description'] }}"
+                                        data-product-maximum="{{ format_quantity(product['maximum_stock_milli']) if product['maximum_stock_milli'] is not none else '' }}"
+                                        data-product-reorder="{{ format_quantity(product['reorder_point_milli']) }}"
+                                        data-product-track-lots="{{ 'true' if product['track_lots'] else 'false' }}"
                                         aria-haspopup="dialog" aria-controls="edit-product-modal">Editar</button>
                                 <div class="row-more-actions" data-context-menu>
                                     <button type="button" class="icon-action row-more-trigger row-more-trigger--icon" data-context-trigger aria-label="Más acciones para {{ product['name'] }}" title="Más acciones" aria-expanded="false" aria-haspopup="menu">
@@ -262,10 +266,16 @@
                 <div class="form-field"><label for="product-category">Categoría</label><select id="product-category" name="category"><option value="">Sin categoría</option>{% for category in categories if category['active'] %}<option value="{{ category['name'] }}">{{ category["name"] }}</option>{% endfor %}</select></div>
                 <div class="form-field"><label for="product-unit">Unidad de medida</label><select id="product-unit" name="unit" required>{% for unit in units %}<option value="{{ unit }}">{{ unit|capitalize }}</option>{% endfor %}</select></div>
             </div>
+            <div class="form-field"><label for="product-description">Descripción</label><textarea id="product-description" name="description" maxlength="2000" rows="2"></textarea></div>
             <div class="account-profile-fields">
                 <div class="form-field"><label for="product-stock">Existencia inicial</label><input id="product-stock" name="initial_stock" inputmode="decimal" placeholder="0"></div>
                 <div class="form-field"><label for="product-minimum">Existencia mínima</label><input id="product-minimum" name="minimum_stock" inputmode="decimal" placeholder="0"></div>
             </div>
+            <div class="account-profile-fields">
+                <div class="form-field"><label for="product-maximum">Existencia máxima</label><input id="product-maximum" name="maximum_stock" inputmode="decimal" placeholder="Opcional"></div>
+                <div class="form-field"><label for="product-reorder">Punto de reorden</label><input id="product-reorder" name="reorder_point" inputmode="decimal" placeholder="Igual al mínimo"></div>
+            </div>
+            <label class="inventory-checkbox"><input type="checkbox" name="track_lots" value="true"> Controlar lotes y vencimientos</label>
             <small class="field-help">Puedes dejar las existencias en cero y registrar entradas después.</small>
         </div>
         <footer class="modal-footer">
@@ -301,7 +311,13 @@
                 </div>
                 <div class="form-field"><label for="edit-product-unit">Unidad de medida</label><select id="edit-product-unit" name="unit" required>{% for unit in units %}<option value="{{ unit }}">{{ unit|capitalize }}</option>{% endfor %}</select></div>
             </div>
-            <div class="form-field"><label for="edit-product-minimum">Existencia mínima</label><input id="edit-product-minimum" name="minimum_stock" inputmode="decimal" required></div>
+            <div class="form-field"><label for="edit-product-description">Descripción</label><textarea id="edit-product-description" name="description" maxlength="2000" rows="2"></textarea></div>
+            <div class="account-profile-fields">
+                <div class="form-field"><label for="edit-product-minimum">Existencia mínima</label><input id="edit-product-minimum" name="minimum_stock" inputmode="decimal" required></div>
+                <div class="form-field"><label for="edit-product-maximum">Existencia máxima</label><input id="edit-product-maximum" name="maximum_stock" inputmode="decimal"></div>
+            </div>
+            <div class="form-field"><label for="edit-product-reorder">Punto de reorden</label><input id="edit-product-reorder" name="reorder_point" inputmode="decimal"></div>
+            <label class="inventory-checkbox"><input id="edit-product-track-lots" type="checkbox" name="track_lots" value="true"> Controlar lotes y vencimientos</label>
             <small class="field-help">La existencia actual y su historial se conservan. Para corregir el stock, registra un movimiento.</small>
         </div>
         <footer class="modal-footer">
