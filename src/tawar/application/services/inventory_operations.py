@@ -274,6 +274,8 @@ class InventoryOperationsService:
                 raise ValidationError("El costo transferido no es válido.")
             cost_micros = unit_cost_usd_micros_override
             source_amount = None
+        if movement_type == "purchase_in" and cost_micros is None:
+            raise ValidationError("La recepción por compra requiere costo unitario y tasa.")
         if cost_micros is None:
             cost_micros = average_before
             source_amount = None
