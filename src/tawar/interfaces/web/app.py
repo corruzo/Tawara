@@ -18,7 +18,7 @@ from tawar.config import Config
 from tawar.domain.auth import Permission
 from tawar.domain.errors import AuthenticationError
 from tawar.infrastructure.clock import SystemClock
-from tawar.infrastructure.db.backup import BackupError, SqliteBackupManager
+from tawar.infrastructure.db.backup import SqliteBackupManager
 from tawar.infrastructure.db.connection import connection_scope
 from tawar.infrastructure.db.locks import DatabaseFileLock, instance_lock_path
 from tawar.infrastructure.db.migrator import Migrator
