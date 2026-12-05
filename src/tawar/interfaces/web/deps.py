@@ -17,6 +17,7 @@ from tawar.application.ports import (
 )
 from tawar.application.services.auth import AuthService
 from tawar.application.services.inventory import InventoryService
+from tawar.application.services.inventory_operations import InventoryOperationsService
 from tawar.application.services.setup import SetupService
 from tawar.application.services.user_admin import UserService
 from tawar.config import Config
@@ -110,6 +111,17 @@ def build_auth_service(
 def get_inventory_service(request: Request) -> InventoryService:
     conn = get_db_connection(request)
     return InventoryService(
+        connection=conn,
+        uow=SqliteUnitOfWork(conn),
+        clock=get_clock(request),
+        audit=SqliteAuditLog(conn),
+    )
+
+
+
+def get_inventory_operations_service(request: Request) -> InventoryOperationsService:
+    conn = get_db_connection(request)
+    return InventoryOperationsService(
         connection=conn,
         uow=SqliteUnitOfWork(conn),
         clock=get_clock(request),
