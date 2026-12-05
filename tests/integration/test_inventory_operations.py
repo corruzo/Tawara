@@ -351,19 +351,30 @@ def test_supplier_purchase_order_partial_receipt_and_close(db_connection, uow, f
         owner, product_id, supplier_id, supplier_sku="SUP-P-01", lead_time_days=5, preferred=True
     )
     order_id = service.create_purchase_order(
-        supervisor, supplier_id, 1, "USD", "1",
+        supervisor,
+        supplier_id,
+        1,
+        "USD",
+        "1",
         [(product_id, "10", "2")],
         document_reference="FACT-PO-001",
         notes="Reposición mensual",
         idempotency_key="po-create-001",
     )
-    assert service.create_purchase_order(
-        supervisor, supplier_id, 1, "USD", "1",
-        [(product_id, "10", "2")],
-        document_reference="FACT-PO-001",
-        notes="Reposición mensual",
-        idempotency_key="po-create-001",
-    ) == order_id
+    assert (
+        service.create_purchase_order(
+            supervisor,
+            supplier_id,
+            1,
+            "USD",
+            "1",
+            [(product_id, "10", "2")],
+            document_reference="FACT-PO-001",
+            notes="Reposición mensual",
+            idempotency_key="po-create-001",
+        )
+        == order_id
+    )
 
     service.send_purchase_order(supervisor, order_id)
     line = db_connection.execute(
@@ -375,17 +386,18 @@ def test_supplier_purchase_order_partial_receipt_and_close(db_connection, uow, f
     first_receipt = service.receive_purchase_order(
         supervisor, order_id, [(line_id, "4", "", "")], "po-receipt-001"
     )
-    assert service.receive_purchase_order(
-        supervisor, order_id, [(line_id, "4", "", "")], "po-receipt-001"
-    ) == first_receipt
+    assert (
+        service.receive_purchase_order(
+            supervisor, order_id, [(line_id, "4", "", "")], "po-receipt-001"
+        )
+        == first_receipt
+    )
     state = db_connection.execute(
         "SELECT status FROM inventory_purchase_order WHERE id = ?", (order_id,)
     ).fetchone()
     assert state["status"] == "partially_received"
 
-    service.receive_purchase_order(
-        supervisor, order_id, [(line_id, "6", "", "")], "po-receipt-002"
-    )
+    service.receive_purchase_order(supervisor, order_id, [(line_id, "6", "", "")], "po-receipt-002")
     service.close_purchase_order(supervisor, order_id)
     final_state = db_connection.execute(
         "SELECT status FROM inventory_purchase_order WHERE id = ?", (order_id,)
@@ -398,21 +410,20 @@ def test_supplier_purchase_order_partial_receipt_and_close(db_connection, uow, f
     ).fetchone()
     assert stock["quantity_milli"] == 10000
     assert stock["average_cost_usd_micros"] == 2_000_000
-    assert db_connection.execute(
-        "SELECT COUNT(*) FROM inventory_purchase_receipt_line WHERE movement_id IN "
-        "(SELECT id FROM inventory_ledger WHERE reference_document = 'FACT-PO-001')"
-    ).fetchone()[0] == 2
+    assert (
+        db_connection.execute(
+            "SELECT COUNT(*) FROM inventory_purchase_receipt_line WHERE movement_id IN "
+            "(SELECT id FROM inventory_ledger WHERE reference_document = 'FACT-PO-001')"
+        ).fetchone()[0]
+        == 2
+    )
 
 
-def test_unit_conversion_is_recorded_and_applied_in_base_units(
-    db_connection, uow, fake_clock
-):
+def test_unit_conversion_is_recorded_and_applied_in_base_units(db_connection, uow, fake_clock):
     owner, _ = _actors(db_connection)
     catalog, service = _services(db_connection, uow, fake_clock)
     product_id = _product(catalog, owner)
-    conversion_id = service.create_unit_conversion(
-        owner, product_id, "Caja", "24", "750000000099"
-    )
+    conversion_id = service.create_unit_conversion(owner, product_id, "Caja", "24", "750000000099")
     movement_id = service.post_movement(
         owner,
         product_id=product_id,
