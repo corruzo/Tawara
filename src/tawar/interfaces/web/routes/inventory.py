@@ -326,9 +326,7 @@ def create_stock_movement(
     service: InventoryService = Depends(get_inventory_service),
 ) -> RedirectResponse:
     try:
-        service.record_movement(
-            actor, product_id, movement_type, quantity, reason, idempotency_key
-        )
+        service.record_movement(actor, product_id, movement_type, quantity, reason, idempotency_key)
     except DomainError as exc:
         return RedirectResponse(
             url=f"/inventory/catalog?error={quote(exc.message, safe='')}",
