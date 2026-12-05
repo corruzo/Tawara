@@ -446,15 +446,19 @@ class InventoryService:
         self._require(actor, Permission.VIEW_INVENTORY)
         return self._conn.execute(
             """
-            SELECT c.id, c.name, c.active, COUNT(p.id) AS product_count
+            SELECT c.id, c.name, c.active, c.parent_id,
+                   parent.name AS parent_name, COUNT(p.id) AS product_count
             FROM inventory_category c
+            LEFT JOIN inventory_category parent ON parent.id = c.parent_id
             LEFT JOIN inventory_product p ON p.category_id = c.id
             GROUP BY c.id
-            ORDER BY c.name COLLATE NOCASE
+            ORDER BY COALESCE(parent.name, c.name) COLLATE NOCASE, c.name COLLATE NOCASE
             """
         ).fetchall()
 
-    def create_category(self, actor: User, name: str) -> int:
+    def create_category(
+        self, actor: User, name: str, parent_id: int | None = None
+    ) -> int:
         self._require(actor, Permission.MANAGE_INVENTORY)
         clean_name = " ".join(name.split())
         if not clean_name or len(clean_name) > 100:
@@ -464,9 +468,17 @@ class InventoryService:
         now = self._clock.now_utc().isoformat()
         try:
             with self._uow.transaction(immediate=True):
+                if parent_id is not None:
+                    parent = self._conn.execute(
+                        "SELECT id FROM inventory_category WHERE id = ? AND active = 1",
+                        (parent_id,),
+                    ).fetchone()
+                    if parent is None:
+                        raise NotFoundError("La categoría superior no existe o está inactiva.")
                 cursor = self._conn.execute(
-                    "INSERT INTO inventory_category(name, created_at_utc) VALUES (?, ?)",
-                    (clean_name, now),
+                    """INSERT INTO inventory_category(name, parent_id, created_at_utc)
+                       VALUES (?, ?, ?)""",
+                    (clean_name, parent_id, now),
                 )
                 assert cursor.lastrowid is not None
                 category_id = int(cursor.lastrowid)
@@ -476,12 +488,55 @@ class InventoryService:
                     {
                         "category_id": category_id,
                         "before": None,
-                        "after": {"name": clean_name, "active": True},
+                        "after": {"name": clean_name, "active": True, "parent_id": parent_id},
                     },
                 )
                 return category_id
         except sqlite3.IntegrityError as exc:
             raise ConflictError("Ya existe una categoría con ese nombre.") from exc
+
+    def set_category_parent(
+        self, actor: User, category_id: int, parent_id: int | None
+    ) -> None:
+        self._require(actor, Permission.MANAGE_INVENTORY)
+        with self._uow.transaction(immediate=True):
+            category = self._conn.execute(
+                "SELECT id, name, parent_id FROM inventory_category WHERE id = ?",
+                (category_id,),
+            ).fetchone()
+            if category is None:
+                raise NotFoundError("Categoría no encontrada.")
+            if parent_id == category_id:
+                raise ValidationError("Una categoría no puede ser su propia superior.")
+            if parent_id is not None:
+                parent = self._conn.execute(
+                    "SELECT id FROM inventory_category WHERE id = ? AND active = 1",
+                    (parent_id,),
+                ).fetchone()
+                if parent is None:
+                    raise NotFoundError("La categoría superior no existe o está inactiva.")
+                descendant = self._conn.execute(
+                    """WITH RECURSIVE descendants(id) AS (
+                           SELECT id FROM inventory_category WHERE parent_id = ?
+                           UNION ALL
+                           SELECT c.id FROM inventory_category c
+                           JOIN descendants d ON c.parent_id = d.id
+                       )
+                       SELECT 1 FROM descendants WHERE id = ? LIMIT 1""",
+                    (category_id, parent_id),
+                ).fetchone()
+                if descendant is not None:
+                    raise ValidationError("La operación crearía un ciclo en las categorías.")
+            before = category["parent_id"]
+            self._conn.execute(
+                "UPDATE inventory_category SET parent_id = ? WHERE id = ?",
+                (parent_id, category_id),
+            )
+            self._audit.record(
+                "inventory_category_parent_changed", actor.id,
+                {"category_id": category_id, "before": {"parent_id": before},
+                 "after": {"parent_id": parent_id}},
+            )
 
     def rename_category(self, actor: User, category_id: int, name: str) -> None:
         self._require(actor, Permission.MANAGE_INVENTORY)
