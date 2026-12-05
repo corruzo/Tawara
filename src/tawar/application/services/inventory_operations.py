@@ -1339,7 +1339,8 @@ class InventoryOperationsService:
                     and [
                         (int(row["product_id"]), int(row["requested_quantity_milli"]))
                         for row in same_lines
-                    ] == sorted(parsed)
+                    ]
+                    == sorted(parsed)
                 ):
                     return int(previous["id"])
                 raise ConflictError("La clave de idempotencia ya corresponde a otra transferencia.")
@@ -1723,9 +1724,15 @@ class InventoryOperationsService:
             )
 
     def list_ledger(
-        self, actor: User, *, product_id: int | None = None, warehouse_id: int | None = None,
-        movement_type: str | None = None, start_date: str | None = None,
-        end_date: str | None = None, limit: int = 200,
+        self,
+        actor: User,
+        *,
+        product_id: int | None = None,
+        warehouse_id: int | None = None,
+        movement_type: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        limit: int = 200,
     ) -> Sequence[sqlite3.Row]:
         self._require(actor, Permission.VIEW_INVENTORY)
         if not 1 <= limit <= 1000:
@@ -1733,7 +1740,8 @@ class InventoryOperationsService:
         clauses = ["1 = 1"]
         params: list[object] = []
         for column, value in (
-            ("l.product_id", product_id), ("l.warehouse_id", warehouse_id),
+            ("l.product_id", product_id),
+            ("l.warehouse_id", warehouse_id),
             ("l.movement_type", movement_type),
         ):
             if value is not None:
@@ -1753,7 +1761,7 @@ class InventoryOperationsService:
                 JOIN inventory_product p ON p.id = l.product_id
                 JOIN inventory_warehouse w ON w.id = l.warehouse_id
                 LEFT JOIN user u ON u.id = l.actor_user_id
-                WHERE {' AND '.join(clauses)}
+                WHERE {" AND ".join(clauses)}
                 ORDER BY l.id DESC LIMIT ?""",
             params,
         ).fetchall()
@@ -1843,10 +1851,11 @@ class InventoryOperationsService:
             cumulative += value
             cumulative_percent = (
                 Decimal(cumulative * 100) / Decimal(total_value)
-                if total_value > 0 else Decimal(100)
+                if total_value > 0
+                else Decimal(100)
             )
-            classification = "A" if cumulative_percent <= 80 else (
-                "B" if cumulative_percent <= 95 else "C"
+            classification = (
+                "A" if cumulative_percent <= 80 else ("B" if cumulative_percent <= 95 else "C")
             )
             value_usd = Decimal(value) / Decimal(1_000_000_000)
             abc.append(
@@ -1929,7 +1938,11 @@ class InventoryOperationsService:
         }
 
     def valuation(
-        self, actor: User, *, warehouse_id: int | None = None, category_id: int | None = None,
+        self,
+        actor: User,
+        *,
+        warehouse_id: int | None = None,
+        category_id: int | None = None,
         ves_per_usd: str = "1",
     ) -> list[dict[str, str | int]]:
         self._require(actor, Permission.VIEW_INVENTORY_COSTS)
@@ -1950,7 +1963,7 @@ class InventoryOperationsService:
                 FROM inventory_stock s JOIN inventory_product p ON p.id = s.product_id
                 JOIN inventory_warehouse w ON w.id = s.warehouse_id
                 LEFT JOIN inventory_category c ON c.id = p.category_id
-                WHERE {' AND '.join(clauses)}
+                WHERE {" AND ".join(clauses)}
                 ORDER BY p.name COLLATE NOCASE, w.name COLLATE NOCASE""",
             params,
         ).fetchall()
