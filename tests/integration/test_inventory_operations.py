@@ -407,3 +407,35 @@ def test_supplier_purchase_order_partial_receipt_and_close(db_connection, uow, f
         "SELECT COUNT(*) FROM inventory_purchase_receipt_line WHERE movement_id IN "
         "(SELECT id FROM inventory_ledger WHERE reference_document = 'FACT-PO-001')"
     ).fetchone()[0] == 2
+
+
+def test_unit_conversion_is_recorded_and_applied_in_base_units(
+    db_connection, uow, fake_clock
+):
+    owner, _ = _actors(db_connection)
+    catalog, service = _services(db_connection, uow, fake_clock)
+    product_id = _product(catalog, owner)
+    conversion_id = service.create_unit_conversion(
+        owner, product_id, "Caja", "24", "750000000099"
+    )
+    movement_id = service.post_movement(
+        owner,
+        product_id=product_id,
+        warehouse_id=1,
+        movement_type="purchase_in",
+        quantity="2",
+        reason="Recepción por cajas",
+        idempotency_key="conversion-purchase-1",
+        unit_conversion_id=conversion_id,
+        unit_cost_amount="48",
+    )
+    movement = db_connection.execute(
+        "SELECT * FROM inventory_ledger WHERE id = ?", (movement_id,)
+    ).fetchone()
+    assert movement["quantity_milli"] == 48000
+    assert movement["entered_quantity_milli"] == 2000
+    assert movement["unit_conversion_id"] == conversion_id
+    stock = db_connection.execute(
+        "SELECT quantity_milli FROM inventory_stock WHERE product_id = ?", (product_id,)
+    ).fetchone()
+    assert stock["quantity_milli"] == 48000
